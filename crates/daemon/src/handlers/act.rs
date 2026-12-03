@@ -6839,6 +6839,150 @@ mod tests {
         }
     }
 
+    /// Item 4a: a text selector that several elements on screen match
+    /// equally, none the whole text, is not picked blindly: it fails
+    /// `ambiguous_match` with at most 5 candidates (ref, role, label) and
+    /// nothing is tapped or typed. The preferences that separate candidates
+    /// stand: a whole text before one that only contains it, and nested
+    /// elements of one control count once.
+    #[test]
+    fn a_text_selector_several_elements_match_equally_is_ambiguous_and_taps_nothing() {
+        for platform in ["ios", "android"] {
+            let driver = FakeDriver::parse(platform).unwrap();
+            let (mut target, sent) = recorded(&driver, FIXTURE, &[]);
+            click_on(&mut target, "#tab-list").unwrap();
+            sent.lock().unwrap().clear();
+            for failed in [
+                click_on(&mut target, "text=Row"),
+                fill_in(&mut target, "text=Row", "x"),
+            ] {
+                let failure = failed.unwrap_err();
+                assert_eq!(failure.code, "ambiguous_match", "{platform}: {failure:?}");
+                let data = failure.data.unwrap();
+                let candidates = data["candidates"].as_array().unwrap();
+                assert!((2..=5).contains(&candidates.len()), "{platform}: {data}");
+                for candidate in candidates {
+                    assert!(
+                        candidate["ref"]
+                            .as_str()
+                            .is_some_and(|r| r.starts_with("@e"))
+                            && candidate["role"].is_string()
+                            && candidate["label"]
+                                .as_str()
+                                .is_some_and(|l| l.starts_with("Row")),
+                        "{platform}: {candidate}"
+                    );
+                }
+                assert!(data["count"].as_u64() > Some(5), "{platform}: {data}");
+            }
+            assert!(
+                sent.lock().unwrap().is_empty(),
+                "{platform}: {:?}",
+                taps(&sent)
+            );
+            // The whole text separates one of them, and the first ref a
+            // listing gave one is acted on as before.
+            click_on(&mut target, "text=Row 1").unwrap();
+            click_on(&mut target, "text==Row 2").unwrap();
+            click_on(&mut target, "#row-3").unwrap();
+            assert_eq!(taps(&sent).len(), 3, "{platform}");
+        }
+    }
+
+    /// Item 4b: a selector or ref that matches nothing says what on the
+    /// screen it resembles, by Levenshtein similarity of at least 0.4 over
+    /// the labels and identifiers shown, in the message and as
+    /// `data.didYouMean`; a query like nothing on screen suggests nothing.
+    #[test]
+    fn a_selector_that_matches_nothing_suggests_the_closest_labels_and_identifiers() {
+        for platform in ["ios", "android"] {
+            let driver = FakeDriver::parse(platform).unwrap();
+            let (mut target, _) = recorded(&driver, FIXTURE, &[]);
+            for (aimed, suggested) in [
+                ("text=Usrname", "text=Username"),
+                ("text==Usernam", "text=Username"),
+                ("#tab-logn", "#tab-login"),
+            ] {
+                let failure = click_within(&mut target, aimed, 100).unwrap_err();
+                assert_eq!(failure.code, "element_not_found", "{platform}: {aimed}");
+                assert!(
+                    failure
+                        .message
+                        .contains(&format!("did you mean {suggested}")),
+                    "{platform}: {aimed}: {}",
+                    failure.message
+                );
+                let data = failure.data.unwrap();
+                assert_eq!(data["didYouMean"][0], suggested, "{platform}: {data}");
+            }
+            let failure = click_within(&mut target, "text=qqqqqqqqqqqq", 100).unwrap_err();
+            assert_eq!(failure.code, "element_not_found", "{platform}");
+            assert!(
+                !failure.message.contains("did you mean"),
+                "{platform}: {}",
+                failure.message
+            );
+            assert!(failure.data.is_none_or(|d| d.get("didYouMean").is_none()));
+        }
+    }
+
+    /// Item 4c: the replies of a sample flow on a fake target (an interactive
+    /// snapshot, a click, a fill and a wait), as the wire prints them, stay
+    /// within the size they had when the budget was set, plus 5 percent, so
+    /// that what an agent reads cannot grow without this test saying so.
+    #[test]
+    fn the_replies_of_a_sample_flow_stay_within_their_byte_budget() {
+        // 1775 bytes when set (snapshot 1051, click 258, fill 206, wait 260),
+        // plus 5 percent.
+        const BUDGET: usize = 1864;
+        let driver = FakeDriver::parse("ios").unwrap();
+        let (mut target, _) = recorded(&driver, FIXTURE, &[]);
+        let mut total = 0;
+        for line in [
+            json!({"action": "snapshot", "interactive": true}),
+            json!({"action": "click", "target": "#login-username"}),
+            json!({"action": "fill", "target": "#login-username", "text": "agent"}),
+            json!({"action": "wait", "text": "Username", "timeout": 2000}),
+        ] {
+            let reply = super::super::run_on(&mut target, "default", &request(&line.to_string()));
+            let printed = crate::wire::reply_line(&json!("r"), &reply);
+            assert!(reply.is_ok(), "{line}: {printed}");
+            total += printed.len();
+        }
+        assert!(
+            total <= BUDGET,
+            "the flow's replies are {total} bytes, over {BUDGET}"
+        );
+    }
+
+    /// Item 4d: observing never turns an action that went in into a failure.
+    /// A cancel raised as the tap goes ends the watch of its effects, which
+    /// the reply warns of, and the ref checks and the suggestions that read
+    /// the replica give way to the action rather than fail it.
+    #[test]
+    fn an_observation_that_fails_after_a_successful_action_leaves_it_a_success() {
+        for platform in ["ios", "android"] {
+            let driver = FakeDriver::parse(platform).unwrap();
+            let (mut target, sent) = recorded(&driver, FIXTURE, &[]);
+            let username = ref_named(&mut target, "Username");
+            let flag = Arc::new(AtomicBool::new(false));
+            target.mirror.cancel_on(Arc::clone(&flag));
+            flag.store(true, Ordering::SeqCst);
+            let reply = click_on(&mut target, &username);
+            flag.store(false, Ordering::SeqCst);
+            let success = reply.unwrap_or_else(|failure| panic!("{platform}: {failure:?}"));
+            assert_eq!(taps(&sent).len(), 1, "{platform}");
+            assert!(
+                success
+                    .warning
+                    .as_deref()
+                    .is_some_and(|w| w.contains("watch")),
+                "{platform}: {:?}",
+                success.warning
+            );
+        }
+    }
+
     /// Design D7 of pass-4-fixes: a stale ref without a twin while a dialog
     /// of system UI holds the screen fails `stale_ref` naming the dialog and
     /// saying to dismiss it, as Chrome's refs went stale under its dialogs
