@@ -336,7 +336,9 @@ pub fn run(args: Vec<OsString>) -> i32 {
         _ => action,
     };
     let reply = match after(&cli.command) {
-        Some(after) if reply.success && !after.no_delta => with_delta(reply, &settings),
+        Some(after) if reply.success && !after.no_delta => {
+            with_delta(reply, &settings, rereads(&cli.command))
+        }
         _ => reply,
     };
     let reply = match &cli.command {
@@ -441,11 +443,45 @@ fn with_listing(mut reply: Reply, settings: &Settings) -> Reply {
     reply
 }
 
+/// The quiet window of the second settle after an action that changed the
+/// screen, in ms.
+const SCREEN_QUIET_MS: u64 = 400;
+
+/// Whether the action may have opened another screen, which settles again:
+/// a tap, a key or a field's text, but not a scroll or a swipe, which move
+/// the same screen's content.
+fn rereads(command: &args::Command) -> bool {
+    !matches!(command, args::Command::Scroll(_) | args::Command::Swipe(_))
+}
+
+/// Whether a delta snapshot says the screen is another: the whole listing
+/// came in place of a splice, a heading came, or three refs or more went.
+fn screen_changed(delta: &Value) -> bool {
+    match delta["kind"].as_str() {
+        Some("full") => true,
+        Some("delta") => {
+            let removed = delta["changes"]
+                .as_array()
+                .map_or(0, |c| c.iter().filter(|c| c["op"] == "remove").count());
+            let heading = delta["treeChange"]["lines"]
+                .as_array()
+                .is_some_and(|lines| {
+                    lines
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .any(|line| line.trim_start().starts_with("- heading"))
+                });
+            heading || removed >= 3
+        }
+        _ => false,
+    }
+}
+
 /// `reply` with `after`: the screen's delta once it settled, as `wait
 /// --settle` and `snapshot -i --delta` give it, so that an agent needs
 /// neither after an action. A delta that cannot be had leaves the reply as
 /// it was.
-fn with_delta(mut reply: Reply, settings: &Settings) -> Reply {
+fn with_delta(mut reply: Reply, settings: &Settings, reread: bool) -> Reply {
     let ask = |command| {
         let request = request::bare(command, &settings.session, client::request_id());
         let mut request = request;
@@ -464,18 +500,74 @@ fn with_delta(mut reply: Reply, settings: &Settings) -> Reply {
         delta: true,
         ..wire::Snapshot::default()
     });
-    let settled = ask(settle).filter(|r| r.success);
-    let Some(delta) = ask(delta).filter(|r| r.success) else {
+    let mut settled = ask(settle).filter(|r| r.success);
+    let Some(mut delta) = ask(delta).filter(|r| r.success) else {
         return reply;
     };
+    let mut again = false;
+    if reread && screen_changed(&delta.data["snapshot"]) {
+        // A new screen's content often comes after its first nodes, as a
+        // product page's did on the settle bench: wait out a longer quiet
+        // window and read the whole listing, which becomes the delta's base.
+        let quiet = wire::Command::Wait(wire::Wait {
+            settle: true,
+            quiet: SCREEN_QUIET_MS.into(),
+            tree_only: request::settle_tree_only(),
+            ..wire::Wait::default()
+        });
+        let whole = wire::Command::Snapshot(wire::Snapshot {
+            interactive: true,
+            delta: true,
+            full: true,
+            ..wire::Snapshot::default()
+        });
+        if let Some(read) = ask(quiet)
+            .filter(|r| r.success)
+            .and_then(|r| ask(whole).filter(|w| w.success).map(|w| (r, w)))
+        {
+            settled = Some(read.0);
+            delta = read.1;
+            again = true;
+        }
+    }
     if let Value::Object(data) = &mut reply.data {
-        data.insert(
-            "after".to_owned(),
-            serde_json::json!({
-                "settled": settled.map(|r| r.data["settled"].clone()),
-                "snapshot": delta.data["snapshot"],
-            }),
-        );
+        let mut after = serde_json::json!({
+            "settled": settled.map(|r| r.data["settled"].clone()),
+            "snapshot": delta.data["snapshot"],
+        });
+        if again {
+            after["settledAgain"] = true.into();
+        }
+        data.insert("after".to_owned(), after);
     }
     reply
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::screen_changed;
+
+    #[test]
+    fn a_whole_listing_a_heading_or_three_removed_refs_say_the_screen_changed() {
+        assert!(screen_changed(&json!({"kind": "full", "tree": ""})));
+        assert!(!screen_changed(&json!({"kind": "unchanged"})));
+        let delta = |lines: &[&str], removed: usize| {
+            json!({
+                "kind": "delta",
+                "changes": vec![json!({"op": "remove", "ref": "e1"}); removed],
+                "treeChange": {"lines": lines},
+            })
+        };
+        assert!(!screen_changed(&delta(
+            &["- button \"Cart, 1 items\" [ref=e2]"],
+            2
+        )));
+        assert!(screen_changed(&delta(&["- button \"Cart\" [ref=e2]"], 3)));
+        assert!(screen_changed(&delta(
+            &["- heading \"My cart\" [ref=e2]"],
+            0
+        )));
+    }
 }

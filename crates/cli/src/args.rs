@@ -216,7 +216,10 @@ text==Sign in (the whole name or value); role=switch; or x y in device points.
 The reply comes once the tap's first frame change and first tree delta have
 arrived, or after 200 ms without a change, at most 1 s, and reports them from
 the dispatch: dispatchMs, frameChangeMs and treeDeltaMs, the last two absent
-when they did not come.
+when they did not come. The screen's delta follows once it settled; when the
+action changed the screen (a whole new listing, a new heading or three refs
+gone) it settles again for 400 ms of quiet and lists the whole screen, so no
+snapshot -i is needed; --no-delta leaves it out.
 
 Examples:
   mobile-agent click @e3
