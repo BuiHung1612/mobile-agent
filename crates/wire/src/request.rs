@@ -261,7 +261,7 @@ pub struct Open {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 #[serde(rename_all = "camelCase")]
 pub struct Link {
-    /// The URL: a custom scheme such as `micelle://orders`, or an `https`
+    /// The URL: a custom scheme such as `myapp://orders`, or an `https`
     /// link.
     #[serde(
         default,

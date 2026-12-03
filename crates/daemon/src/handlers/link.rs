@@ -110,9 +110,7 @@ pub(super) fn link(target: &mut Attached, call: &Call, args: &::wire::Link) -> O
     if !valid_url(url) {
         return Err(Failure::new(
             code::INVALID_ARGUMENT,
-            format!(
-                "{url:?} is not a URL: give a scheme, a colon and the rest, as micelle://orders"
-            ),
+            format!("{url:?} is not a URL: give a scheme, a colon and the rest, as myapp://orders"),
         ));
     }
     let explicit = arg("timeout", &args.timeout)?
@@ -276,7 +274,7 @@ mod tests {
     #[test]
     fn a_url_is_a_scheme_a_colon_and_the_rest_without_blanks() {
         for good in [
-            "micelle://orders",
+            "myapp://orders",
             "https://a.test/b?c=d&e=f",
             "tel:+123",
             "a+b.c-d:x",

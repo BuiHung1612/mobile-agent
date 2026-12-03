@@ -39,7 +39,7 @@ const TABLE: &str = "The guide below is the mobile-agent CLI's; through this ser
   scroll down --until '#row-150'   scroll {direction: \"down\", until: \"#row-150\"}
   swipe up | swipe X1 Y1 X2 Y2     swipe {direction: \"up\"} | swipe {from: [X1, Y1], to: [X2, Y2]}
   open com.example.app             open {app: \"com.example.app\"}; --force is {force: true}
-  link micelle://orders            link {url: \"micelle://orders\"}; --app is {app: \"ID\"}, --no-confirm is {noConfirm: true}
+  link myapp://orders            link {url: \"myapp://orders\"}; --app is {app: \"ID\"}, --no-confirm is {noConfirm: true}
   close | close --keep             close | close {keep: true}
   wait --change [--frames]         wait {change: true}, with {frames: true} for --frames
   wait --settle                    wait {settle: true}

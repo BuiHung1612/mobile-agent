@@ -163,9 +163,9 @@ app handles fails with no_handler; a string that is no URL, with
 invalid_argument. The app in front becomes the session's app, as after open.
 
 Examples:
-  mobile-agent link micelle://orders
+  mobile-agent link myapp://orders
   mobile-agent link https://example.com/item/7 --app com.example.app
-  mobile-agent --platform ios link micelle://tabs/shop --no-confirm")]
+  mobile-agent --platform ios link myapp://tabs/shop --no-confirm")]
     Link(LinkArgs),
 
     /// Stop the app this session opened and release the target
@@ -431,7 +431,7 @@ pub struct OpenArgs {
 
 #[derive(Args, Debug)]
 pub struct LinkArgs {
-    /// The URL, such as micelle://orders or https://example.com/a
+    /// The URL, such as myapp://orders or https://example.com/a
     pub url: String,
     /// The app to open it in: an Android package, which restricts the intent to it
     #[arg(long, value_name = "ID")]

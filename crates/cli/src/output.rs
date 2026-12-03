@@ -167,7 +167,7 @@ fn opened(data: &Value, out: &mut String) {
     let _ = writeln!(out, "{line}");
 }
 
-/// A link: `✓ Linked micelle://orders, com.taureau.micelle.dev in front on
+/// A link: `✓ Linked myapp://orders, com.example.app in front on
 /// <target>`, with `(confirmed the Open in alert; settled in 640 ms)` after
 /// it, then the listing as `snapshot -i` prints it.
 fn linked(data: &Value, out: &mut String) {

@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use support::{APP, Client, ERAS, Raw, TestEnv, ends_with_ref, is_error, ok, ref_of, text};
 
 /// The tools, sorted by name.
-const TOOLS: [&str; 17] = [
+const TOOLS: [&str; 18] = [
     "click",
     "close",
     "devices",
@@ -24,6 +24,7 @@ const TOOLS: [&str; 17] = [
     "fill",
     "get",
     "help",
+    "link",
     "open",
     "press",
     "screenshot",
@@ -160,8 +161,8 @@ fn the_tools_list_in_both_eras_as_flat_objects_with_selector_session_and_device(
             }
             assert_eq!(
                 properties.contains_key("force"),
-                name == "open",
-                "{era}: force on open alone, {name}: {schema:#}"
+                name == "open" || name == "link",
+                "{era}: force on the tools that claim a target, {name}: {schema:#}"
             );
             assert!(
                 !properties.contains_key("target"),

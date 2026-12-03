@@ -200,7 +200,7 @@ pub const TOOLS: [Tool; 18] = [
     Tool {
         name: "link",
         action: "link",
-        description: "Open a URL, a deep link such as `micelle://orders` or an `https` link, in the target: an iOS Simulator's `Open in` alert is confirmed unless `noConfirm`, the screen settles, and the reply is the interactive listing with the app in front; `no_handler` when no app handles the URL.",
+        description: "Open a URL, a deep link such as `myapp://orders` or an `https` link, in the target: an iOS Simulator's `Open in` alert is confirmed unless `noConfirm`, the screen settles, and the reply is the interactive listing with the app in front; `no_handler` when no app handles the URL.",
         effect: Effect::Acts,
         parameters: schema::<wire::Link>,
         reply: Some(reply_schema::<wire::reply::Link>),
@@ -699,7 +699,7 @@ mod tests {
             ("type", json!({"text": "agent"})),
             ("get", json!({"what": "text", "selector": "#name"})),
             ("open", json!({"app": "com.example"})),
-            ("link", json!({"url": "micelle://orders"})),
+            ("link", json!({"url": "myapp://orders"})),
             ("scroll", json!({"until": "#row-150"})),
             ("snapshot", json!({})),
             ("screenshot", json!({})),

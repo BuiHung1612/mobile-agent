@@ -807,8 +807,8 @@ mod tests {
     #[test]
     fn a_view_quotes_the_url_and_the_package_for_the_shell() {
         assert_eq!(
-            view_command("micelle://orders?a=1&b=it's", Some("com.example")),
-            r"am start -W -a android.intent.action.VIEW -d 'micelle://orders?a=1&b=it'\''s' -p 'com.example'"
+            view_command("myapp://orders?a=1&b=it's", Some("com.example")),
+            r"am start -W -a android.intent.action.VIEW -d 'myapp://orders?a=1&b=it'\''s' -p 'com.example'"
         );
         assert_eq!(
             view_command("https://a.test", None),
