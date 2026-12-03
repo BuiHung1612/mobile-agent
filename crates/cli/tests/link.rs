@@ -1,0 +1,97 @@
+//! `link` (change `link-command`): a URL delivered to the target, the
+//! `Open in` alert of an iOS Simulator confirmed unless `--no-confirm`, the
+//! screen settled and listed, and the codes of a link nothing handles.
+
+mod support;
+
+use support::{APP, TestEnv};
+
+#[test]
+fn a_link_on_android_opens_the_screen_it_names_and_claims_the_app() {
+    let env = TestEnv::start("android");
+    let run = env.cli(&["link", "fixture://system"]).ok();
+    let first = run.stdout.lines().next().unwrap_or_default();
+    assert!(
+        first.starts_with(&format!(
+            "✓ Linked fixture://system, {APP} in front on emulator-5554"
+        )),
+        "{}",
+        run.stdout
+    );
+    assert!(run.stdout.contains("id=system-permission"), "{}", run.stdout);
+    let status = env.cli(&["--json", "status"]).ok().json();
+    assert_eq!(status["data"]["targets"][0]["app"], APP, "{status}");
+}
+
+#[test]
+fn a_link_on_ios_confirms_the_open_in_alert_and_says_so() {
+    let env = TestEnv::start("ios");
+    let reply = env.cli(&["--json", "link", "fixture://list"]).ok().json();
+    let data = &reply["data"];
+    assert_eq!(data["linked"], "fixture://list", "{reply}");
+    assert_eq!(data["confirmed"], true, "{reply}");
+    assert_eq!(data["app"], APP, "{reply}");
+    assert_eq!(data["settled"], true, "{reply}");
+    assert!(data["snapshot"].as_str().unwrap_or("").contains("row-"), "{reply}");
+    assert!(data.get("alert").is_none(), "{reply}");
+    let human = env.cli(&["link", "fixture://big"]).ok().stdout;
+    assert!(!human.contains("confirmed"), "the alert comes once: {human}");
+}
+
+#[test]
+fn no_confirm_leaves_the_alert_in_front() {
+    let env = TestEnv::start("ios");
+    let run = env
+        .cli(&["--json", "link", "fixture://list", "--no-confirm"])
+        .ok();
+    let reply = run.json();
+    let data = &reply["data"];
+    assert_eq!(data["confirmed"], false, "{reply}");
+    assert!(
+        data["alert"].as_str().unwrap_or("").contains("Open in"),
+        "{reply}"
+    );
+    assert!(run.stderr.is_empty() || run.stderr.contains("Open in"), "{}", run.stderr);
+    let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
+    assert!(listing.contains("Open"), "the alert is still up: {listing}");
+}
+
+#[test]
+fn a_url_nothing_handles_fails_with_no_handler() {
+    for fake in ["android", "ios"] {
+        let env = TestEnv::start(fake);
+        let reply = env
+            .cli(&["--json", "link", "nothing-registers-this://x"])
+            .failed()
+            .json();
+        assert_eq!(reply["code"], "no_handler", "{fake}: {reply}");
+    }
+}
+
+#[test]
+fn a_string_that_is_no_url_is_refused_before_the_target_is_touched() {
+    let env = TestEnv::start("android");
+    for bad in ["not a url", "orders", "://x", "fixture://a b"] {
+        let reply = env.cli(&["--json", "link", bad]).failed().json();
+        assert_eq!(reply["code"], "invalid_argument", "{bad}: {reply}");
+    }
+}
+
+#[test]
+fn link_runs_in_a_batch_and_app_names_the_handler() {
+    let env = TestEnv::start("android");
+    let run = env
+        .cli(&[
+            "--json",
+            "batch",
+            "--bail",
+            "link fixture://list --app dev.mobileagent.fixture.compose",
+        ])
+        .ok();
+    let results = run.json();
+    assert_eq!(results[0]["success"], true, "{results}");
+    assert_eq!(
+        results[0]["result"]["app"], "dev.mobileagent.fixture.compose",
+        "{results}"
+    );
+}

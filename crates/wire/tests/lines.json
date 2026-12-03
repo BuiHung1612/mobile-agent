@@ -11,6 +11,8 @@
   {"argv": ["set", "timeout", "5000"], "line": {"action": "set_timeout", "id": "r123456", "ms": 5000, "session": "default"}},
   {"argv": ["open", "dev.mobileagent.fixture.expo"], "line": {"action": "open", "app": "dev.mobileagent.fixture.expo", "id": "r123456", "session": "default"}},
   {"argv": ["open", "com.example.app", "--relaunch", "--env", "A=1", "--env", "B=two words", "--timeout", "8000"], "line": {"action": "open", "app": "com.example.app", "env": ["A=1", "B=two words"], "id": "r123456", "relaunch": true, "session": "default", "timeout": 8000}},
+  {"argv": ["link", "micelle://orders"], "line": {"action": "link", "id": "r123456", "session": "default", "url": "micelle://orders"}},
+  {"argv": ["link", "https://example.com/a?b=1", "--app", "com.example.app", "--no-confirm", "--timeout", "5000"], "line": {"action": "link", "app": "com.example.app", "id": "r123456", "noConfirm": true, "session": "default", "timeout": 5000, "url": "https://example.com/a?b=1"}},
   {"argv": ["snapshot"], "line": {"action": "snapshot", "id": "r123456", "session": "default"}},
   {"argv": ["snapshot", "-i"], "line": {"action": "snapshot", "id": "r123456", "interactive": true, "session": "default"}},
   {"argv": ["snapshot", "-i", "-d", "3", "--delta", "--full"], "line": {"action": "snapshot", "delta": true, "full": true, "id": "r123456", "interactive": true, "maxDepth": 3, "session": "default"}},
