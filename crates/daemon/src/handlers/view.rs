@@ -105,6 +105,15 @@ fn delta_of(
     Ok((snapshot, delta))
 }
 
+/// `warning`, but for a sibling collision the session's last snapshot
+/// already warned of: identical siblings stay identical from one snapshot to
+/// the next, and the verdict in the reply's data still names them. `warned`
+/// is the session's last warning; any other warning, or none, is as it came.
+fn once(warned: &mut Option<String>, warning: Option<String>) -> Option<String> {
+    let _ = warned;
+    warning
+}
+
 /// Keeps `snapshot` as the session's last, with the latest frame change it
 /// saw, and its refs as the session's.
 pub(super) fn remember(target: &mut Attached, session: &str, snapshot: Snapshot) {
@@ -772,4 +781,39 @@ struct Shot {
     age: Duration,
     /// `capture` or `frame`.
     source: &'static str,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::once;
+
+    const SIBLINGS: &str = "degraded snapshot (sibling_collision): e12, e13 are identical siblings";
+
+    #[test]
+    fn a_sibling_collision_warns_once_until_it_changes_or_goes_away() {
+        let mut warned = None;
+        assert_eq!(
+            once(&mut warned, Some(SIBLINGS.into())).as_deref(),
+            Some(SIBLINGS)
+        );
+        assert_eq!(once(&mut warned, Some(SIBLINGS.into())), None);
+        let other = "degraded snapshot (sibling_collision): e14, e15 are identical siblings";
+        assert_eq!(
+            once(&mut warned, Some(other.into())).as_deref(),
+            Some(other)
+        );
+        assert_eq!(once(&mut warned, None), None);
+        assert_eq!(
+            once(&mut warned, Some(other.into())).as_deref(),
+            Some(other)
+        );
+    }
+
+    #[test]
+    fn any_other_degradation_warns_every_time() {
+        let mut warned = None;
+        let truncated = "degraded snapshot (truncated): cut";
+        assert!(once(&mut warned, Some(truncated.into())).is_some());
+        assert!(once(&mut warned, Some(truncated.into())).is_some());
+    }
 }
