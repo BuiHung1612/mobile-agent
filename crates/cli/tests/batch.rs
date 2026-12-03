@@ -182,3 +182,116 @@ fn an_empty_batch_prints_an_empty_array() {
         .failed();
     assert_eq!(invalid.json()["code"], "invalid_argument");
 }
+
+/// A batch on the fixture's list tab, whose rows "Row 1" and up show only
+/// there; expectations wait at most 300 ms, so that a failing one is quick.
+fn on_login(env: &TestEnv) {
+    env.cli(&["open", APP]).ok();
+}
+
+const QUICK: [&str; 2] = ["--default-timeout", "300"];
+
+#[test]
+fn a_step_that_shows_its_expected_text_lets_the_batch_go_on() {
+    let env = TestEnv::start("android");
+    on_login(&env);
+    let mut line = vec!["--json"];
+    line.extend(QUICK);
+    line.extend([
+        "batch",
+        "click '#tab-list' --expect 'Row 1'",
+        "click '#tab-login' --expect-gone 'Row 1'",
+        "get text '#login-status'",
+    ]);
+    let results = env.cli(&line).ok().json();
+    let successes: Vec<&Value> = results
+        .as_array()
+        .expect("an array")
+        .iter()
+        .map(|r| &r["success"])
+        .collect();
+    assert_eq!(successes, [&json!(true); 3], "{results}");
+}
+
+#[test]
+fn a_step_whose_expected_text_does_not_show_stops_the_batch_and_names_the_screen() {
+    let env = TestEnv::start("android");
+    on_login(&env);
+    let mut line = vec!["--json"];
+    line.extend(QUICK);
+    line.extend([
+        "batch",
+        "click '#tab-list' --expect 'Never there'",
+        "click '#tab-login'",
+    ]);
+    let results = env.cli(&line).failed().json();
+    let results = results.as_array().expect("an array");
+    assert_eq!(results.len(), 2, "no --bail needed: {results:?}");
+    assert_eq!(results[0]["success"], false);
+    assert_eq!(results[0]["code"], "expectation_failed", "{results:?}");
+    let error = results[0]["error"].as_str().unwrap_or_default();
+    assert!(error.contains("Never there"), "{error}");
+    assert!(
+        error.contains("Row 1"),
+        "the message gives the screen as it is: {error}"
+    );
+    let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
+    assert!(listing.contains("Row 1"), "the second step never ran");
+}
+
+#[test]
+fn a_step_whose_text_stays_on_screen_fails_its_expect_gone() {
+    let env = TestEnv::start("android");
+    on_login(&env);
+    let mut line = vec!["--json"];
+    line.extend(QUICK);
+    line.extend(["batch", "click '#tab-list' --expect-gone 'Row 1'"]);
+    let results = env.cli(&line).failed().json();
+    assert_eq!(results[0]["code"], "expectation_failed", "{results}");
+    assert!(
+        results[0]["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("still"),
+        "{results}"
+    );
+}
+
+#[test]
+fn an_action_outside_a_batch_takes_the_same_expectations() {
+    let env = TestEnv::start("android");
+    on_login(&env);
+    let run = env
+        .cli(&[
+            "--default-timeout",
+            "300",
+            "--json",
+            "click",
+            "#tab-list",
+            "--expect",
+            "Never there",
+        ])
+        .failed();
+    assert_eq!(run.json()["code"], "expectation_failed");
+}
+
+#[test]
+fn the_last_step_of_a_batch_answers_with_the_screen_s_delta() {
+    let env = TestEnv::start("android");
+    on_login(&env);
+    let run = env.cli_env(
+        &["batch", "click '#tab-list'", "click '#tab-login'"],
+        &[("MOBILE_AGENT_NO_DELTA", "0")],
+    );
+    let out = run.ok().stdout;
+    let (first, last) = out.split_once("\n\n").expect("two results");
+    assert_eq!(
+        first.lines().count(),
+        1,
+        "a middle step stays one line: {first}"
+    );
+    assert!(
+        last.lines().count() > 1,
+        "the last step lists the screen: {last}"
+    );
+}
