@@ -75,3 +75,75 @@ fn a_failed_action_has_no_delta() {
     let run = click(&env, &["--json", "#nothing-here", "--timeout", "300"]).failed();
     assert!(run.json()["data"].get("after").is_none());
 }
+
+/// Opens the fixture's login screen and logs in, so that "Signed out"
+/// leaves the screen and "Welcome, agent" comes.
+fn log_in(env: &TestEnv) {
+    env.cli(&["open", support::APP]).ok();
+    env.cli(&["fill", "#login-username", "agent"]).ok();
+    env.cli(&["fill", "#login-password", "hunter2"]).ok();
+}
+
+fn wait(env: &TestEnv, args: &[&str]) -> Run {
+    let mut line = vec!["wait"];
+    line.extend(args);
+    env.cli_env(&line, &[("MOBILE_AGENT_NO_DELTA", "0")])
+}
+
+#[test]
+fn a_text_wait_that_finds_its_text_lists_the_screen_with_refs() {
+    let env = TestEnv::start("android");
+    log_in(&env);
+    env.cli(&["click", "#login-submit"]).ok();
+    let run = wait(&env, &["--text", "Welcome, agent"]).ok();
+    assert!(run.stdout.starts_with("✓ Found"), "{}", run.stdout);
+    assert!(
+        run.stdout.contains("[id=login-submit, ref=e"),
+        "the whole screen follows, with refs to act on: {}",
+        run.stdout
+    );
+    let json = wait(&env, &["--json", "--text", "Welcome, agent"])
+        .ok()
+        .json();
+    assert!(
+        json["data"]["after"]["snapshot"].is_string(),
+        "{}",
+        json["data"]
+    );
+}
+
+#[test]
+fn a_wait_with_no_delta_answers_with_its_line_alone() {
+    let env = TestEnv::start("android");
+    log_in(&env);
+    env.cli(&["click", "#login-submit"]).ok();
+    let run = wait(&env, &["--text", "Welcome, agent", "--no-delta"]).ok();
+    assert_eq!(run.stdout.lines().count(), 1, "{}", run.stdout);
+}
+
+#[test]
+fn a_text_wait_for_what_is_gone_ends_once_no_element_shows_it() {
+    let env = TestEnv::start("android");
+    log_in(&env);
+    let slow = wait(
+        &env,
+        &["--text", "Signed out", "--gone", "--timeout", "300"],
+    )
+    .failed();
+    assert!(slow.stderr.contains("Signed out"), "{}", slow.stderr);
+    env.cli(&["click", "#login-submit"]).ok();
+    let run = wait(&env, &["--text", "Signed out", "--gone"]).ok();
+    assert!(run.stdout.contains("[id="), "{}", run.stdout);
+}
+
+#[test]
+fn a_failed_wait_lists_nothing() {
+    let env = TestEnv::start("android");
+    log_in(&env);
+    let run = wait(
+        &env,
+        &["--text", "Never shown", "--timeout", "200", "--json"],
+    )
+    .failed();
+    assert!(run.json()["data"].get("after").is_none());
+}
