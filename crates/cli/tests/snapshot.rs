@@ -306,3 +306,55 @@ fn since_takes_only_last_and_not_with_delta() {
     env.cli(&["snapshot", "--since", "last", "--delta"])
         .failed();
 }
+
+#[test]
+fn grep_keeps_the_lines_that_match_texts_included_though_the_listing_is_interactive() {
+    let env = TestEnv::start("android");
+    let run = env.cli(&["snapshot", "-i", "--grep", r"\d+:\d+"]).ok();
+    assert_eq!(run.stdout, "- text \"12:30\"\n");
+    let run = env
+        .cli(&["snapshot", "-i", "--grep", "Fixture|Settings"])
+        .ok();
+    assert_eq!(run.stdout.lines().count(), 2, "{}", run.stdout);
+}
+
+#[test]
+fn max_lines_cuts_the_listing_and_says_how_many_lines_it_left_out() {
+    let env = TestEnv::start("android");
+    let run = env.cli(&["snapshot", "-i", "--max-lines", "1"]).ok();
+    assert_eq!(
+        run.stdout.lines().count(),
+        2,
+        "a line and the note: {}",
+        run.stdout
+    );
+    assert!(run.stdout.contains("(2 more lines)"), "{}", run.stdout);
+    let run = env
+        .cli(&["snapshot", "--grep", "ref=", "--max-lines", "1"])
+        .ok();
+    assert!(
+        run.stdout.contains("(2 more matching lines)"),
+        "{}",
+        run.stdout
+    );
+}
+
+#[test]
+fn grep_in_json_trims_the_listing_and_a_bad_pattern_is_an_invalid_argument() {
+    let env = TestEnv::start("android");
+    let data = env
+        .cli(&["--json", "snapshot", "--grep", "Fixture"])
+        .ok()
+        .json()["data"]
+        .clone();
+    assert_eq!(
+        data["snapshot"].as_str().map(|s| s.lines().count()),
+        Some(1),
+        "{data}"
+    );
+    let failure = env
+        .cli(&["--json", "snapshot", "--grep", "("])
+        .failed()
+        .json();
+    assert_eq!(failure["code"], "invalid_argument", "{failure}");
+}
