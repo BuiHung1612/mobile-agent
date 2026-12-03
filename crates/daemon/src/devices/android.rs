@@ -218,7 +218,11 @@ impl Driver for AndroidDevices {
             .attach(&deploy)
             .map_err(deploy_error)?;
         let session = start_or_stop(attached, |attached| {
-            Session::start_selected(attached, SessionOptions::default(), selection)
+            let options = SessionOptions {
+                scrcpy: android::scrcpy::Choice::from_env(),
+                ..SessionOptions::default()
+            };
+            Session::start_selected(attached, options, selection)
         })?;
         // Created before anything else can fail, so the agent is stopped
         // on a failure below as on a detach.

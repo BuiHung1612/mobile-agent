@@ -39,6 +39,8 @@ pub enum Path {
     Controller,
     /// The resident agent.
     Agent,
+    /// scrcpy's video stream, a change signal and no pixels.
+    Scrcpy,
 }
 
 impl fmt::Display for Path {
@@ -46,6 +48,7 @@ impl fmt::Display for Path {
         f.write_str(match self {
             Path::Controller => "emulator controller",
             Path::Agent => "agent",
+            Path::Scrcpy => "scrcpy video stream",
         })
     }
 }
@@ -381,6 +384,20 @@ mod tests {
         assert!(first.contains("protocol 1"), "{first}");
         assert!(first.contains("pid 812"), "{first}");
         assert!(first.contains("reused"), "{first}");
+    }
+
+    #[test]
+    fn a_device_with_scrcpy_frames_says_so() {
+        let mut paths = Paths::agent(false, None);
+        paths.frames = Some(Path::Scrcpy);
+        let mut shown = status(paths);
+        shown.frames_received = 3;
+        assert!(
+            shown
+                .lines()
+                .contains(&"frames: scrcpy video stream, 3 received".to_owned()),
+            "{shown}"
+        );
     }
 
     #[test]
