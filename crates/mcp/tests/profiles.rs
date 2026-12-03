@@ -159,7 +159,7 @@ fn help_answers_with_the_agent_guide_after_a_table_mapping_its_commands_to_the_t
     let env = TestEnv::start("android");
     let mut client = Raw::spawn(&env);
     let help = ok(&client.call("help", json!({})));
-    let (guide, _) = env.cli(&["help", "agent"]);
+    let (guide, _) = env.cli(&["help", "agent", "all"]);
     let guide = guide.trim_end();
     let table = help
         .strip_suffix(guide)
