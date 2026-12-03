@@ -217,8 +217,10 @@ fn a_change_inside_the_listing_ends_the_wait_after_one_outside_it() {
         let reply = daemon.request(json!({"action": "wait", "change": true}));
         let data = saw_the_list(&reply, moved);
         let elapsed = data["elapsedMs"].as_f64().expect("elapsedMs");
+        // A Simulator's click watches 400 ms for its first effect, which is
+        // the list, so the wait finds the change already made.
         assert!(
-            elapsed > 50.0 && elapsed < 2000.0,
+            (spec == "ios" || elapsed > 50.0) && elapsed < 2000.0,
             "{spec}: it waited past the status for the list: {reply}"
         );
     }
