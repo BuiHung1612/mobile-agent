@@ -559,6 +559,12 @@ fn unambiguous(
         .with_data(json!({"count": count, "candidates": candidates})))
 }
 
+/// For each name of candidates, the selector that picks it and none of the
+/// others, if any.
+fn apart(names: &[&str]) -> Vec<Option<String>> {
+    names.iter().map(|_| None).collect()
+}
+
 /// The edit distance of two texts, by insertions, deletions and
 /// substitutions of a character.
 fn levenshtein(a: &str, b: &str) -> usize {
@@ -1242,5 +1248,25 @@ mod tests {
         assert!((similarity("Usrname", "username") - 0.875).abs() < 1e-9);
         assert_eq!(similarity("", ""), 0.0);
         assert!(similarity("qqqqqqqq", "Username") < SUGGEST_FROM);
+    }
+
+    #[test]
+    fn a_candidate_is_set_apart_by_the_part_of_its_name_the_others_lack() {
+        let names = [
+            "SET, Rose Allure, 4.3, ADD TO CART",
+            "SET, Orange Sunrise, 4.3, ADD TO CART",
+            "Plain",
+            "SET, Rose Allure, 4.3, ADD TO CART",
+        ];
+        assert_eq!(
+            super::apart(&names),
+            [
+                None,
+                Some("text=Orange Sunrise".to_owned()),
+                Some("text==Plain".to_owned()),
+                None,
+            ],
+            "twins have nothing between them, a whole name is said whole"
+        );
     }
 }

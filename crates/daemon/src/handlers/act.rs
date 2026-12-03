@@ -6890,6 +6890,43 @@ mod tests {
         }
     }
 
+    /// An `ambiguous_match` says what to type next in one reading: the ref
+    /// to click, the `text==` or `text=` that sets each candidate apart,
+    /// and that a text inside a larger element is tapped at its centre
+    /// (the bench's agents spent 3 or 4 turns on screenshots finding a
+    /// button inside a product tile).
+    #[test]
+    fn an_ambiguous_match_names_the_command_that_picks_each_candidate() {
+        for platform in ["ios", "android"] {
+            let driver = FakeDriver::parse(platform).unwrap();
+            let (mut target, _) = recorded(&driver, FIXTURE, &[]);
+            click_on(&mut target, "#tab-list").unwrap();
+            let failure = click_on(&mut target, "text=Row").unwrap_err();
+            assert_eq!(failure.code, "ambiguous_match", "{platform}");
+            let message = &failure.message;
+            assert!(message.contains("click @e"), "{platform}: {message}");
+            assert!(message.contains("text==Row 1"), "{platform}: {message}");
+            assert!(message.contains("get box @e"), "{platform}: {message}");
+            let data = failure.data.unwrap();
+            assert_eq!(data["candidates"][0]["use"], "text==Row 1", "{data}");
+        }
+    }
+
+    /// A text that only one of the matching elements shows in full view,
+    /// the rest lying off the screen (rows 50 to 59 of 200 beside the one
+    /// at the top), is not ambiguous: the element a tap reaches is clicked.
+    #[test]
+    fn a_text_whose_other_matches_are_all_off_screen_picks_the_one_in_view() {
+        for platform in ["ios", "android"] {
+            let driver = FakeDriver::parse(platform).unwrap();
+            let (mut target, sent) = recorded(&driver, FIXTURE, &[]);
+            click_on(&mut target, "#tab-list").unwrap();
+            sent.lock().unwrap().clear();
+            click_on(&mut target, "text=ow 5").unwrap_or_else(|f| panic!("{platform}: {f:?}"));
+            assert_eq!(taps(&sent).len(), 1, "{platform}");
+        }
+    }
+
     /// Item 4b: a selector or ref that matches nothing says what on the
     /// screen it resembles, by Levenshtein similarity of at least 0.4 over
     /// the labels and identifiers shown, in the message and as
