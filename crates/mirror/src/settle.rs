@@ -10,6 +10,9 @@ use std::time::Duration;
 /// scroll, so a shorter window would end inside a change.
 pub const DEFAULT_QUIET_WINDOW: Duration = Duration::from_millis(200);
 
+/// A tree read that takes longer than this says the app does not answer.
+pub const UNRESPONSIVE_READ: Duration = Duration::from_secs(2);
+
 /// The longest a settle wait lasts.
 pub const DEFAULT_SETTLE_MAX: Duration = Duration::from_secs(3);
 
@@ -60,6 +63,9 @@ pub enum Signal {
     Tree,
     /// Frame hash changes.
     Frames,
+    /// A progress indicator or spinner that was not on screen before the
+    /// input is still there.
+    Progress,
 }
 
 /// How a settle wait ended.
@@ -75,11 +81,20 @@ pub struct Settle {
     pub tree_changes: u64,
     /// Frame hash changes seen while waiting.
     pub frame_changes: u64,
+    /// When a read of the tree took longer than [`UNRESPONSIVE_READ`], how
+    /// long: the wait ends at once, since the app does not answer.
+    pub unresponsive: Option<Duration>,
 }
 
 impl Settle {
     /// Why the screen is still changing, such as `frame changes`.
     pub fn reason(&self) -> Option<String> {
+        if let Some(took) = self.unresponsive {
+            return Some(format!(
+                "the app does not answer: a read of its tree took {} ms",
+                took.as_millis()
+            ));
+        }
         if self.settled || self.still_changing.is_empty() {
             return None;
         }
@@ -89,6 +104,7 @@ impl Settle {
             .map(|signal| match signal {
                 Signal::Tree => "tree changes",
                 Signal::Frames => "frame changes",
+                Signal::Progress => "a progress indicator",
             })
             .collect();
         Some(names.join(" and "))

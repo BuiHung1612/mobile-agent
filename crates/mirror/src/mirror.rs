@@ -1345,6 +1345,7 @@ impl Mirror {
                     still_changing,
                     tree_changes: self.replica.tree_changes - tree_before,
                     frame_changes: self.replica.frame_changes - frames_before,
+                    unresponsive: None,
                 });
             }
             let mut wake = match quiet_until {

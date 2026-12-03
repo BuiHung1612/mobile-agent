@@ -306,6 +306,22 @@ pub trait FrameSource: Send {
     /// Encodes frame `request.seq` as JPEG, rotated by `request.rotation`
     /// and then scaled to exactly `request.width` by `request.height`.
     fn encode(&mut self, request: &EncodeRequest) -> Result<Vec<u8>, BackendError>;
+
+    /// Leaves `region` out of the hash of the frames that follow, so that
+    /// what blinks inside it, a focused field's caret, is no frame change.
+    /// `None` hashes the whole frame again. Sources that cannot do so keep
+    /// the default, which ignores the call.
+    fn ignore_region(&mut self, _region: Option<FrameRegion>) {}
+}
+
+/// A rectangle of a frame as fractions of its width and height, from 0 at
+/// the left and top edges to 1 at the right and bottom ones.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrameRegion {
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
 }
 
 /// How the mirror wants a frame encoded.

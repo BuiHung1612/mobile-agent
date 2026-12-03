@@ -18,8 +18,8 @@ use protocol::message::{Rotation, TextMethod};
 use protocol::snapshot::{Node, NodeFlags, Window};
 
 use crate::backend::{
-    Backend, BackendError, Clock, EncodeRequest, EventStream, FrameMeta, FrameSource, Input,
-    InputAck, InputSink, NodeHandle, ProbedNode, ReadReason, ReadRequest, StreamItem, Timed,
+    Backend, BackendError, Clock, EncodeRequest, EventStream, FrameMeta, FrameRegion, FrameSource,
+    Input, InputAck, InputSink, NodeHandle, ProbedNode, ReadReason, ReadRequest, StreamItem, Timed,
     TreeRead, TreeSource,
 };
 
@@ -44,6 +44,11 @@ pub enum Step {
     Drop(Stream),
     /// A frame with this hash.
     Frame(u64),
+    /// A frame whose pixels differ only by a blinking caret: it carries this
+    /// hash, unless the mirror asked the frame source to ignore a region
+    /// ([`FrameSource::ignore_region`]), when it carries the hash of the
+    /// last [`Step::Frame`] instead.
+    Caret(u64),
     /// Any other stream item, delivered as it is.
     Item(StreamItem),
 }
@@ -100,6 +105,8 @@ struct State {
     frame_seq: u64,
     frame_size: (u32, u32, Rotation),
     frames: Vec<FrameMeta>,
+    base_hash: u64,
+    ignored: Option<FrameRegion>,
     read_cost: Duration,
     input_cost: Duration,
     probe_cost: Duration,
@@ -132,6 +139,8 @@ impl FakeTarget {
                 frame_seq: 0,
                 frame_size: (1206, 2622, Rotation::R0),
                 frames: Vec::new(),
+                base_hash: 0,
+                ignored: None,
                 read_cost: Duration::ZERO,
                 input_cost: Duration::ZERO,
                 probe_cost: Duration::ZERO,
@@ -259,6 +268,12 @@ impl FakeTarget {
         self.lock().whole_reads = whole;
     }
 
+    /// The region the mirror last asked the frame source to leave out of
+    /// its hash.
+    pub fn ignored_region(&self) -> Option<FrameRegion> {
+        self.lock().ignored
+    }
+
     /// The size and rotation of the frames the target captures.
     pub fn frame_size(&self, width: u32, height: u32, rotation: Rotation) {
         self.lock().frame_size = (width, height, rotation);
@@ -340,7 +355,16 @@ impl State {
                     self.sent_tree_seq = self.sent_tree_seq.max(seq);
                 }
             }
-            Step::Frame(hash) => {
+            Step::Frame(hash) | Step::Caret(hash) => {
+                let caret = matches!(step, Step::Caret(_));
+                let hash = if !caret {
+                    self.base_hash = hash;
+                    hash
+                } else if self.ignored.is_some() {
+                    self.base_hash
+                } else {
+                    hash
+                };
                 self.frame_seq += 1;
                 let (width, height, rotation) = self.frame_size;
                 let meta = FrameMeta {
@@ -545,6 +569,10 @@ impl EventStream for FakeTarget {
 }
 
 impl FrameSource for FakeTarget {
+    fn ignore_region(&mut self, region: Option<FrameRegion>) {
+        self.lock().ignored = region;
+    }
+
     fn latest(&self) -> Option<FrameMeta> {
         let mut s = self.lock();
         let now = s.now;
