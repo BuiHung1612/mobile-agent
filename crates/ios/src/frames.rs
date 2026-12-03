@@ -33,6 +33,16 @@ pub const HOME_BUTTON_STATUS_BAR: f64 = 20.0;
 /// The share of other screens' height left out, the Simulator's: an iPhone
 /// 17's 59 of 874 points, which covers the taller bars of Face ID phones.
 pub const STATUS_BAR_FRACTION: f64 = 0.075;
+/// The long edge of the thumbnail a camera frame is compared by, and how far
+/// a cell of it may move between two frames of a still screen. The camera
+/// stack's stream is lossy: a still screen never repeats byte for byte, about
+/// 3% of its bytes differing by up to 51 (serve-sim's measurement, in
+/// `docs/research/ios-device.md`), which cells averaged over several pixels
+/// absorb.
+// ponytail: not measured on a phone; MOBILE_AGENT_IOS_CAMERA_THRESHOLD is the
+// knob (higher ignores more noise and misses fainter changes).
+pub const CAMERA_GRID: usize = 64;
+pub const CAMERA_THRESHOLD: u8 = 12;
 /// How many delivered frames are held for encoding.
 pub const KEPT_FRAMES: usize = 4;
 /// How many undelivered frames a subscription keeps before dropping the
@@ -106,6 +116,18 @@ pub fn changed(a: &[u8], b: &[u8], width: usize, top: usize, tolerance: u8) -> b
     })
 }
 
+/// The part of packed BGRA `pixels` below row `top`, averaged down to at most
+/// [`CAMERA_GRID`] cells on its long edge, and its width in cells.
+fn thumbnail(pixels: &[u8], width: usize, height: usize, top: usize) -> Option<(Vec<u8>, usize)> {
+    let rows = if top < height { height - top } else { height };
+    let skipped = if top < height { top } else { 0 };
+    let view = FrameView::new(&pixels[skipped * width * 4..], width, rows, width * 4).ok()?;
+    let (grid_width, grid_height) = fit_within(width, rows, CAMERA_GRID);
+    let mut out = Vec::with_capacity(grid_width * grid_height * 4);
+    scale_bgra(&view, grid_width, grid_height, &mut out);
+    Some((out, grid_width))
+}
+
 /// A delivered frame's pixels, held for encoding.
 #[derive(Clone, Debug)]
 pub struct Held {
@@ -131,6 +153,10 @@ pub struct Pipeline {
     stats: FrameStats,
     started: Instant,
     decoded: Vec<u8>,
+    /// The thumbnail of the last frame a camera delivered, and how far a
+    /// cell of the next may move from it.
+    thumbnail: Vec<u8>,
+    camera_threshold: u8,
 }
 
 impl Pipeline {
@@ -147,7 +173,15 @@ impl Pipeline {
             stats: FrameStats::default(),
             started: Instant::now(),
             decoded: Vec::new(),
+            thumbnail: Vec::new(),
+            camera_threshold: CAMERA_THRESHOLD,
         }
+    }
+
+    /// Sets how far a cell of a camera frame's thumbnail may move between
+    /// two frames of a still screen.
+    pub fn set_camera_threshold(&mut self, threshold: u8) {
+        self.camera_threshold = threshold;
     }
 
     /// Takes one capture: the PNG `png` from `source`, requested at
@@ -190,6 +224,67 @@ impl Pipeline {
             }
             return None;
         }
+        let frame = self.deliver(
+            pixels,
+            (to_width, to_height),
+            top,
+            source,
+            requested,
+            arrived,
+        );
+        self.known = vec![digest];
+        Some(frame)
+    }
+
+    /// Takes one picture of the screen, packed BGRA, `width` by `height`,
+    /// from a source whose stream is lossy, the camera's: it is a frame when
+    /// a cell of its thumbnail below the status bar moved more than the
+    /// threshold from the last frame's, which the noise of the encoding does
+    /// not do.
+    pub fn take_bgra(
+        &mut self,
+        bgra: &[u8],
+        (width, height): (usize, usize),
+        source: Capture,
+        arrived: Instant,
+    ) -> Option<Frame> {
+        self.stats.captures[source.index()] += 1;
+        let view = FrameView::new(bgra, width, height, width * 4).ok()?;
+        self.stats.decoded += 1;
+        let (to_width, to_height) = fit_within(width, height, self.max_dimension);
+        let mut pixels = Vec::with_capacity(to_width * to_height * 4);
+        scale_bgra(&view, to_width, to_height, &mut pixels);
+        let top = status_bar_rows(self.status_bar, &self.screen, to_height).min(to_height);
+        self.stats.status_bar_rows = top as u32;
+        let (thumbnail, grid_width) = thumbnail(&pixels, to_width, to_height, top)?;
+        if let Some(last) = self.held.back()
+            && (last.frame.width, last.frame.height) == (to_width as u32, to_height as u32)
+            && self.thumbnail.len() == thumbnail.len()
+            && !changed(
+                &thumbnail,
+                &self.thumbnail,
+                grid_width,
+                0,
+                self.camera_threshold,
+            )
+        {
+            self.stats.unchanged += 1;
+            return None;
+        }
+        self.thumbnail = thumbnail;
+        Some(self.deliver(pixels, (to_width, to_height), top, source, arrived, arrived))
+    }
+
+    /// Holds `pixels`, scaled to `size`, as the next frame.
+    fn deliver(
+        &mut self,
+        pixels: Vec<u8>,
+        (to_width, to_height): (usize, usize),
+        top: usize,
+        source: Capture,
+        requested: Instant,
+        arrived: Instant,
+    ) -> Frame {
         self.sequence += 1;
         let frame = Frame {
             sequence: self.sequence,
@@ -204,9 +299,8 @@ impl Pipeline {
         while self.held.len() > KEPT_FRAMES {
             self.held.pop_front();
         }
-        self.known = vec![digest];
         self.stats.delivered += 1;
-        Some(frame)
+        frame
     }
 
     /// A capture that failed on `source`.
@@ -590,5 +684,92 @@ pub(crate) mod tests {
         let stats = pipeline.stats();
         assert_eq!(stats.failures, 1);
         assert!(stats.failure.is_some());
+    }
+
+    /// A BGRA screen of `750x1334` at level 120 whose lossy encoding put noise
+    /// of up to `noise` levels on one pixel in 30, as `seed` places it.
+    fn camera(seed: u64, noise: u8, patch: Option<(usize, usize, usize)>) -> Vec<u8> {
+        let (width, height) = (750usize, 1334usize);
+        let mut pixels = vec![120u8; width * height * 4];
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            if state.is_multiple_of(30) {
+                let by = (state >> 8) as u8 % (noise + 1);
+                pixel[0] = pixel[0].wrapping_add(by);
+                pixel[1] = pixel[1].wrapping_sub(by);
+            }
+        }
+        if let Some((x, y, rows)) = patch {
+            for row in y..y + rows {
+                for column in x..x + 60 {
+                    pixels[(row * width + column) * 4 + 2] = 250;
+                }
+            }
+        }
+        pixels
+    }
+
+    fn see(pipeline: &mut Pipeline, bgra: &[u8]) -> Option<Frame> {
+        let now = Instant::now();
+        pipeline.take_bgra(bgra, (750, 1334), Capture::Camera, now)
+    }
+
+    #[test]
+    fn a_camera_still_screen_is_no_frame_through_encoding_noise_and_a_change_is() {
+        let mut pipeline = Pipeline::new(&options(1000), SE);
+        assert!(
+            see(&mut pipeline, &camera(1, 50, None)).is_some(),
+            "the first frame"
+        );
+        for seed in 2..40 {
+            assert_eq!(
+                see(&mut pipeline, &camera(seed, 50, None)),
+                None,
+                "capture {seed}"
+            );
+        }
+        let moved =
+            see(&mut pipeline, &camera(41, 50, Some((300, 600, 60)))).expect("a patch drawn");
+        assert_eq!(moved.source, Capture::Camera);
+        assert_eq!(moved.sequence, 2);
+        assert_eq!(
+            see(&mut pipeline, &camera(42, 50, Some((300, 600, 60)))),
+            None
+        );
+        let stats = pipeline.stats();
+        assert_eq!(
+            (stats.delivered, stats.captures[Capture::Camera.index()]),
+            (2, 41)
+        );
+    }
+
+    #[test]
+    fn a_camera_change_in_the_status_bar_is_no_frame() {
+        let mut pipeline = Pipeline::new(&options(1000), SE);
+        see(&mut pipeline, &camera(1, 0, None)).expect("the first frame");
+        // Row 10 of 1334 lies in the 20 points the SE's status bar takes.
+        assert_eq!(see(&mut pipeline, &camera(1, 0, Some((300, 10, 20)))), None);
+    }
+
+    #[test]
+    fn a_camera_frame_is_held_scaled_for_encoding() {
+        let mut pipeline = Pipeline::new(&options(1000), SE);
+        let frame = see(&mut pipeline, &camera(1, 0, None)).expect("a frame");
+        assert_eq!((frame.width, frame.height), (562, 1000));
+        assert_eq!(
+            pipeline.held(frame.sequence).expect("held").pixels.len(),
+            562 * 1000 * 4
+        );
+    }
+
+    #[test]
+    fn the_camera_threshold_is_the_knob() {
+        let mut quiet = Pipeline::new(&options(1000), SE);
+        quiet.set_camera_threshold(255);
+        see(&mut quiet, &camera(1, 0, None)).expect("the first frame");
+        assert_eq!(see(&mut quiet, &camera(2, 0, Some((300, 600, 60)))), None);
     }
 }

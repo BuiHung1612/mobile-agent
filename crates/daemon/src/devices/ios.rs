@@ -260,15 +260,26 @@ impl Shared {
         let pollers: Vec<Poller> = stats
             .as_ref()
             .map(|stats| {
-                [ios::Capture::Dvt, ios::Capture::CoreDevice]
-                    .into_iter()
-                    .map(|connection| Poller {
-                        connection,
-                        captures: stats.captures[connection.index()],
-                        reopens: stats.reopens[connection.index()],
-                        left_out: stats.left_out[connection.index()].clone(),
-                    })
-                    .collect()
+                [
+                    ios::Capture::Dvt,
+                    ios::Capture::CoreDevice,
+                    ios::Capture::Camera,
+                ]
+                .into_iter()
+                .map(|connection| Poller {
+                    connection,
+                    captures: stats.captures[connection.index()],
+                    reopens: stats.reopens[connection.index()],
+                    left_out: stats.left_out[connection.index()].clone(),
+                })
+                // The camera is named when it served frames or was passed
+                // over, and not at all when the setting never asked for it.
+                .filter(|poller| {
+                    poller.connection != ios::Capture::Camera
+                        || poller.captures > 0
+                        || poller.left_out.is_some()
+                })
+                .collect()
             })
             .unwrap_or_default();
         // A poller left out of the frames counts no more.
@@ -936,6 +947,7 @@ fn connection_name(connection: ios::Capture) -> &'static str {
     match connection {
         ios::Capture::Dvt => "DVT",
         ios::Capture::CoreDevice => "CoreDevice",
+        ios::Capture::Camera => "camera",
     }
 }
 
@@ -985,17 +997,27 @@ pub(crate) fn status_report(status: &TargetStatus, facts: &Facts) -> TargetRepor
                 || "no capture yet".to_owned(),
                 |rate| format!("{rate:.1} captures a second"),
             );
+            let camera = facts.pollers.iter().any(|poller| {
+                poller.connection == ios::Capture::Camera && poller.left_out.is_none()
+            });
             let polling: Vec<&str> = if facts.pollers.is_empty() {
                 vec!["DVT", "CoreDevice"]
             } else {
                 facts
                     .pollers
                     .iter()
-                    .filter(|poller| poller.left_out.is_none())
+                    .filter(|poller| {
+                        poller.connection != ios::Capture::Camera && poller.left_out.is_none()
+                    })
                     .map(|poller| connection_name(poller.connection))
                     .collect()
             };
-            let mut line = if polling.is_empty() {
+            let mut line = if camera {
+                format!(
+                    "frames: the phone as a camera, {rate}, {} received",
+                    facts.frames
+                )
+            } else if polling.is_empty() {
                 format!(
                     "frames: screenshots no longer polled, {} received",
                     facts.frames
@@ -1019,7 +1041,10 @@ pub(crate) fn status_report(status: &TargetStatus, facts: &Facts) -> TargetRepor
                 }
             }
             lines.push(line);
-            data.insert("frames".into(), "screenshots".into());
+            data.insert(
+                "frames".into(),
+                if camera { "camera" } else { "screenshots" }.into(),
+            );
         }
         Some(failure) => {
             lines.push(format!(
@@ -1039,6 +1064,7 @@ pub(crate) fn status_report(status: &TargetStatus, facts: &Facts) -> TargetRepor
                     "connection": match poller.connection {
                         ios::Capture::Dvt => "dvt",
                         ios::Capture::CoreDevice => "coreDevice",
+                        ios::Capture::Camera => "camera",
                     },
                     "captures": poller.captures,
                     "reopens": poller.reopens,

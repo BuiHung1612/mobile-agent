@@ -38,6 +38,7 @@ use crate::model::{
 use crate::readiness::{self, Need, Readiness};
 use crate::touch;
 
+use super::camera;
 use super::capture::{self, ScreenCapture};
 use super::dvt::{self, CallError, DvtChannel};
 use super::hid::{HidClients, HidInput};
@@ -204,6 +205,11 @@ pub(crate) struct Target<H: Host> {
 }
 
 impl<H: Host> Target<H> {
+    /// The phone's name, as its owner gave it, if the last connect read it.
+    pub(crate) fn device_name(&self) -> Option<String> {
+        self.device.as_ref().and_then(|device| device.name.clone())
+    }
+
     /// What `status` reports of the target.
     fn snapshot(&self) -> TargetStatus {
         TargetStatus {
@@ -571,6 +577,8 @@ pub(crate) struct Core<H: Host> {
     limits: Limits,
     mount_limits: MountLimits,
     session_limits: SessionLimits,
+    /// Where frames come from: the camera when allowed, else screenshots.
+    camera: camera::Mode,
 }
 
 impl<H: Host> Drop for Core<H> {
@@ -604,7 +612,16 @@ impl<H: Host> Core<H> {
             limits: Limits::default(),
             mount_limits: MountLimits::default(),
             session_limits: SessionLimits::default(),
+            camera: camera::Mode::from_env(),
         })
+    }
+
+    /// Frames from screenshots only, so that the tests never ask the host's
+    /// camera permission.
+    #[cfg(test)]
+    pub(crate) fn without_camera(mut self) -> Core<H> {
+        self.camera = camera::Mode::Screenshots;
+        self
     }
 
     /// Shorter waits, for the tests.
@@ -1048,7 +1065,13 @@ impl<H: Host> Core<H> {
             );
             let mut state = slot.state.lock().await;
             let stream = state
-                .frames(options, self.limits, self.runtime.handle(), reopen)
+                .frames(
+                    options,
+                    self.camera,
+                    self.limits,
+                    self.runtime.handle(),
+                    reopen,
+                )
                 .await;
             *lock(&slot.snapshot) = state.snapshot();
             stream
@@ -1556,6 +1579,7 @@ pub(crate) mod tests {
             .expect("the runtime starts")
             .with_limits(SHORT, SHORT_MOUNTS)
             .with_session_limits(SHORT_SESSION)
+            .without_camera()
     }
 
     #[test]

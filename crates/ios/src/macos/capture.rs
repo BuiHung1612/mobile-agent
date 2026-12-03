@@ -31,6 +31,7 @@ use tokio::sync::{Notify, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
+use super::camera;
 use super::driver::{Slot, Target, dvt_channel};
 use super::dvt::{self, CallError, DvtChannel};
 use super::host::{Host, describe};
@@ -91,6 +92,7 @@ fn other(connection: Capture) -> Capture {
     match connection {
         Capture::Dvt => Capture::CoreDevice,
         Capture::CoreDevice => Capture::Dvt,
+        Capture::Camera => Capture::Camera,
     }
 }
 
@@ -237,6 +239,7 @@ async fn reopen<H: Host>(
             let client = client.map_err(|e| e.to_string())?;
             Ok(Poller::CoreDevice(Box::new(client)))
         }
+        Capture::Camera => Err("the camera has no connection to open again".to_owned()),
     }
 }
 
@@ -527,16 +530,46 @@ impl<H: Host> Target<H> {
     pub(crate) async fn frames(
         &mut self,
         options: &FrameOptions,
+        mode: camera::Mode,
         limits: Limits,
         runtime: &tokio::runtime::Handle,
         reopen: Reopen,
     ) -> Result<crate::frames::FrameStream> {
         let screen = self.screen().await?;
+        let mut camera_left_out = None;
+        if mode != camera::Mode::Screenshots {
+            let name = self.device_name();
+            // The camera's setup blocks on AVFoundation and, in `camera`
+            // mode, on a prompt: off the runtime's threads.
+            let (udid, options) = (self.target.clone(), *options);
+            let started = tokio::task::spawn_blocking(move || {
+                camera::start(&udid, name.as_deref(), mode, &options, screen)
+            })
+            .await
+            .map_err(|error| Error::Io {
+                what: "starting the camera's frames".into(),
+                reason: error.to_string(),
+            })?;
+            match started {
+                Ok(stream) => return Ok(stream),
+                Err(reason) if mode == camera::Mode::Camera => {
+                    return Err(Error::Io {
+                        what: "taking the phone's frames from the camera".into(),
+                        reason,
+                    });
+                }
+                Err(reason) => camera_left_out = Some(reason),
+            }
+        }
         let dvt = self.open_channel(SCREENSHOT, limits).await?;
         let core_device = self.tunnel.connect::<ScreenCapture>().await?;
         let pollers = [Poller::Dvt(dvt), Poller::CoreDevice(Box::new(core_device))];
+        let mut pipeline = Pipeline::new(options, screen);
+        if let Some(reason) = camera_left_out {
+            pipeline.left_out(Capture::Camera, &reason);
+        }
         let shared = Arc::new(Shared {
-            pipeline: Mutex::new(Pipeline::new(options, screen)),
+            pipeline: Mutex::new(pipeline),
             queue: FrameQueue::new(),
         });
         let (taken, receiver) = mpsc::channel();
@@ -596,6 +629,7 @@ impl<H: Host> Target<H> {
             call: match connection {
                 Capture::Dvt => "DVT's takeScreenshot",
                 Capture::CoreDevice => "CoreDevice's capturescreenshot",
+                Capture::Camera => "the camera's capture",
             }
             .into(),
             reason,
@@ -753,17 +787,23 @@ impl<H: Host> Target<H> {
     }
 }
 
-/// AVFoundation's capture: off, a later addition.
+/// AVFoundation's capture of the phone as a camera: on when the macOS camera
+/// permission is given to the process that starts the daemon and the
+/// setting does not name screenshots.
 fn avfoundation() -> FramePathStatus {
+    let (permitted, reason) = camera::status();
+    let off = camera::Mode::from_env() == camera::Mode::Screenshots;
     FramePathStatus {
         path: FramePath::AvFoundation,
-        active: false,
-        reason: Some(
-            "a later addition: macOS shows the phone to AVFoundation only once CoreMediaIO's \
-             screen-capture allowance is set, and its frames need the macOS camera permission \
-             for the process that starts the daemon (S11)"
-                .into(),
-        ),
+        active: permitted && !off,
+        reason: if off {
+            Some(format!(
+                "{} names screenshots; {reason}",
+                camera::FRAMES_VAR
+            ))
+        } else {
+            Some(reason)
+        },
     }
 }
 
@@ -999,14 +1039,14 @@ mod tests {
         let stats = stats_once(&stream, Duration::from_secs(4), |stats| {
             stats.reopens[0] == 1
         });
-        assert_eq!(stats.reopens, [1, 0], "{stats:?}");
+        assert_eq!(stats.reopens, [1, 0, 0], "{stats:?}");
         assert!(stats.failures >= 2, "two timed out first: {stats:?}");
         let dvt = core.host.device.captures()[0];
         std::thread::sleep(Duration::from_millis(200));
         let served = core.host.device.captures();
         assert!(served[0] > dvt, "DVT's new connection captures: {served:?}");
         assert!(served[1] > core_device, "CoreDevice's went on: {served:?}");
-        assert_eq!(stream.stats().left_out, [None, None]);
+        assert_eq!(stream.stats().left_out, [None, None, None]);
     }
 
     /// Physical-ios, task 9.8 (design D26): a poller whose captures still
@@ -1028,7 +1068,7 @@ mod tests {
         });
         let why = stats.left_out[0].clone().expect("DVT's poller left out");
         assert!(why.contains("takeScreenshot"), "{why}");
-        assert_eq!(stats.reopens, [1, 0], "{stats:?}");
+        assert_eq!(stats.reopens, [1, 0, 0], "{stats:?}");
         assert_eq!(stats.left_out[1], None, "{stats:?}");
         let core_device = core.host.device.captures()[1];
         core.host.device.show(screen(
@@ -1063,7 +1103,7 @@ mod tests {
         let stats = stats_once(&stream, Duration::from_secs(2), |stats| {
             stats.reopens[0] == 1
         });
-        assert_eq!(stats.reopens, [1, 0], "{stats:?}");
+        assert_eq!(stats.reopens, [1, 0, 0], "{stats:?}");
         let reopened = core.host.device.served(Capture::Dvt).len();
         let deadline = Instant::now() + every * 3;
         while core.host.device.served(Capture::Dvt).len() == reopened && Instant::now() < deadline {
@@ -1096,7 +1136,7 @@ mod tests {
         let stats = stats_once(&stream, Duration::from_secs(2), |stats| {
             stats.reopens[0] == 1
         });
-        assert_eq!(stats.reopens, [1, 0], "{stats:?}");
+        assert_eq!(stats.reopens, [1, 0, 0], "{stats:?}");
         let dvt = core.host.device.captures()[0];
         std::thread::sleep(Duration::from_millis(100));
         assert!(core.host.device.captures()[0] > dvt, "DVT captures again");
@@ -1133,13 +1173,13 @@ mod tests {
             .expect_err("the runner fell silent");
         assert_eq!(lost.code(), "disconnected", "{lost}");
         let stats = stats_once(&stream, Duration::from_secs(2), |stats| {
-            stats.left_out.iter().all(Option::is_some)
+            stats.left_out[..2].iter().all(Option::is_some)
         });
         assert!(
-            stats.left_out.iter().all(Option::is_some),
+            stats.left_out[..2].iter().all(Option::is_some),
             "both left out: {stats:?}"
         );
-        assert_eq!(stats.reopens, [0, 0], "{stats:?}");
+        assert_eq!(stats.reopens, [0, 0, 0], "{stats:?}");
         assert_eq!(core.host.device.opens(), opens, "no tunnel opened again");
     }
 
