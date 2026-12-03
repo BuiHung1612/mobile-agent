@@ -375,9 +375,16 @@ Examples:
 
     /// Run several commands in order, from quoted arguments or a JSON array on stdin
     #[command(after_help = "\
+The last command answers with the screen's delta, as it does alone (--no-delta
+leaves it out); the others answer with their line. A step that takes --expect
+TEXT or --expect-gone TEXT is checked once the screen settled, and a mismatch
+fails it with expectation_failed, the screen as it is in the message, and
+stops the batch, with or without --bail.
+
 Examples:
   mobile-agent batch 'snapshot -i' 'click @e3' 'wait --settle'
   mobile-agent batch --bail 'open com.example.app' 'fill #user agent' 'press Enter'
+  mobile-agent batch 'click @e3 --expect Cart' 'click @e9 --expect-gone Cart' 'snapshot -i'
   echo '[[\"snapshot\", \"-i\"], [\"click\", \"@e2\"]]' | mobile-agent --json batch")]
     Batch(BatchArgs),
 
@@ -429,6 +436,12 @@ pub struct After {
     /// Answer with the action's line alone, without the screen's delta once it has settled (for a wait on an element or text, without the listing)
     #[arg(long, env = "MOBILE_AGENT_NO_DELTA", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub no_delta: bool,
+    /// Once the screen settled, wait for an element showing this text, up to the default timeout (3000 ms); else fail with expectation_failed and the screen, stopping a batch
+    #[arg(long, value_name = "TEXT")]
+    pub expect: Option<String>,
+    /// Once the screen settled, wait for no element to show this text; else as --expect
+    #[arg(long, value_name = "TEXT")]
+    pub expect_gone: Option<String>,
 }
 
 #[derive(Args, Debug)]

@@ -37,6 +37,8 @@ pub mod code {
     pub const DAEMON_TIMEOUT: &str = "daemon_timeout";
     /// A doctor check failed.
     pub const DOCTOR_FAILED: &str = "doctor_failed";
+    /// An action's `--expect` or `--expect-gone` text was not as said.
+    pub const EXPECTATION_FAILED: &str = "expectation_failed";
     /// `wait --settle --strict` stopped at its timeout, the screen still
     /// changing (pass-4-fixes, design D4).
     pub const SETTLE_TIMEOUT: &str = "settle_timeout";
@@ -335,18 +337,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         args::Command::Snapshot(snapshot) if snapshot.since.is_some() => "snapshot_since".into(),
         _ => action,
     };
-    let reply = match after(&cli.command) {
-        Some(after) if reply.success && !after.no_delta => {
-            with_delta(reply, &settings, rereads(&cli.command))
-        }
-        _ => reply,
-    };
-    let reply = match &cli.command {
-        args::Command::Wait(wait) if reply.success && !wait.after.no_delta && waits_on(wait) => {
-            with_listing(reply, &settings)
-        }
-        _ => reply,
-    };
+    let reply = follow_up(&cli.command, &action, reply, &settings, true);
     finish(settings.json, &action, &reply)
 }
 
@@ -396,6 +387,115 @@ fn after(command: &args::Command) -> Option<&args::After> {
     }
 }
 
+/// What follows a command that went in: its `--expect` checks, then, with
+/// `delta`, the screen's delta after an action and the listing a wait for an
+/// element brings.
+pub(crate) fn follow_up(
+    command: &args::Command,
+    action: &str,
+    reply: Reply,
+    settings: &Settings,
+    delta: bool,
+) -> Reply {
+    if !reply.success {
+        return reply;
+    }
+    if let Some(failed) = unmet_expectation(command, action, settings) {
+        return failed;
+    }
+    if !delta {
+        return reply;
+    }
+    match command {
+        args::Command::Wait(wait) if !wait.after.no_delta && waits_on(wait) => {
+            with_listing(reply, settings)
+        }
+        _ => match after(command) {
+            Some(after) if !after.no_delta => with_delta(reply, settings, rereads(command)),
+            _ => reply,
+        },
+    }
+}
+
+/// How long `--expect` waits when no timeout is set, in ms.
+const EXPECT_MS: u64 = 3000;
+
+/// The failure of an action whose `--expect` text did not show, or whose
+/// `--expect-gone` text still does, once the screen settled, with the screen
+/// as it is; `None` when it was as expected or nothing was asked.
+fn unmet_expectation(command: &args::Command, action: &str, settings: &Settings) -> Option<Reply> {
+    let flags = match command {
+        args::Command::Click(a) => &a.after,
+        args::Command::Fill(a) => &a.after,
+        args::Command::Type(a) => &a.after,
+        args::Command::Press(a) => &a.after,
+        args::Command::Swipe(a) => &a.after,
+        args::Command::Scroll(a) => &a.after,
+        args::Command::Wait(a) => &a.after,
+        _ => return None,
+    };
+    let (text, gone) = match (&flags.expect, &flags.expect_gone) {
+        (Some(text), _) => (text, false),
+        (None, Some(text)) => (text, true),
+        _ => return None,
+    };
+    let timeout = settings.default_timeout.unwrap_or(EXPECT_MS);
+    ask(
+        settings,
+        wire::Command::Wait(wire::Wait {
+            settle: true,
+            tree_only: request::settle_tree_only(),
+            ..wire::Wait::default()
+        }),
+    );
+    let waited = ask(
+        settings,
+        wire::Command::Wait(wire::Wait {
+            text: Some(text.clone()),
+            state: if gone { "hidden" } else { "visible" }.to_owned(),
+            timeout: Some(timeout).into(),
+            ..wire::Wait::default()
+        }),
+    );
+    if waited.is_some_and(|r| r.success) {
+        return None;
+    }
+    let mut screen = ask(
+        settings,
+        wire::Command::Snapshot(wire::Snapshot {
+            interactive: true,
+            ..wire::Snapshot::default()
+        }),
+    )
+    .filter(|r| r.success)?;
+    trim_listing(&mut screen, None, Some(WAIT_LISTING_LINES));
+    let says = if gone {
+        format!("{text:?} still shows")
+    } else {
+        format!("{text:?} did not show")
+    };
+    Some(Reply::failed(Failure::new(
+        code::EXPECTATION_FAILED,
+        format!(
+            "after {action}, {says} within {timeout} ms of the screen settling; the screen shows:\n{}",
+            screen.data["snapshot"]
+                .as_str()
+                .unwrap_or_default()
+                .trim_end()
+        ),
+    )))
+}
+
+/// `command` asked of the daemon for the session's target; `None` when it
+/// could not be had.
+fn ask(settings: &Settings, command: wire::Command) -> Option<Reply> {
+    let mut request = request::bare(command, &settings.session, client::request_id());
+    request.platform = settings.platform.as_ref().map(|p| p.to_ascii_lowercase());
+    request.device = settings.device.clone();
+    request.default_timeout = settings.default_timeout.into();
+    client::call(&settings.endpoint, &request::line(&request)).ok()
+}
+
 /// Whether `wait` is for an element or text rather than a time, a settle
 /// or a change.
 fn waits_on(wait: &args::WaitArgs) -> bool {
@@ -416,21 +516,14 @@ const WAIT_LISTING_LINES: usize = 60;
 /// needs no snapshot of its own. A listing that cannot be had leaves the
 /// reply as it was.
 fn with_listing(mut reply: Reply, settings: &Settings) -> Reply {
-    let mut request = request::bare(
+    let Some(mut listing) = ask(
+        settings,
         wire::Command::Snapshot(wire::Snapshot {
             interactive: true,
             ..wire::Snapshot::default()
         }),
-        &settings.session,
-        client::request_id(),
-    );
-    request.platform = settings.platform.as_ref().map(|p| p.to_ascii_lowercase());
-    request.device = settings.device.clone();
-    request.default_timeout = settings.default_timeout.into();
-    let Some(mut listing) = client::call(&settings.endpoint, &request::line(&request))
-        .ok()
-        .filter(|r| r.success)
-    else {
+    )
+    .filter(|r| r.success) else {
         return reply;
     };
     trim_listing(&mut listing, None, Some(WAIT_LISTING_LINES));
@@ -482,14 +575,7 @@ fn screen_changed(delta: &Value) -> bool {
 /// neither after an action. A delta that cannot be had leaves the reply as
 /// it was.
 fn with_delta(mut reply: Reply, settings: &Settings, reread: bool) -> Reply {
-    let ask = |command| {
-        let request = request::bare(command, &settings.session, client::request_id());
-        let mut request = request;
-        request.platform = settings.platform.as_ref().map(|p| p.to_ascii_lowercase());
-        request.device = settings.device.clone();
-        request.default_timeout = settings.default_timeout.into();
-        client::call(&settings.endpoint, &request::line(&request)).ok()
-    };
+    let ask = |command| ask(settings, command);
     let settle = wire::Command::Wait(wire::Wait {
         settle: true,
         tree_only: request::settle_tree_only(),

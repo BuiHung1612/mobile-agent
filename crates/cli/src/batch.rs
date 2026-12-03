@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 
 use crate::args::{BatchArgs, Cli, Command};
 use crate::client::{Failure, Reply};
-use crate::code::{INVALID_ARGUMENT, UNKNOWN_COMMAND};
+use crate::code::{EXPECTATION_FAILED, INVALID_ARGUMENT, UNKNOWN_COMMAND};
 use crate::{Settings, execute, output, write};
 
 /// Splits a command line into words as a POSIX shell does: whitespace
@@ -195,7 +195,8 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
     let mut results = Vec::new();
     let mut failed = false;
     let mut printed = false;
-    for Entry { argv, problem } in entries {
+    let last = entries.iter().rposition(|entry| !entry.argv.is_empty());
+    for (index, Entry { argv, problem }) in entries.into_iter().enumerate() {
         if argv.is_empty() {
             continue;
         }
@@ -205,7 +206,17 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
                 Reply::failed(Failure::new(INVALID_ARGUMENT, problem)),
             ),
             None => match parse(&argv, settings) {
-                Ok((command, entry_settings)) => execute(&command, &entry_settings, cwd),
+                Ok((command, entry_settings)) => {
+                    let (action, reply) = execute(&command, &entry_settings, cwd);
+                    let reply = crate::follow_up(
+                        &command,
+                        &action,
+                        reply,
+                        &entry_settings,
+                        Some(index) == last,
+                    );
+                    (action, reply)
+                }
                 Err(failure) => (String::new(), Reply::failed(failure)),
             },
         };
@@ -223,7 +234,7 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
             }
             write(&mut std::io::stderr().lock(), &err);
         }
-        if !reply.success && args.bail {
+        if !reply.success && (args.bail || reply.code.as_deref() == Some(EXPECTATION_FAILED)) {
             break;
         }
     }

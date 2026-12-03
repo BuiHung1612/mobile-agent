@@ -226,7 +226,7 @@ fn a_step_whose_expected_text_does_not_show_stops_the_batch_and_names_the_screen
     ]);
     let results = env.cli(&line).failed().json();
     let results = results.as_array().expect("an array");
-    assert_eq!(results.len(), 2, "no --bail needed: {results:?}");
+    assert_eq!(results.len(), 1, "no --bail needed: {results:?}");
     assert_eq!(results[0]["success"], false);
     assert_eq!(results[0]["code"], "expectation_failed", "{results:?}");
     let error = results[0]["error"].as_str().unwrap_or_default();

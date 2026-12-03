@@ -6,7 +6,7 @@ A daemon mirrors each screen; the grammar, refs and JSON follow agent-browser.
 The loop
   1. mobile-agent snapshot -i       list actionable elements with their refs
   2. mobile-agent click @e3         act on a ref; an action answers with the
-     screen's delta once it settled (--no-delta: its line alone; not in batch)
+     screen's delta once it settled (--no-delta: its line alone)
   3. act on a ref from the listing or the delta; snapshot again on a stale_ref
 
 Snapshots
@@ -72,13 +72,13 @@ Acting
 
 Waiting
   wait --change               the delta once your last snapshot is out of date
-  wait --change --frames      a frame change ends it too, for a canvas or map
+  wait --change --frames      a frame change ends it too (canvas, map)
   wait --settle               no tree or frame change for 200 ms, at most
                               3000 ms, else settled: false, why; --strict fails
-  wait --text Welcome         until an element shows it, naming it, alone first
+  wait --text Welcome         until an element shows it, then lists the screen
+                              (--no-delta: alone); --gone waits for it to leave
   wait '#spinner' --state hidden   until it is off screen; also visible,
-                              enabled, and attached or detached in the tree
-  wait 500                    fixed milliseconds, a last resort
+                              enabled, attached or detached; wait 500: ms
   click waits for its tap's first effect up to 1 s; wait --change gets one that
   may still be arriving or came already; wait --settle within 1 s of an action
   waits for its effect first, else says nothing changed within 1 s of it. Waits
@@ -104,10 +104,10 @@ Targets, sessions and batch
   devices lists the targets. With several, pass --device ID or --platform.
   --session NAME keeps target claims and refs apart. A target that another
   session holds is refused with target_claimed, unless you pass --force.
-  close --keep frees the target and leaves the app running for the next
-  session. cancel ends your session's command in flight, such as a wait.
-  batch --bail 'open com.example.app' 'snapshot -i' runs commands in order,
-  stopping at the first failure; with --json, one array of results.
+  close --keep frees the target, the app running. cancel ends your session's
+  command in flight (a wait). batch 'click @e3 --expect Cart' 'click @e9' runs
+  steps in order; --expect TEXT or --expect-gone TEXT checks the settled screen,
+  else expectation_failed and the screen stop it; --bail stops at any failure.
 
 iPhones
   A phone on USB is a target when MOBILE_AGENT_DRIVERS names ios. A command on
