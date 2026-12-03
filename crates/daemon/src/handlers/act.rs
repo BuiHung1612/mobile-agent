@@ -6882,10 +6882,11 @@ mod tests {
             );
             // The whole text separates one of them, and the first ref a
             // listing gave one is acted on as before.
-            click_on(&mut target, "text=Row 1").unwrap();
-            click_on(&mut target, "text==Row 2").unwrap();
-            click_on(&mut target, "#row-3").unwrap();
-            assert_eq!(taps(&sent).len(), 3, "{platform}");
+            for row in ["text=Row 1", "text==Row 2", "#row-3"] {
+                click_on(&mut target, row).unwrap();
+                click_on(&mut target, "#detail-back").unwrap();
+            }
+            assert_eq!(taps(&sent).len(), 6, "{platform}");
         }
     }
 

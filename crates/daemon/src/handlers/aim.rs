@@ -35,7 +35,7 @@ use mirror::{
 };
 use serde_json::{Value, json};
 
-use crate::wire::code::{self, ELEMENT_CHANGED, ELEMENT_NOT_FOUND};
+use crate::wire::code::{self, AMBIGUOUS_MATCH, ELEMENT_CHANGED, ELEMENT_NOT_FOUND};
 use crate::wire::{Failure, Success};
 use crate::worker::Attached;
 
@@ -176,7 +176,15 @@ fn current(
         .twin(reference)
         .and_then(|twin| twin.reference)
     else {
-        return Err(stale_failure(target, stale));
+        let named = match &stale {
+            MirrorError::StaleRef {
+                was: Some((_, name)),
+                ..
+            } => Some(name.clone()),
+            _ => None,
+        };
+        let failure = stale_failure(target, stale);
+        return Err(suggesting(target, failure, named.as_deref()));
     };
     target.session(session).seen.insert(twin);
     Ok((
@@ -413,20 +421,223 @@ fn find_in(
     timeout: Duration,
 ) -> Result<Element, Failure> {
     match target.mirror.wait(selector, condition, timeout) {
-        Ok(outcome) => outcome
-            .element
-            .ok_or_else(|| Failure::internal("a wait for an element returned none")),
+        Ok(outcome) => {
+            let element = outcome
+                .element
+                .ok_or_else(|| Failure::internal("a wait for an element returned none"))?;
+            unambiguous(target, session, selector, &element)?;
+            Ok(element)
+        }
         Err(MirrorError::WaitTimeout { waited, .. }) => {
             let summary = summary(target, session)?;
-            Err(Failure::new(
-                ELEMENT_NOT_FOUND,
-                format!(
-                    "no element matches {selector} after {} ms; the screen shows {summary}",
-                    waited.as_millis()
+            Err(suggesting(
+                target,
+                Failure::new(
+                    ELEMENT_NOT_FOUND,
+                    format!(
+                        "no element matches {selector} after {} ms; the screen shows {summary}",
+                        waited.as_millis()
+                    ),
                 ),
+                selector.identifier.as_deref().or(selector.text.as_deref()),
             ))
         }
         Err(error) => Err(error.into()),
+    }
+}
+
+/// The most candidates an `ambiguous_match` names.
+const CANDIDATES: usize = 5;
+
+/// The least similarity, 1 minus the edit distance over the longer text's
+/// length, a label or an identifier needs to be suggested for a query that
+/// matched nothing.
+const SUGGEST_FROM: f64 = 0.4;
+
+/// The most suggestions a failure names.
+const SUGGESTIONS: usize = 3;
+
+/// Fails `ambiguous_match` when `selector`, a text that need only be
+/// contained or an identifier, matches several elements on screen as well
+/// as `chosen`, which the mirror picked by its preference (a whole text
+/// before one that contains it, the first on screen and not covered): the
+/// listing's elements in the same tier, nested elements of one control
+/// counted once, name at most [`CANDIDATES`] with their refs, which the
+/// session gains. Left alone when `chosen` is not on screen, the listing
+/// cannot be had, or the selector names an exact text, a role or a ref.
+fn unambiguous(
+    target: &mut Attached,
+    session: &str,
+    selector: &Selector,
+    chosen: &Element,
+) -> Result<(), Failure> {
+    let by_text = selector.text.is_some() && !selector.exact && selector.identifier.is_none();
+    if selector.reference.is_some() || !(by_text || selector.identifier.is_some()) {
+        return Ok(());
+    }
+    let Ok(listing) = target.mirror.snapshot(&SnapshotOptions::full()) else {
+        return Ok(());
+    };
+    let text = selector
+        .text
+        .as_deref()
+        .map(|text| text.trim().to_lowercase());
+    let whole = |e: &Element| {
+        text.as_deref().is_none_or(|text| {
+            let holds = |shown: &str| shown.trim().to_lowercase() == text;
+            holds(&e.name) || e.value.as_deref().is_some_and(holds)
+        })
+    };
+    let matches = |e: &Element| {
+        selector.text.as_deref().is_none_or(|text| {
+            e.name.contains(text) || e.value.as_deref().is_some_and(|v| v.contains(text))
+        }) && selector
+            .identifier
+            .as_deref()
+            .is_none_or(|id| e.identifier.as_deref() == Some(id))
+            && selector.role.is_none_or(|role| e.role == role)
+    };
+    if !listing.elements.iter().any(|e| e.id == chosen.id) {
+        return Ok(());
+    }
+    let tier = whole(chosen);
+    let mut tied: Vec<&Element> = Vec::new();
+    for e in listing
+        .elements
+        .iter()
+        .filter(|e| matches(e) && whole(e) == tier)
+    {
+        let nested = tied
+            .iter()
+            .any(|t| target.mirror.holds(t.id, e.id) || target.mirror.holds(e.id, t.id));
+        if !nested {
+            tied.push(e);
+        }
+    }
+    if tied.len() < 2 {
+        return Ok(());
+    }
+    let label = |e: &Element| {
+        [
+            Some(e.name.as_str()),
+            e.value.as_deref(),
+            e.identifier.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .find(|text| !text.is_empty())
+        .unwrap_or_default()
+        .to_owned()
+    };
+    let candidates: Vec<Value> = tied
+        .iter()
+        .take(CANDIDATES)
+        .map(|e| {
+            json!({
+                "ref": e.reference.map(|r| format!("@{r}")),
+                "role": e.role.as_str(),
+                "label": label(e),
+            })
+        })
+        .collect();
+    let named: Vec<String> = tied
+        .iter()
+        .take(CANDIDATES)
+        .map(|e| match e.reference {
+            Some(reference) => format!("@{reference} {}", describe(e)),
+            None => describe(e),
+        })
+        .collect();
+    let count = tied.len();
+    let message = format!(
+        "{selector} matches {count} elements on screen equally, {}{}; name one: its ref, #id or text== for its whole text",
+        named.join(", "),
+        if count > CANDIDATES { ", ..." } else { "" }
+    );
+    super::view::remember(target, session, listing);
+    Err(Failure::new(AMBIGUOUS_MATCH, message)
+        .with_data(json!({"count": count, "candidates": candidates})))
+}
+
+/// The edit distance of two texts, by insertions, deletions and
+/// substitutions of a character.
+fn levenshtein(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = (diagonal + usize::from(x != *y))
+                .min(above + 1)
+                .min(row[j] + 1);
+            diagonal = above;
+        }
+    }
+    row[b.len()]
+}
+
+/// How alike two texts are, case aside, from 0 to 1.
+fn similarity(a: &str, b: &str) -> f64 {
+    let (a, b) = (a.to_lowercase(), b.to_lowercase());
+    let longest = a.chars().count().max(b.chars().count());
+    if longest == 0 {
+        return 0.0;
+    }
+    1.0 - levenshtein(&a, &b) as f64 / longest as f64
+}
+
+/// `failure` with the labels and identifiers on the screen now that
+/// resemble `query` best, at least [`SUGGEST_FROM`] alike: a `did you mean`
+/// in its message, as selectors to name them by (`text=Login`,
+/// `#tab-login`), and `didYouMean` in its data. `failure` itself when
+/// `query` is none, nothing resembles it or the screen cannot be had.
+fn suggesting(target: &mut Attached, failure: Failure, query: Option<&str>) -> Failure {
+    let Some(query) = query.filter(|query| !query.is_empty()) else {
+        return failure;
+    };
+    let Ok(listing) = target.mirror.snapshot(&SnapshotOptions::full()) else {
+        return failure;
+    };
+    let mut scored: Vec<(f64, String)> = Vec::new();
+    for e in &listing.elements {
+        let named = [Some(e.name.as_str()), e.value.as_deref()]
+            .into_iter()
+            .flatten()
+            .filter(|text| !text.is_empty())
+            .map(|text| (text, format!("text={text}")));
+        let identified = e
+            .identifier
+            .iter()
+            .map(|id| (id.as_str(), format!("#{id}")));
+        for (shown, selector) in named.chain(identified) {
+            let alike = similarity(query, shown);
+            if alike >= SUGGEST_FROM && !scored.iter().any(|(_, known)| *known == selector) {
+                scored.push((alike, selector));
+            }
+        }
+    }
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let suggestions: Vec<String> = scored
+        .into_iter()
+        .take(SUGGESTIONS)
+        .map(|(_, selector)| selector)
+        .collect();
+    let [first, rest @ ..] = suggestions.as_slice() else {
+        return failure;
+    };
+    let mut message = format!("{}; did you mean {first}", failure.message);
+    for other in rest {
+        message.push_str(&format!(" or {other}"));
+    }
+    message.push('?');
+    let mut data = failure.data.clone().unwrap_or_else(|| json!({}));
+    data["didYouMean"] = json!(suggestions);
+    Failure {
+        message,
+        data: Some(data),
+        ..failure
     }
 }
 
@@ -835,13 +1046,17 @@ fn find_exact(
         Ok(outcome) => outcome
             .element
             .ok_or_else(|| Failure::internal("a wait for an element returned none")),
-        Err(failure) if failure.code == mirror::code::WAIT_TIMEOUT => Err(Failure::new(
-            ELEMENT_NOT_FOUND,
-            failure.message.replacen(
-                &format!("for exact text {text:?} to appear"),
-                &format!("for an element whose name or value is exactly {text:?}"),
-                1,
+        Err(failure) if failure.code == mirror::code::WAIT_TIMEOUT => Err(suggesting(
+            target,
+            Failure::new(
+                ELEMENT_NOT_FOUND,
+                failure.message.replacen(
+                    &format!("for exact text {text:?} to appear"),
+                    &format!("for an element whose name or value is exactly {text:?}"),
+                    1,
+                ),
             ),
+            Some(text),
         )),
         Err(failure) => Err(failure),
     }
@@ -1017,5 +1232,15 @@ mod tests {
         assert_eq!(weigh(&at, &away, 3000.0).threshold, 0.75);
         // The distance counts against the screen's diagonal.
         assert_eq!(weigh(&at, &away, 6000.0).threshold, 0.55);
+    }
+
+    #[test]
+    fn similarity_is_one_minus_the_edit_distance_over_the_longer_text() {
+        assert_eq!(levenshtein("kitten", "sitting"), 3);
+        assert_eq!(levenshtein("", "abc"), 3);
+        assert_eq!(levenshtein("same", "same"), 0);
+        assert!((similarity("Usrname", "username") - 0.875).abs() < 1e-9);
+        assert_eq!(similarity("", ""), 0.0);
+        assert!(similarity("qqqqqqqq", "Username") < SUGGEST_FROM);
     }
 }
