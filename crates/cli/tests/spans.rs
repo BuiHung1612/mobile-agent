@@ -452,3 +452,31 @@ fn a_simulator_tap_that_changes_nothing_still_reports_no_change() {
     assert!(data.get("treeDeltaMs").is_none(), "{data}");
     assert!(data.get("frameChangeMs").is_none(), "{data}");
 }
+
+/// A settle says how many times it read the tree after it settled and how
+/// long those reads took, so that a click slower than its first effect can
+/// be told from a settle that kept re-reading a heavy screen.
+#[test]
+fn a_settle_counts_its_re_reads_and_their_time() {
+    let env = TestEnv::start("ios");
+    env.cli(&["open", APP]).ok();
+    let data = settle_after(&env, "click #tab-list");
+    assert!(data["rereads"].is_u64(), "{data}");
+    assert!(data["readMs"].is_f64() || data["readMs"].is_u64(), "{data}");
+}
+
+/// The delta that follows an action hides a settle that hit its maximum:
+/// the agent waited 3 s and was told nothing.
+#[test]
+fn an_action_whose_screen_never_settles_says_so_beside_its_delta() {
+    let env = TestEnv::start("android");
+    env.cli(&["open", APP]).ok();
+    let run = env.cli_env(&["click", "#tab-anim"], &[("MOBILE_AGENT_NO_DELTA", "0")]);
+    let run = run.ok();
+    assert!(
+        run.stderr.contains("did not settle"),
+        "stderr: {}\nstdout: {}",
+        run.stderr,
+        run.stdout
+    );
+}
