@@ -30,12 +30,12 @@
 use std::time::{Duration, Instant};
 
 use mirror::{
-    Condition, Element, MirrorError, Ref, Role, Selector, Snapshot, SnapshotOptions,
+    Condition, Element, MirrorError, Rect, Ref, Role, Selector, Snapshot, SnapshotOptions,
     SnapshotSummary, Target, WaitOutcome,
 };
 use serde_json::{Value, json};
 
-use crate::wire::code::{self, ELEMENT_NOT_FOUND};
+use crate::wire::code::{self, ELEMENT_CHANGED, ELEMENT_NOT_FOUND};
 use crate::wire::{Failure, Success};
 use crate::worker::Attached;
 
@@ -196,25 +196,155 @@ pub(crate) struct Weighed {
     pub threshold: f64,
 }
 
-/// Weighs `now` against `expected`; `diagonal` is the screen's, in points.
+/// A move of up to this share of the screen's diagonal is a near one: 150
+/// physical pixels of the roughly 3000 a phone's diagonal measures.
+const NEAR: f64 = 0.05;
+
+/// The score a near element needs, and a far one.
+const NEAR_THRESHOLD: f64 = 0.55;
+const FAR_THRESHOLD: f64 = 0.75;
+
+/// Whether `now` shares `expected`'s identifier.
+fn same_identifier(expected: &Element, now: &Element) -> bool {
+    expected.identifier.is_some() && expected.identifier == now.identifier
+}
+
+/// Whether `now` shares one of `expected`'s texts, its name or its value.
+fn same_text(expected: &Element, now: &Element) -> bool {
+    let texts = |e: &Element| [Some(e.name.clone()), e.value.clone()];
+    texts(expected)
+        .into_iter()
+        .flatten()
+        .filter(|text| !text.is_empty())
+        .any(|text| texts(now).contains(&Some(text)))
+}
+
+/// Weighs `now` against `expected`, the element as it was listed, in the way
+/// ARTEMIS weighs the element it finds for a recorded step: the identifier
+/// 0.5, the text 0.4, the overlap of the bounds 0.3 and whether the old
+/// bounds hold the point a tap would go to, `now`'s centre, 0.3; a near
+/// element needs 0.55, a far one 0.75. `diagonal` is the screen's, in points.
 fn weigh(expected: &Element, now: &Element, diagonal: f64) -> Weighed {
-    let _ = (expected, now, diagonal);
+    let identifier = same_identifier(expected, now);
+    let text = same_text(expected, now);
+    let overlap = expected.bounds.intersect(&now.bounds);
+    let shared = overlap.width() * overlap.height();
+    let area = |r: &Rect| r.width() * r.height();
+    let union = area(&expected.bounds) + area(&now.bounds) - shared;
+    let iou = if union > 0.0 { shared / union } else { 0.0 };
+    let tap = now.bounds.center();
+    let inside = expected.bounds.contains(tap);
+    let from = expected.bounds.center();
+    let displacement = (tap.x - from.x).hypot(tap.y - from.y);
+    let near = displacement <= NEAR * diagonal;
+    let flag = |held: bool| if held { 1.0 } else { 0.0 };
     Weighed {
-        score: 1.0,
-        threshold: 0.0,
+        score: 0.5 * flag(identifier) + 0.4 * flag(text) + 0.3 * iou + 0.3 * flag(inside),
+        threshold: if near { NEAR_THRESHOLD } else { FAR_THRESHOLD },
     }
 }
 
 /// Fails `element_changed` when the element `current` names is no longer the
-/// one `requested` was listed for in `session`'s last snapshot.
+/// one `requested` was listed for in `session`'s last snapshot, that is when
+/// the element weighs below its threshold ([`weigh`]) against the listed one,
+/// and says which way: `shifted` when the element is found elsewhere (its
+/// ref and where it is), `occupied` when another element lies where the
+/// listed one was (that element), else `disappeared`. It compares what the
+/// replica already holds and reads nothing; with nothing listed for the ref,
+/// no screen size to measure against or an element the replica cannot give,
+/// there is nothing to compare, and the action goes on. A ref that still
+/// names the node it was listed for is left to the mirror, which pairs it.
 fn verify(
     target: &mut Attached,
     session: &str,
     requested: Ref,
     current: Ref,
 ) -> Result<(), Failure> {
-    let _ = (target, session, requested, current, weigh);
-    Ok(())
+    let Some(last) = target.session(session).last.as_ref() else {
+        return Ok(());
+    };
+    let Some(expected) = last
+        .elements
+        .iter()
+        .find(|e| e.reference == Some(requested))
+    else {
+        return Ok(());
+    };
+    let expected = expected.clone();
+    let diagonal = last
+        .windows
+        .iter()
+        .map(|w| w.bounds.width().hypot(w.bounds.height()))
+        .fold(0.0, f64::max);
+    if diagonal <= 0.0 {
+        return Ok(());
+    }
+    let Ok(now) = target.mirror.resolve(current) else {
+        return Ok(());
+    };
+    if expected.id == now.id && expected.identifier == now.identifier {
+        return Ok(());
+    }
+    let weighed = weigh(&expected, &now, diagonal);
+    if weighed.score >= weighed.threshold {
+        return Ok(());
+    }
+    let named = format!("@{requested} ({})", describe(&expected));
+    let score = format!(
+        "it scores {:.2} of the {:.2} it needs",
+        weighed.score, weighed.threshold
+    );
+    let (kind, message, data) = if same_identifier(&expected, &now) || same_text(&expected, &now) {
+        let at = now.bounds.center();
+        (
+            "shifted",
+            format!(
+                "{named} is now {} at {at}, @{current}, far from where it was listed; {score}, so nothing was tapped; act on @{current} or take a new snapshot",
+                describe(&now)
+            ),
+            json!({"ref": format!("@{current}"), "x": at.x, "y": at.y}),
+        )
+    } else if let Some(over) = target
+        .mirror
+        .hit(expected.bounds.center())
+        .filter(|hit| hit.id != now.id)
+    {
+        let held = over
+            .reference
+            .filter(|reference| target.session(session).seen.contains(reference));
+        (
+            "occupied",
+            format!(
+                "{named} lay where {} is now; {score}, so nothing was tapped; take a new snapshot",
+                describe(&over)
+            ),
+            json!({"by": {
+                "role": over.role.as_str(),
+                "name": over.name,
+                "ref": held.map(|reference| format!("@{reference}")),
+            }}),
+        )
+    } else {
+        (
+            "disappeared",
+            format!(
+                "{named} is gone: nothing like it lies on the screen now; {score}, so nothing was tapped; take a new snapshot"
+            ),
+            json!({}),
+        )
+    };
+    let mut data = data;
+    data["kind"] = kind.into();
+    Err(Failure::new(ELEMENT_CHANGED, message).with_data(data))
+}
+
+/// An element as a message names it: its role and, when it has one, its name.
+fn describe(element: &Element) -> String {
+    if element.name.is_empty() {
+        element.role.to_string()
+    } else {
+        format!("{} {:?}", element.role, element.name)
+    }
 }
 
 /// The failure of `stale`, a stale ref without a twin: `stale_ref` as the
