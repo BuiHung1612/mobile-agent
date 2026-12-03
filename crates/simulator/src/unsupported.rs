@@ -6,7 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::cadence::Cadence;
-use crate::driver::{Frames, Input, Lifecycle, Tree};
+use crate::driver::{Frames, Input, Lifecycle, Tree, Web};
 use crate::error::{Error, Result};
 use crate::frames::FrameStream;
 use crate::model::{
@@ -15,6 +15,7 @@ use crate::model::{
     ScreenshotOptions, Swipe, TargetStatus, TextEntry, TextMethod,
 };
 use crate::tree::{ForegroundTree, TreeOptions};
+use crate::web::PageText;
 
 /// Drives iOS Simulators; available on macOS only.
 pub enum SimulatorDriver {}
@@ -169,6 +170,12 @@ impl Input for SimulatorDriver {
 
 impl Tree for SimulatorDriver {
     fn snapshot(&self, _target: &str, _options: &TreeOptions) -> Result<ForegroundTree> {
+        match *self {}
+    }
+}
+
+impl Web for SimulatorDriver {
+    fn page_text(&self, _target: &str) -> Result<PageText> {
         match *self {}
     }
 }

@@ -84,7 +84,7 @@ const REQUESTS: [Expected; 20] = [
         action: "get",
         schema: of::<wire::Get>,
         parameters: &["what", "target", "timeout"],
-        required: &["what", "target"],
+        required: &["what"],
     },
     Expected {
         action: "wait",

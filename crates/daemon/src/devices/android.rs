@@ -250,6 +250,7 @@ impl Driver for AndroidDevices {
             })),
             input_notes: None,
             input_session: None,
+            web: None,
         })
     }
 }

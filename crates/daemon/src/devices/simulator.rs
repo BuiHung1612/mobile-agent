@@ -50,13 +50,13 @@ use simulator::{
     Button, Cadence, Compatibility, DeviceInfo, DeviceState, Dispatch, ForegroundTree,
     FrameOptions, FrameStream, Frames as _, ImageFormat, Input as _, Key, LaunchOptions,
     Lifecycle as _, Modifiers, ReaderStatus, ScreenshotOptions, SimulatorDriver, Status, Swipe,
-    TargetStatus, TextMethod, TransportKind, Tree as _, TreeOptions,
+    TargetStatus, TextMethod, TransportKind, Tree as _, TreeOptions, Web as _,
 };
 
 use crate::driver::{
     AppControl, AttachOptions, Attachment, Capture, CaptureRequest, CompatibilityRow, Driver,
     DriverError, FixedScreen, Image, InputNotes, InputSession, Launch, Launched, Platform, Report,
-    Size, TargetClass, TargetInfo, TargetReport,
+    Size, TargetClass, TargetInfo, TargetReport, WebPage, WebPages,
 };
 use crate::handlers::millis;
 use crate::wire::code::{APP_NOT_FOUND, NO_HANDLER, UNKNOWN_KEY};
@@ -303,10 +303,11 @@ fn attach(driver: Arc<SimulatorDriver>, udid: &str) -> Result<Attachment, Driver
         })),
         input_notes: Some(Arc::new(Activations(Arc::clone(&shared)))),
         input_session: Some(Box::new(Session {
-            driver,
-            udid,
+            driver: Arc::clone(&driver),
+            udid: udid.clone(),
             shared,
         })),
+        web: Some(Box::new(Pages { driver, udid })),
     })
 }
 
@@ -782,6 +783,25 @@ impl Capture for Screenshots {
             width: shot.width,
             height: shot.height,
             format: "jpeg",
+        })
+    }
+}
+
+struct Pages {
+    driver: Arc<SimulatorDriver>,
+    udid: String,
+}
+
+impl WebPages for Pages {
+    fn page(&self) -> Result<WebPage, DriverError> {
+        let page = self.driver.page_text(&self.udid).map_err(|e| error(&e))?;
+        Ok(WebPage {
+            app: page.app,
+            url: page.url,
+            title: page.title,
+            text: page.text,
+            truncated: page.truncated,
+            pages: page.pages,
         })
     }
 }

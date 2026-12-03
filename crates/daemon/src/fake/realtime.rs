@@ -931,6 +931,7 @@ pub(crate) fn attach(
             .then(|| Arc::new(FakeSession(Arc::clone(&shared))) as Arc<dyn InputNotes>),
         input_session: (!activation.is_zero())
             .then(|| Box::new(FakeSession(Arc::clone(&shared))) as Box<dyn InputSession>),
+        web: None,
     }
 }
 

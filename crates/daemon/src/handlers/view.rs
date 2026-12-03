@@ -188,8 +188,26 @@ pub(super) fn diff_snapshot(
     Ok(Success::new(data))
 }
 
+/// `get page`: the text of the page the target's browser shows.
+fn page(target: &Attached) -> Outcome {
+    let Some(web) = target.web.as_ref() else {
+        return Err(Failure::new(
+            code::NO_HANDLER,
+            "get page reads Safari's page on a Simulator only",
+        ));
+    };
+    let page = web.page()?;
+    Ok(Success::new(json!({
+        "app": page.app, "url": page.url, "title": page.title,
+        "text": page.text, "truncated": page.truncated, "pages": page.pages,
+    })))
+}
+
 pub(super) fn get(target: &mut Attached, call: &Call, args: &::wire::Get) -> Outcome {
     let what = needed("get", "what", &args.what)?;
+    if what == "page" {
+        return page(target);
+    }
     let given = needed("get", "target", &args.target)?;
     let aim = Aim::parse(given)?;
     let (data, resolved) = match what {
@@ -237,7 +255,7 @@ pub(super) fn get(target: &mut Attached, call: &Call, args: &::wire::Get) -> Out
         other => {
             return Err(Failure::new(
                 code::INVALID_ARGUMENT,
-                format!("get takes text, value or box, not {other:?}"),
+                format!("get takes text, value, box or page, not {other:?}"),
             ));
         }
     };

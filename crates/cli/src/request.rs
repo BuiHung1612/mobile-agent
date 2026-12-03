@@ -229,14 +229,15 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
         }
         Command::Get(get) => {
             let (what, element) = match &get.what {
-                GetWhat::Text(element) => ("text", element),
-                GetWhat::Value(element) => ("value", element),
-                GetWhat::Box(element) => ("box", element),
+                GetWhat::Text(element) => ("text", Some(element)),
+                GetWhat::Value(element) => ("value", Some(element)),
+                GetWhat::Box(element) => ("box", Some(element)),
+                GetWhat::Page => ("page", None),
             };
             wire::Command::Get(wire::Get {
                 what: what.to_owned(),
-                target: element.target.clone(),
-                timeout: element.timeout.into(),
+                target: element.map(|e| e.target.clone()).unwrap_or_default(),
+                timeout: element.and_then(|e| e.timeout).into(),
             })
         }
         Command::Diff(diff) => {
