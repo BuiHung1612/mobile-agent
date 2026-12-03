@@ -22,6 +22,7 @@ mod controller;
 mod events;
 mod input;
 mod paths;
+mod screenshots;
 mod tree;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -38,9 +39,11 @@ use protocol::session::{DisconnectReason, HostEvent};
 use self::controller::{ControllerFrames, FramePump, FrameStore};
 use self::events::AgentEvents;
 use self::input::SessionInput;
+use self::screenshots::ScrcpyFrames;
 use self::tree::AgentTree;
 use crate::adb;
 use crate::agent::{AgentInfo, Attached, Connection, DeployError, Deployer, Outcome, Stopped};
+use crate::scrcpy;
 
 pub use controller::{
     ControllerLink, INPUT_QUIET, encode_jpeg, frame_meta, resize_rgb, rotate_rgb,
@@ -89,6 +92,9 @@ pub struct SessionOptions {
     pub input_deadline: Duration,
     /// Width of the controller's frames (spike S7: 540 px at about 45 fps).
     pub frame_width: u32,
+    /// Whether a device without the controller takes its frames from
+    /// scrcpy's server (see [`crate::scrcpy`]).
+    pub scrcpy: scrcpy::Choice,
 }
 
 impl Default for SessionOptions {
@@ -97,6 +103,7 @@ impl Default for SessionOptions {
             read: ReadOptions::default(),
             input_deadline: Duration::from_secs(5),
             frame_width: 540,
+            scrcpy: scrcpy::Choice::Auto,
         }
     }
 }
@@ -170,6 +177,10 @@ struct Inner {
     frames_received: Arc<AtomicU64>,
     frame_error: Arc<Mutex<Option<String>>>,
     pump_stop: Arc<AtomicBool>,
+    /// The scrcpy stream, when one was started, and whether it came up in
+    /// time to be the frame source.
+    scrcpy: Option<scrcpy::Link>,
+    scrcpy_wired: AtomicBool,
     /// The event stream's receiving end, until the backend takes it.
     items: Mutex<Option<Receiver<Timed<StreamItem>>>>,
     /// Whether the last read showed a window that sends no change events.
@@ -213,6 +224,9 @@ impl std::fmt::Debug for Session {
 
 /// How long `shutdown` may take to be answered.
 const SHUTDOWN_DEADLINE: Duration = Duration::from_secs(2);
+
+/// How long attaching waits for scrcpy's server before going on without it.
+const SCRCPY_READY: Duration = Duration::from_secs(3);
 
 /// Deadline of a screenshot through the agent.
 const SCREENSHOT_DEADLINE: Duration = Duration::from_secs(10);
@@ -297,6 +311,17 @@ impl Session {
         if let Some(link) = &controller {
             link.start_frames(options.frame_width, pump.clone());
         }
+        // Without the controller, scrcpy's server tells when the screen
+        // changes, when a jar of it is at hand.
+        let scrcpy = match (&controller, &deployer, options.scrcpy.jar()) {
+            (None, Some(deployer), Some(jar)) => Some(scrcpy::Link::start(
+                deployer.device().clone(),
+                jar,
+                pump.items.clone(),
+                Arc::clone(&pump.stop),
+            )),
+            _ => None,
+        };
         Session {
             inner: Arc::new(Inner {
                 connection,
@@ -311,6 +336,8 @@ impl Session {
                 frames_received: pump.received,
                 frame_error: pump.error,
                 pump_stop: pump.stop,
+                scrcpy,
+                scrcpy_wired: AtomicBool::new(false),
                 items: Mutex::new(Some(items)),
                 event_less: AtomicBool::new(false),
                 foreign_input: Mutex::new(None),
@@ -340,6 +367,9 @@ impl Session {
         let mut paths = inner.paths.clone();
         if controller_error.is_some() {
             paths.input = Path::Agent;
+        }
+        if inner.scrcpy_wired.load(Ordering::SeqCst) {
+            paths.frames = Some(Path::Scrcpy);
         }
         Status {
             serial: inner.agent.serial.clone(),
@@ -376,6 +406,7 @@ impl Session {
                 store: Arc::clone(&self.inner.frames),
             }) as Box<dyn FrameSource>
         });
+        let frames = frames.or_else(|| self.scrcpy_frames());
         Backend {
             tree: Box::new(AgentTree {
                 inner: Arc::clone(&self.inner),
@@ -387,6 +418,26 @@ impl Session {
             }),
             clock: Box::new(SystemClock),
         }
+    }
+
+    /// The scrcpy stream as the frame source, when it came up within
+    /// [`SCRCPY_READY`]; otherwise it is stopped and the session has no
+    /// frames, as before.
+    fn scrcpy_frames(&self) -> Option<Box<dyn FrameSource>> {
+        let link = self.inner.scrcpy.as_ref()?;
+        if !link.wait_ready(SCRCPY_READY) {
+            link.abandon(&format!(
+                "scrcpy's server did not start within {} s",
+                SCRCPY_READY.as_secs()
+            ));
+            self.inner.pump_stop.store(true, Ordering::SeqCst);
+            return None;
+        }
+        self.inner.scrcpy_wired.store(true, Ordering::SeqCst);
+        Some(Box::new(ScrcpyFrames {
+            link: link.clone(),
+            inner: Arc::clone(&self.inner),
+        }))
     }
 
     pub fn agent(&self) -> &AgentInfo {
@@ -425,6 +476,7 @@ impl Session {
     /// Frames received from the controller so far.
     pub fn frames_received(&self) -> u64 {
         self.inner.frames_received.load(Ordering::SeqCst)
+            + self.inner.scrcpy.as_ref().map_or(0, scrcpy::Link::received)
     }
 
     /// Inputs sent so far: through the controller, and through the agent.
@@ -448,11 +500,13 @@ impl Session {
     /// The last failure of the controller's frame stream, which the session
     /// subscribes to again.
     pub fn frame_error(&self) -> Option<String> {
-        self.inner
+        let own = self
+            .inner
             .frame_error
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+            .clone();
+        own.or_else(|| self.inner.scrcpy.as_ref().and_then(scrcpy::Link::error))
     }
 
     /// A screenshot through the agent.

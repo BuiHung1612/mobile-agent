@@ -409,3 +409,12 @@ fn every_delta_kind_the_mirror_writes_parses_into_the_delta_type() {
         assert!(read.is_ok(), "{json}: {read:?}");
     }
 }
+
+#[test]
+fn get_page_is_refused_where_no_driver_reads_a_browser() {
+    let daemon = Daemon::start("ios");
+    failure!(
+        daemon.request(json!({"action": "get", "what": "page"})),
+        "no_handler"
+    );
+}

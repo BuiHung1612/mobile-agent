@@ -182,6 +182,8 @@ pub(crate) struct Attached {
     pub input_notes: Option<Arc<dyn InputNotes>>,
     /// The input session, for a driver whose first input waits for it.
     pub input_session: Option<Box<dyn InputSession>>,
+    /// Reads the page a browser on the target shows, if it can.
+    pub web: Option<Box<dyn crate::driver::WebPages>>,
     /// The screen, for gestures no element anchors; read as it is when a
     /// command needs it.
     pub display: Box<dyn Screen>,
@@ -216,6 +218,7 @@ impl Attached {
             capture: attachment.capture,
             input_notes: attachment.input_notes,
             input_session: attachment.input_session,
+            web: attachment.web,
             display: attachment.display,
             frames,
             sessions: HashMap::new(),

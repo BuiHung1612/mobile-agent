@@ -461,12 +461,26 @@ pub struct Get {
     pub width: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<f64>,
-    /// Whether a tap reaches part of it.
-    pub in_view: bool,
+    /// Whether a tap reaches part of it; absent for `page`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_view: Option<bool>,
     /// The twin a stale ref the request named stood for; absent when the
     /// request named none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolved: Option<Resolved>,
+    /// For `page` (the visible page of the target's browser, whose text is
+    /// in `text`): its address, title, the browser's name, whether the text
+    /// was cut short and how many pages the browser holds open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub truncated: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pages: Option<u64>,
 }
 
 /// A stale ref that stood for its twin, the element an app rebuilt in its

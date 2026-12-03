@@ -638,12 +638,14 @@ impl Default for FrameOptions {
     }
 }
 
-/// The connection a capture came on: DVT's `takeScreenshot` or CoreDevice's
-/// `capturescreenshot`, polled side by side.
+/// Where a capture came from: DVT's `takeScreenshot` or CoreDevice's
+/// `capturescreenshot`, polled side by side, or the phone's screen as the Mac's
+/// camera stack presents it (CoreMediaIO, through AVFoundation).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Capture {
     Dvt,
     CoreDevice,
+    Camera,
 }
 
 impl Capture {
@@ -652,6 +654,7 @@ impl Capture {
         match self {
             Capture::Dvt => 0,
             Capture::CoreDevice => 1,
+            Capture::Camera => 2,
         }
     }
 }
@@ -678,8 +681,9 @@ pub struct Frame {
 /// Counters of a frame subscription.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrameStats {
-    /// Captures taken on each connection, DVT's first.
-    pub captures: [u64; 2],
+    /// Captures taken on each source, DVT's first, then CoreDevice's and the
+    /// camera's.
+    pub captures: [u64; 3],
     /// Captures whose PNG had the same bytes as the one before, skipped
     /// before decoding.
     pub identical: u64,
@@ -695,10 +699,10 @@ pub struct FrameStats {
     pub failure: Option<String>,
     /// Connections each poller opened again after its captures failed,
     /// DVT's first.
-    pub reopens: [u32; 2],
+    pub reopens: [u32; 3],
     /// Why each poller was left out of the frames, DVT's first; `None`
     /// while it polls.
-    pub left_out: [Option<String>; 2],
+    pub left_out: [Option<String>; 3],
     /// The rows at the top of a delivered frame left out as the status bar.
     pub status_bar_rows: u32,
     pub elapsed: Duration,

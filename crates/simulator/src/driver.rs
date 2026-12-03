@@ -18,6 +18,7 @@ use crate::model::{
     TextMethod,
 };
 use crate::tree::{ForegroundTree, TreeOptions};
+use crate::web::PageText;
 
 /// Lists Simulators and drives their lifecycle (simulator-driver spec,
 /// "Simulator discovery and lifecycle").
@@ -120,4 +121,11 @@ pub trait Tree {
     /// reader cannot run, the host translator reads instead and the result
     /// is marked degraded.
     fn snapshot(&self, target: &str, options: &TreeOptions) -> Result<ForegroundTree>;
+}
+
+/// A web page's content, which the accessibility tree does not carry.
+pub trait Web {
+    /// The text of the web page in front, Safari's or an inspectable web
+    /// view's, through the Simulator's Web Inspector.
+    fn page_text(&self, target: &str) -> Result<PageText>;
 }

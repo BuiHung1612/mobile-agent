@@ -278,8 +278,8 @@ fn a_dvt_connection_closed_mid_session_is_opened_again() {
         stats.captures[1] - at_close.captures[1],
     );
     drop(stream);
-    assert_eq!(stats.reopens, [1, 0], "{stats:?}");
-    assert_eq!(stats.left_out, [None, None], "{stats:?}");
+    assert_eq!(stats.reopens, [1, 0, 0], "{stats:?}");
+    assert_eq!(stats.left_out[..2], [None, None], "{stats:?}");
     let again = captures_again.expect("DVT's poller captures again");
     assert!(
         again < Duration::from_secs(1),

@@ -178,6 +178,26 @@ pub struct Attachment {
     /// The target's input session, for a driver whose first input waits for
     /// the session to activate.
     pub input_session: Option<Box<dyn InputSession>>,
+    /// The text of the page a browser on the target shows, if the driver
+    /// can read it.
+    pub web: Option<Box<dyn WebPages>>,
+}
+
+/// A browser page as `get page` returns it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WebPage {
+    pub app: String,
+    pub url: String,
+    pub title: String,
+    pub text: String,
+    pub truncated: bool,
+    /// How many pages the browser holds open.
+    pub pages: usize,
+}
+
+/// Reads the visible page of the target's browser.
+pub trait WebPages: Send {
+    fn page(&self) -> Result<WebPage, DriverError>;
 }
 
 /// A target's input session, which activates before input goes in.

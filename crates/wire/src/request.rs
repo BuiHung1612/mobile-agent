@@ -354,7 +354,8 @@ pub struct DiffSnapshot {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 pub struct Get {
     /// What to read: `text` (the element's value, else its name), `value`,
-    /// or `box` (its bounds in points).
+    /// `box` (its bounds in points), or `page` (the text of the page Safari
+    /// shows on a Simulator, which takes no element).
     #[serde(
         default,
         deserialize_with = "param::needed",
@@ -363,13 +364,12 @@ pub struct Get {
     #[cfg_attr(feature = "schema", schemars(!default))]
     pub what: String,
     /// The element: a ref such as `@e3`, or a selector (`#id`, `text=...`,
-    /// `text==...`, `role=...`).
+    /// `text==...`, `role=...`). Not for `page`.
     #[serde(
         default,
         deserialize_with = "param::needed",
         skip_serializing_if = "String::is_empty"
     )]
-    #[cfg_attr(feature = "schema", schemars(!default))]
     pub target: String,
     /// The longest wait for a selector's element, in milliseconds; the
     /// session's default without it, else 10000.

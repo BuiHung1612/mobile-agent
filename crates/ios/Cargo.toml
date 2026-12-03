@@ -27,7 +27,16 @@ png = "0.18.1"
 workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.6.2" }
+dispatch2 = { version = "0.3.1" }
 idevice = { version = "=0.1.68", features = ["usbmuxd", "core_device_proxy", "tunnel_tcp_stack", "rsd", "xpc", "mobile_image_mounter", "tss", "installation_proxy", "afc", "dvt", "xctest", "core_device", "display_stream"] }
+objc2 = { version = "0.6.4", default-features = false, features = ["std", "exception"] }
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "dispatch2", "objc2-core-media", "objc2-core-video", "AVCaptureDevice", "AVCaptureInput", "AVCaptureOutputBase", "AVCaptureSession", "AVCaptureVideoDataOutput", "AVMediaFormat", "AVCaptureOutput"] }
+objc2-core-foundation = "0.3.2"
+objc2-core-media = { version = "0.3.2", default-features = false, features = ["std", "CMSampleBuffer", "CMFormatDescription", "CMBlockBuffer", "objc2-core-video"] }
+objc2-core-media-io = { version = "0.3.2", default-features = false, features = ["std", "CMIOHardware", "CMIOHardwareObject", "CMIOHardwareSystem"] }
+objc2-core-video = { version = "0.3.2", default-features = false, features = ["std", "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSString", "NSValue", "NSError", "NSObject"] }
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "time", "sync", "macros", "io-util", "process"] }
 
 # The device tests ask for the runner `agent-ios` builds, and list its trees

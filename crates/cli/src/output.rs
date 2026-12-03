@@ -104,6 +104,13 @@ fn human_success(action: &str, data: &Value, out: &mut String) {
         "cancel" => {
             let _ = writeln!(out, "✓ Nothing in flight to cancel");
         }
+        "get" if data.get("url").is_some() => {
+            let _ = writeln!(out, "{} ({})", str_of(data, "title"), str_of(data, "url"));
+            let _ = writeln!(out, "{}", str_of(data, "text"));
+            if data["truncated"] == Value::Bool(true) {
+                let _ = writeln!(out, "(text cut short)");
+            }
+        }
         "get" => {
             if let Some(text) = data.get("text").and_then(Value::as_str) {
                 let _ = writeln!(out, "{text}");

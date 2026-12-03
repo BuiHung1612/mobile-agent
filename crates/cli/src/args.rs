@@ -660,6 +660,11 @@ Examples:
 Examples:
   mobile-agent get box @e3")]
     Box(ElementArg),
+    /// The text of the page Safari shows on a Simulator, with its address and title
+    #[command(after_help = "\
+Examples:
+  mobile-agent get page")]
+    Page,
 }
 
 #[derive(Args, Debug)]

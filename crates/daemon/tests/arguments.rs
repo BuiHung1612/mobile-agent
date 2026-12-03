@@ -426,7 +426,7 @@ fn strings_a_command_needs_are_refused_by_name_and_others_of_another_type_are_no
             ),
             (
                 json!({"action": "get", "what": "color", "target": "#login-title", "timeout": "x"}),
-                invalid("get takes text, value or box, not \"color\""),
+                invalid("get takes text, value, box or page, not \"color\""),
             ),
             (
                 json!({"action": "get", "what": "color", "target": "@x1"}),
