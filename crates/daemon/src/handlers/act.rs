@@ -120,6 +120,12 @@ const FRESH_FIRST_CHANGE: Duration = Duration::from_millis(1500);
 /// How long such a tap's effects are watched for at most.
 const FRESH_WATCH_MAX: Duration = Duration::from_millis(2500);
 
+/// How much longer the watch of a tap on a Simulator waits for a first
+/// effect: its windows send no change events and a tap's transition can
+/// start later than the quiet window, which reported such taps as no change
+/// when the screen had changed.
+const SIMULATOR_FIRST_CHANGE: Duration = Duration::from_millis(200);
+
 /// How often the watch looks at what arrived; the spans come from the
 /// signals' own times, not from these looks.
 const WATCH_SLICE: Duration = Duration::from_millis(5);
@@ -217,6 +223,8 @@ fn watch(
 ) -> Spans {
     let (first_wait, max) = if fresh {
         (FRESH_FIRST_CHANGE, FRESH_WATCH_MAX)
+    } else if target.info.class == TargetClass::Simulator {
+        (DEFAULT_QUIET_WINDOW + SIMULATOR_FIRST_CHANGE, WATCH_MAX)
     } else {
         (DEFAULT_QUIET_WINDOW, WATCH_MAX)
     };
@@ -261,6 +269,20 @@ fn watch(
             target.mirror.drain();
             break (first_frame_change(target), tree_delta(target));
         }
+    };
+    // Frames changed but the tree read has not followed yet: read it now,
+    // as a snapshot would, rather than report a screen that changed as one
+    // whose tree did not.
+    let (frame, tree) = if problem.is_none() && frame.is_some() && tree.is_none() {
+        match target.mirror.reread_now() {
+            Ok(()) => (frame, tree_delta(target)),
+            Err(error) => {
+                problem = Some(error);
+                (frame, tree)
+            }
+        }
+    } else {
+        (frame, tree)
     };
     let span = |at: Option<Instant>| at.map(|at| at.saturating_duration_since(start));
     Spans {
@@ -3557,16 +3579,6 @@ mod tests {
     /// for the first of them.
     #[test]
     fn a_click_after_a_fresh_activation_watches_long_enough_for_its_late_effects() {
-        let (mut warm, fixture) = slow_ios(None);
-        let click = request(&format!(r#"{{"action": "click", "target": "{fixture}"}}"#));
-        let data = super::super::run_on(&mut warm, "default", &click)
-            .unwrap()
-            .data;
-        assert!(
-            data.get("frameChangeMs").is_none(),
-            "a warm watch ends 200 ms after a tap that changed nothing yet: {data}"
-        );
-
         let (mut fresh, fixture) = slow_ios(Some(Arc::new(Fresh)));
         let click = request(&format!(r#"{{"action": "click", "target": "{fixture}"}}"#));
         let data = super::super::run_on(&mut fresh, "default", &click)
