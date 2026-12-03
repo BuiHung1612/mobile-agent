@@ -529,14 +529,18 @@ fn unambiguous(
         .unwrap_or_default()
         .to_owned()
     };
+    let labels: Vec<String> = tied.iter().map(|e| label(e)).collect();
+    let apart = apart(&labels.iter().map(String::as_str).collect::<Vec<_>>());
     let candidates: Vec<Value> = tied
         .iter()
+        .enumerate()
         .take(CANDIDATES)
-        .map(|e| {
+        .map(|(i, e)| {
             json!({
                 "ref": e.reference.map(|r| format!("@{r}")),
                 "role": e.role.as_str(),
-                "label": label(e),
+                "label": labels[i],
+                "use": apart[i],
             })
         })
         .collect();
@@ -549,8 +553,26 @@ fn unambiguous(
         })
         .collect();
     let count = tied.len();
+    let first = tied.first().and_then(|e| e.reference);
+    let by_ref = first.map_or(String::new(), |r| format!(" (click @{r})"));
+    let sets_apart: Vec<&str> = apart
+        .iter()
+        .take(CANDIDATES)
+        .filter_map(|a| a.as_deref())
+        .collect();
+    let by_text = if sets_apart.is_empty() {
+        String::new()
+    } else {
+        format!(", by what sets it apart ({})", sets_apart.join(" | "))
+    };
+    let inside = match first {
+        Some(r) if by_text_only(selector) => format!(
+            "; a text that is only part of an element's name is tapped at the element's centre, not where it is drawn: for a control inside it, click X Y within its bounds (get box @{r})"
+        ),
+        _ => String::new(),
+    };
     let message = format!(
-        "{selector} matches {count} elements on screen equally, {}{}; name one: its ref, #id or text== for its whole text",
+        "{selector} matches {count} elements on screen equally, {}{}; pick one by its ref{by_ref}{by_text}, its #id or text== for its whole text{inside}",
         named.join(", "),
         if count > CANDIDATES { ", ..." } else { "" }
     );
@@ -560,9 +582,43 @@ fn unambiguous(
 }
 
 /// For each name of candidates, the selector that picks it and none of the
-/// others, if any.
+/// others, if any: the first of its comma-separated parts that no other name
+/// has (`text=Rose Allure`), or its whole name when that is the part
+/// (`text==Plain`), since a text that is contained would match its twins.
 fn apart(names: &[&str]) -> Vec<Option<String>> {
-    names.iter().map(|_| None).collect()
+    let parts = |name: &str| -> Vec<String> {
+        name.split(',')
+            .map(|part| part.trim().to_owned())
+            .filter(|part| !part.is_empty())
+            .collect()
+    };
+    names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let others: Vec<Vec<String>> = names
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .map(|(_, other)| parts(other))
+                .collect();
+            parts(name)
+                .into_iter()
+                .find(|part| !others.iter().any(|o| o.contains(part)))
+                .map(|part| {
+                    if part == name.trim() {
+                        format!("text=={part}")
+                    } else {
+                        format!("text={part}")
+                    }
+                })
+        })
+        .collect()
+}
+
+/// Whether `selector` picks by a contained text alone.
+fn by_text_only(selector: &Selector) -> bool {
+    selector.text.is_some() && !selector.exact && selector.identifier.is_none()
 }
 
 /// The edit distance of two texts, by insertions, deletions and
