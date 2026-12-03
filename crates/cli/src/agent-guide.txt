@@ -51,6 +51,7 @@ Acting
   swipe up | swipe X1 Y1 X2 Y2   move the finger
   open com.example.app        launch an app and leave it in front, else fail
                               not_in_front; close stops it and frees the target
+  link micelle://orders       deep link: settle, list; --no-confirm, no_handler
   A tap goes to the part of an element you can see, and warns when that is not
   most of it. Its reply names what it hit, hit button "Sign in", hit text
   "Address" (no ref) without a ref, the labeled one under a view with no label,
@@ -87,8 +88,7 @@ Waiting
 Reading
   get text @e5 | get value @e2 | get box @e4   in view or not, as inView says
   diff snapshot               what changed since your last snapshot
-  screenshot shot.jpg         the latest frame as a JPEG, its pixels beside
-                              the screen's points, which click takes
+  screenshot shot.jpg         the latest frame as JPEG, with the screen's points
 
 Output and errors
   --json prints one object: {"success", "data", "error"}, plus "code" and

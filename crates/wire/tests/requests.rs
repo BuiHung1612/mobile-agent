@@ -265,6 +265,14 @@ fn null_is_a_parameter_not_given() {
             ][..],
         ),
         (
+            "link",
+            &[
+                ("app", json!("a")),
+                ("timeout", json!(5)),
+                ("noConfirm", json!(true)),
+            ][..],
+        ),
+        (
             "swipe",
             &[
                 ("direction", json!("left")),

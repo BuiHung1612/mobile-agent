@@ -18,7 +18,11 @@ fn a_link_on_android_opens_the_screen_it_names_and_claims_the_app() {
         "{}",
         run.stdout
     );
-    assert!(run.stdout.contains("id=system-permission"), "{}", run.stdout);
+    assert!(
+        run.stdout.contains("id=system-permission"),
+        "{}",
+        run.stdout
+    );
     let status = env.cli(&["--json", "status"]).ok().json();
     assert_eq!(status["data"]["targets"][0]["app"], APP, "{status}");
 }
@@ -32,10 +36,16 @@ fn a_link_on_ios_confirms_the_open_in_alert_and_says_so() {
     assert_eq!(data["confirmed"], true, "{reply}");
     assert_eq!(data["app"], APP, "{reply}");
     assert_eq!(data["settled"], true, "{reply}");
-    assert!(data["snapshot"].as_str().unwrap_or("").contains("row-"), "{reply}");
+    assert!(
+        data["snapshot"].as_str().unwrap_or("").contains("row-"),
+        "{reply}"
+    );
     assert!(data.get("alert").is_none(), "{reply}");
     let human = env.cli(&["link", "fixture://big"]).ok().stdout;
-    assert!(!human.contains("confirmed"), "the alert comes once: {human}");
+    assert!(
+        !human.contains("confirmed"),
+        "the alert comes once: {human}"
+    );
 }
 
 #[test]
@@ -51,7 +61,11 @@ fn no_confirm_leaves_the_alert_in_front() {
         data["alert"].as_str().unwrap_or("").contains("Open in"),
         "{reply}"
     );
-    assert!(run.stderr.is_empty() || run.stderr.contains("Open in"), "{}", run.stderr);
+    assert!(
+        run.stderr.is_empty() || run.stderr.contains("Open in"),
+        "{}",
+        run.stderr
+    );
     let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
     assert!(listing.contains("Open"), "the alert is still up: {listing}");
 }

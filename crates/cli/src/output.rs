@@ -69,6 +69,7 @@ fn human_success(action: &str, data: &Value, out: &mut String) {
         "status" => status(data, out),
         "diff_snapshot" => diff(data, out),
         "open" => opened(data, out),
+        "link" => linked(data, out),
         "close" => match data.get("app").and_then(Value::as_str) {
             Some(app) if data["kept"] == Value::Bool(true) => {
                 let _ = writeln!(
@@ -164,6 +165,33 @@ fn opened(data: &Value, out: &mut String) {
         let _ = write!(line, " (retried the refused launch after {wait:.0} ms)");
     }
     let _ = writeln!(out, "{line}");
+}
+
+/// A link: `✓ Linked micelle://orders, com.taureau.micelle.dev in front on
+/// <target>`, with `(confirmed the Open in alert; settled in 640 ms)` after
+/// it, then the listing as `snapshot -i` prints it.
+fn linked(data: &Value, out: &mut String) {
+    let mut notes = Vec::new();
+    if data["confirmed"] == Value::Bool(true) {
+        notes.push("confirmed the Open in alert".to_owned());
+    }
+    if let Some(ms) = data["elapsedMs"].as_f64() {
+        let verb = if data["settled"] == Value::Bool(true) {
+            "settled in"
+        } else {
+            "still changing after"
+        };
+        notes.push(format!("{verb} {ms:.0} ms"));
+    }
+    let _ = writeln!(
+        out,
+        "✓ Linked {}, {} in front on {} ({})",
+        str_of(data, "linked"),
+        str_of(data, "app"),
+        str_of(data, "target"),
+        notes.join("; ")
+    );
+    snapshot(data, out);
 }
 
 /// What `get value` prints (real-app-fixes, design D5): the value, else a

@@ -199,6 +199,8 @@ struct Fixture {
     alert: bool,
     prompt: bool,
     permission: &'static str,
+    /// The tab a link opens once its `Open in` alert is confirmed.
+    link: Option<Tab>,
     /// Whether iOS's edit menu is up over the field in focus.
     menu: bool,
 }
@@ -217,6 +219,7 @@ impl Fixture {
             alert: false,
             prompt: false,
             permission: "unknown",
+            link: None,
             menu: false,
         }
     }
@@ -238,7 +241,7 @@ impl Fixture {
     }
 
     fn modal(&self) -> bool {
-        self.alert || self.prompt
+        self.alert || self.prompt || self.link.is_some()
     }
 }
 
@@ -722,6 +725,7 @@ pub(crate) enum Screen {
         detail: Option<u32>,
         alert: bool,
         prompt: bool,
+        link: bool,
     },
 }
 
@@ -765,6 +769,9 @@ pub(crate) struct Device {
     /// its prompt, holding nothing while the prompt leaves, the app not yet
     /// active again ([`Device::end_leaving`]).
     leaving: bool,
+    /// Whether the user confirmed an `Open in` alert on this iPhone, which
+    /// iOS asks once per install.
+    link_confirmed: bool,
 }
 
 impl Device {
@@ -781,6 +788,7 @@ impl Device {
             home_returns: 0,
             returning: false,
             leaving: false,
+            link_confirmed: false,
         }
     }
 
@@ -1069,6 +1077,45 @@ impl Device {
         Ok(())
     }
 
+    /// A deep link, `fixture://<tab>`, which the fixture apps handle: the
+    /// app comes to the front on the tab, after the `Open in` alert an
+    /// iPhone raises the first time. Other URLs have no handler: Android
+    /// says so, iOS says nothing. Whether the screen changed.
+    pub fn open_url(&mut self, url: &str, app: Option<&str>) -> Result<bool, DriverError> {
+        let before = self.clone();
+        let app = app.unwrap_or(FIXTURE);
+        let Some(tab) = url.strip_prefix("fixture://") else {
+            return match self.kit.platform {
+                Platform::Android => Err(self.no_handler(url)),
+                Platform::Ios => Ok(false),
+            };
+        };
+        if !self.is_fixture(app) {
+            return Err(self.no_handler(url));
+        }
+        let was = self.focused();
+        self.leaving = false;
+        self.launch_app(app, &Launch::default())?;
+        let ask = self.kit.platform == Platform::Ios && !self.link_confirmed;
+        if let Some(fixture) = self.front_fixture() {
+            if ask {
+                fixture.link = Some(Tab::parse(tab));
+            } else {
+                fixture.tab = Tab::parse(tab);
+                fixture.focus = None;
+            }
+        }
+        self.update_keyboard(was);
+        Ok(*self != before)
+    }
+
+    fn no_handler(&self, url: &str) -> DriverError {
+        DriverError::new(
+            code::NO_HANDLER,
+            format!("no app handles {url}; the fixture apps handle fixture://<tab>"),
+        )
+    }
+
     /// Whether `app` runs.
     pub fn runs(&self, app: &str) -> bool {
         self.fixtures.contains_key(app) || (app == PLACEHOLDER && self.placeholder.is_some())
@@ -1141,6 +1188,7 @@ impl Device {
                     detail: fixture.detail,
                     alert: fixture.alert,
                     prompt: fixture.prompt,
+                    link: fixture.link.is_some(),
                 }
             }
         }
@@ -1185,13 +1233,16 @@ impl Device {
             }
             Foreground::Fixture(_) => {
                 let ios = self.kit.platform == Platform::Ios;
+                let mut confirmed = false;
                 if let Some(fixture) = self.front_fixture() {
-                    let prompted = fixture.prompt;
+                    let prompted = fixture.prompt || fixture.link.is_some();
+                    confirmed = fixture.link.is_some() && hit == Some("link-open");
                     tap_fixture(fixture, hit);
                     // On iOS the answered prompt leaves before the app is
                     // active again.
-                    self.leaving = ios && prompted && !fixture.prompt;
+                    self.leaving = ios && prompted && !(fixture.prompt || fixture.link.is_some());
                 }
+                self.link_confirmed |= confirmed;
             }
         }
         self.update_keyboard(was);
@@ -1463,6 +1514,18 @@ fn settings(kit: Kit, wifi: bool) -> Vec<El> {
 fn tap_fixture(fixture: &mut Fixture, hit: Option<&str>) {
     // A tap closes iOS's edit menu.
     fixture.menu = false;
+    if let Some(tab) = fixture.link {
+        match hit {
+            Some("link-open") => {
+                fixture.link = None;
+                fixture.tab = tab;
+                fixture.focus = None;
+            }
+            Some("link-cancel") => fixture.link = None,
+            _ => {}
+        }
+        return;
+    }
     if fixture.prompt {
         match hit {
             Some("permission-allow") => {
@@ -1664,6 +1727,20 @@ fn fixture_windows(
                         "Don’t Allow",
                         [61.0, 562.0, 341.0, 620.0],
                     ),
+                ],
+            );
+            windows.push(kit.springboard(vec![prompt]));
+            return;
+        }
+        Platform::Ios if fixture.link.is_some() => {
+            let question = format!("Open in “{title}”?");
+            let prompt = kit.alert(
+                &question,
+                [61.0, 300.0, 341.0, 440.0],
+                vec![
+                    kit.label(None, &question, [77.0, 320.0, 325.0, 364.0]),
+                    kit.button("link-cancel", "Cancel", [61.0, 380.0, 201.0, 440.0]),
+                    kit.button("link-open", "Open", [201.0, 380.0, 341.0, 440.0]),
                 ],
             );
             windows.push(kit.springboard(vec![prompt]));

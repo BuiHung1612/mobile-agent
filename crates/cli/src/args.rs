@@ -151,6 +151,23 @@ Examples:
   mobile-agent --device emulator-5554 open com.example.app")]
     Open(OpenArgs),
 
+    /// Open a URL, a deep link, in the target and list the screen it leads to
+    #[command(after_help = "\
+Delivers the URL to the target, waits for the screen to settle (up to 3000 ms;
+--timeout bounds the wait for the link's first effect and the settling), and
+prints a verdict line naming the app in front, then the interactive listing
+with refs, as snapshot -i does. On an iOS Simulator the first link of a scheme
+per install raises SpringBoard's Open in alert: it is confirmed unless
+--no-confirm, and the verdict line says so (confirmed in --json). A URL no
+app handles fails with no_handler; a string that is no URL, with
+invalid_argument. The app in front becomes the session's app, as after open.
+
+Examples:
+  mobile-agent link micelle://orders
+  mobile-agent link https://example.com/item/7 --app com.example.app
+  mobile-agent --platform ios link micelle://tabs/shop --no-confirm")]
+    Link(LinkArgs),
+
     /// Stop the app this session opened and release the target
     #[command(after_help = "\
 With --keep the target is released and the app keeps running, so the next
@@ -408,6 +425,21 @@ pub struct OpenArgs {
     #[arg(long = "env", value_name = "KEY=VALUE")]
     pub env: Vec<String>,
     /// Longest wait for the app's launch and first tree, then its settling, in ms [default: the session's timeout for the launch and the tree, then 3000 to settle]
+    #[arg(long, value_name = "MS")]
+    pub timeout: Option<u64>,
+}
+
+#[derive(Args, Debug)]
+pub struct LinkArgs {
+    /// The URL, such as micelle://orders or https://example.com/a
+    pub url: String,
+    /// The app to open it in: an Android package, which restricts the intent to it
+    #[arg(long, value_name = "ID")]
+    pub app: Option<String>,
+    /// Leave iOS's Open in alert in front instead of confirming it
+    #[arg(long)]
+    pub no_confirm: bool,
+    /// Longest wait for the link's first effect and the settling, in ms [default: 3000 to settle]
     #[arg(long, value_name = "MS")]
     pub timeout: Option<u64>,
 }

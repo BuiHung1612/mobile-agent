@@ -122,7 +122,7 @@ pub fn call_sites() -> Vec<CallSite> {
             S2,
         ),
         site(
-            "-[SimDevice installApplication:withOptions:error:], -launchApplicationAsyncWithID:options:completionQueue:completionHandler:, -terminateApplicationWithID:error:",
+            "-[SimDevice installApplication:withOptions:error:], -launchApplicationAsyncWithID:options:completionQueue:completionHandler:, -terminateApplicationWithID:error:, -openURL:error:",
             "CoreSimulator",
             S2,
         ),

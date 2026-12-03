@@ -1162,6 +1162,16 @@ impl AppControl for Part {
         Ok(Launched::default())
     }
 
+    fn open_url(&mut self, url: &str, app: Option<&str>, _: Instant) -> Result<(), DriverError> {
+        self.shared.sync();
+        let mut device = lock(&self.shared.device);
+        if device.open_url(url, app)? {
+            self.shared.show(&device, Change::Screen);
+            self.shared.follow(&device, self.shared.latency);
+        }
+        Ok(())
+    }
+
     fn terminate(&mut self, app: &str) -> Result<(), DriverError> {
         self.shared.sync();
         let mut device = lock(&self.shared.device);

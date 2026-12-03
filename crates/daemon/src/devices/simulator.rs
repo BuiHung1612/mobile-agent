@@ -59,7 +59,7 @@ use crate::driver::{
     Size, TargetClass, TargetInfo, TargetReport,
 };
 use crate::handlers::millis;
-use crate::wire::code::{APP_NOT_FOUND, UNKNOWN_KEY};
+use crate::wire::code::{APP_NOT_FOUND, NO_HANDLER, UNKNOWN_KEY};
 
 /// The driver's name, as `status`, `doctor` and `--drivers` give it.
 pub(crate) const NAME: &str = "simulator";
@@ -717,11 +717,33 @@ impl AppControl for Apps {
         }
     }
 
+    fn open_url(&mut self, url: &str, _: Option<&str>, _: Instant) -> Result<(), DriverError> {
+        self.driver
+            .open_url(&self.udid, url)
+            .map_err(|failure| open_url_error(&failure))
+    }
+
     fn terminate(&mut self, app: &str) -> Result<(), DriverError> {
         self.driver
             .terminate(&self.udid, app)
             .map_err(|e| error(&e))
     }
+}
+
+/// CoreSimulator's refusal of a URL no app handles, `kLSApplicationNotFoundErr`.
+const NO_APPLICATION: &str = "-10814";
+
+/// A failed `openURL:` as `link` reports it: `no_handler` for the refusal of
+/// a URL nothing registered, else the driver's error.
+fn open_url_error(failure: &simulator::Error) -> DriverError {
+    let text = failure.to_string();
+    if text.contains(NO_APPLICATION) {
+        return DriverError::new(
+            NO_HANDLER,
+            format!("no app on the Simulator handles the URL ({text})"),
+        );
+    }
+    error(failure)
 }
 
 /// Whether `app` is installed on the Simulator, as `simctl` finds its

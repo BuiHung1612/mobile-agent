@@ -40,6 +40,11 @@ pub trait Lifecycle {
     /// environment and returns its process identifier.
     fn launch(&self, target: &str, bundle_id: &str, options: &LaunchOptions) -> Result<Launched>;
 
+    /// Opens `url` as `simctl openurl` does: the app that registered its
+    /// scheme, or the system's handler, takes it. SpringBoard's `Open in`
+    /// alert may stand in front of the result.
+    fn open_url(&self, target: &str, url: &str) -> Result<()>;
+
     /// Terminates the application; one that is not running is left alone.
     fn terminate(&self, target: &str, bundle_id: &str) -> Result<()>;
 

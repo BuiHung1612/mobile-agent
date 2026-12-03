@@ -104,6 +104,10 @@ impl Lifecycle for SimulatorDriver {
         match *self {}
     }
 
+    fn open_url(&self, _target: &str, _url: &str) -> Result<()> {
+        match *self {}
+    }
+
     fn terminate(&self, _target: &str, _bundle_id: &str) -> Result<()> {
         match *self {}
     }

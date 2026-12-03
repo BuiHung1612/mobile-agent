@@ -593,6 +593,18 @@ impl Device {
         objc::wait(rx, CALL, COMPLETION)?
     }
 
+    /// Opens `url` on the device, as `simctl openurl` does.
+    pub fn open_url(&self, url: &str) -> Result<()> {
+        let text = NSString::from_str(url);
+        let Some(url) = NSURL::URLWithString(&text) else {
+            return Err(Error::InvalidArgument(format!("{text} is not a URL")));
+        };
+        guarded_ns("-[SimDevice openURL:error:]", || {
+            // SAFETY: takes an NSURL and an NSError out pointer; returns BOOL.
+            unsafe { msg_send![&*self.0, openURL: &*url, error: _] }
+        })
+    }
+
     pub fn terminate(&self, bundle_id: &str) -> Result<()> {
         let bundle_id = NSString::from_str(bundle_id);
         guarded_ns("-[SimDevice terminateApplicationWithID:error:]", || {

@@ -39,7 +39,7 @@ use crate::driver::{
     EmulatorController, Image, Launch, Launched, Platform, Report, Screen, Size, TargetClass,
     TargetInfo, TargetReport,
 };
-use crate::wire::code::{APP_NOT_FOUND, IO_ERROR};
+use crate::wire::code::{APP_NOT_FOUND, IO_ERROR, NO_HANDLER};
 
 /// The driver's name, as `status`, `doctor` and `--drivers` give it.
 pub(crate) const NAME: &str = "android";
@@ -406,6 +406,36 @@ impl AppControl for Apps {
         launch_on(&self.device, app, launch, deadline).map(|()| Launched::default())
     }
 
+    fn open_url(
+        &mut self,
+        url: &str,
+        app: Option<&str>,
+        deadline: Instant,
+    ) -> Result<(), DriverError> {
+        let begun = Instant::now();
+        let started = self
+            .device
+            .shell_until(&view_command(url, app), deadline)
+            .map_err(|failure| {
+                if failure.is_timeout() && Instant::now() >= deadline {
+                    DriverError::new(
+                        DEADLINE_EXCEEDED,
+                        format!(
+                            "am start -W had not finished opening {url} by link's deadline, {} ms after it began; take a snapshot to see what is in front",
+                            deadline.saturating_duration_since(begun).as_millis()
+                        ),
+                    )
+                } else {
+                    adb_error(failure)
+                }
+            })?;
+        let output = format!("{}{}", started.stdout_text(), started.stderr_text());
+        match view_failure(&output) {
+            Some(failure) => Err(failure),
+            None => Ok(()),
+        }
+    }
+
     fn terminate(&mut self, app: &str) -> Result<(), DriverError> {
         self.device
             .shell(&format!("am force-stop {}", quote(app)))
@@ -617,6 +647,35 @@ pub(crate) fn start_command(component: &str, launch: &Launch) -> String {
     command
 }
 
+/// The `am start` command that views `url`, restricted to `package` when
+/// one is named, waiting for the first frame. Every argument is quoted for
+/// the device's shell, so a `&`, a `;` or a quote in the URL stays text.
+pub(crate) fn view_command(url: &str, package: Option<&str>) -> String {
+    let mut command = format!(
+        "am start -W -a android.intent.action.VIEW -d {}",
+        quote(url)
+    );
+    if let Some(package) = package {
+        command.push_str(&format!(" -p {}", quote(package)));
+    }
+    command
+}
+
+/// The failure `am start` printed for a view of a URL: `no_handler` when no
+/// activity resolves it, else a failed launch.
+pub(crate) fn view_failure(output: &str) -> Option<DriverError> {
+    let failure = start_failure(output)?;
+    let resolved = output.contains("unable to resolve Intent");
+    Some(DriverError::new(
+        if resolved { NO_HANDLER } else { LAUNCH_FAILED },
+        if resolved {
+            format!("no app handles the URL: {failure}")
+        } else {
+            format!("am start could not open the URL: {failure}")
+        },
+    ))
+}
+
 /// The error `am start` printed, when it failed.
 pub(crate) fn start_failure(output: &str) -> Option<String> {
     output
@@ -743,6 +802,32 @@ mod tests {
         out.extend_from_slice(&(data.len() as u32).to_le_bytes());
         out.extend_from_slice(data);
         out
+    }
+
+    #[test]
+    fn a_view_quotes_the_url_and_the_package_for_the_shell() {
+        assert_eq!(
+            view_command("micelle://orders?a=1&b=it's", Some("com.example")),
+            r"am start -W -a android.intent.action.VIEW -d 'micelle://orders?a=1&b=it'\''s' -p 'com.example'"
+        );
+        assert_eq!(
+            view_command("https://a.test", None),
+            "am start -W -a android.intent.action.VIEW -d 'https://a.test'"
+        );
+    }
+
+    #[test]
+    fn a_view_no_activity_resolves_fails_no_handler() {
+        let out = "Starting: Intent { act=android.intent.action.VIEW dat=x:// }\nError: Activity not started, unable to resolve Intent { act=android.intent.action.VIEW dat=x:// flg=0x10000000 }\n";
+        assert_eq!(
+            view_failure(out).map(|e| e.code),
+            Some(NO_HANDLER.to_owned())
+        );
+        assert_eq!(
+            view_failure("Error type 3\nError: Activity class does not exist.\n").map(|e| e.code),
+            Some(LAUNCH_FAILED.to_owned())
+        );
+        assert!(view_failure("Status: ok\nComplete\n").is_none());
     }
 
     /// Opens the shell command `command` starts as adbd does and reads the

@@ -5,9 +5,10 @@ mod support;
 
 use support::TestEnv;
 
-const COMMANDS: [&str; 21] = [
+const COMMANDS: [&str; 22] = [
     "devices",
     "open",
+    "link",
     "close",
     "cancel",
     "snapshot",

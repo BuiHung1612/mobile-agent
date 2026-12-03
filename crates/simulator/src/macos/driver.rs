@@ -836,6 +836,10 @@ impl Lifecycle for SimulatorDriver {
         })
     }
 
+    fn open_url(&self, target: &str, url: &str) -> Result<()> {
+        self.contain(target, || self.booted(target)?.open_url(url))
+    }
+
     fn terminate(&self, target: &str, bundle_id: &str) -> Result<()> {
         self.contain(target, || {
             let device = self.booted(target)?;

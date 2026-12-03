@@ -101,6 +101,7 @@ pub enum Command {
     SetTimeout(SetTimeout),
     Doctor(Doctor),
     Open(Open),
+    Link(Link),
     Snapshot(Snapshot),
     DiffSnapshot(DiffSnapshot),
     Get(Get),
@@ -118,7 +119,7 @@ pub enum Command {
 
 impl Command {
     /// Every action's name, as a line's `action` gives it.
-    pub const ACTIONS: [&'static str; 19] = [
+    pub const ACTIONS: [&'static str; 20] = [
         "status",
         "devices",
         "close",
@@ -126,6 +127,7 @@ impl Command {
         "set_timeout",
         "doctor",
         "open",
+        "link",
         "snapshot",
         "diff_snapshot",
         "get",
@@ -150,6 +152,7 @@ impl Command {
             Command::SetTimeout(_) => "set_timeout",
             Command::Doctor(_) => "doctor",
             Command::Open(_) => "open",
+            Command::Link(_) => "link",
             Command::Snapshot(_) => "snapshot",
             Command::DiffSnapshot(_) => "diff_snapshot",
             Command::Get(_) => "get",
@@ -247,6 +250,45 @@ pub struct Open {
     /// The longest wait for the app's launch and first tree, then its
     /// settling, in milliseconds; without it, the session's timeout for the
     /// launch and the tree, then 3000 to settle.
+    #[serde(default, skip_serializing_if = "Param::is_none")]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub timeout: Param<Option<u64>>,
+}
+
+/// `link`: delivers a URL to the target, confirms the `Open in` alert of an
+/// iOS Simulator and settles the screen it leads to.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase")]
+pub struct Link {
+    /// The URL: a custom scheme such as `micelle://orders`, or an `https`
+    /// link.
+    #[serde(
+        default,
+        deserialize_with = "param::needed",
+        skip_serializing_if = "String::is_empty"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!default))]
+    pub url: String,
+    /// The app to open it in: an Android package, which `am start -p`
+    /// restricts the intent to; on iOS the app the session names for it.
+    #[serde(
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub app: Option<String>,
+    /// Leave the iOS `Open in` alert in front instead of confirming it.
+    #[serde(
+        default,
+        deserialize_with = "param::flag",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub no_confirm: bool,
+    /// The longest wait for the link's first effect and the screen's
+    /// settling, in milliseconds; without it, 3000 to settle.
     #[serde(default, skip_serializing_if = "Param::is_none")]
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
     pub timeout: Param<Option<u64>>,

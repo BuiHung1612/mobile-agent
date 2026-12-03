@@ -241,6 +241,38 @@ pub struct Open {
     pub retried_after_ms: Option<f64>,
 }
 
+/// `link`: the URL delivered, the app in front after it and the interactive
+/// listing of its screen, as `snapshot` gives it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Link {
+    pub linked: String,
+    pub target: String,
+    /// The app in front once the screen settled, or the system UI that
+    /// owns the foreground.
+    pub app: String,
+    /// Whether this call tapped the `Open in` alert's confirming button.
+    pub confirmed: bool,
+    /// Whether the screen settled.
+    pub settled: bool,
+    /// From the delivery until the screen settled.
+    pub elapsed_ms: f64,
+    /// A dialog of system UI still in front, named as an action refused
+    /// under it names it; absent when none stands in front.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alert: Option<String>,
+    /// The listing's text.
+    pub snapshot: String,
+    pub refs: BTreeMap<String, RefNode>,
+    pub removed_refs: Vec<String>,
+    pub origin: String,
+    pub read_ms: f64,
+    pub served_from_replica: bool,
+    pub replica_revision: u64,
+    pub verdict: Verdict,
+}
+
 /// `snapshot`: the listing, or its delta, and what reading it cost.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]

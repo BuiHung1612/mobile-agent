@@ -1,0 +1,298 @@
+//! `link`: a URL delivered to the target as a deep link, the `Open in`
+//! alert of an iOS Simulator confirmed, the screen settled and listed
+//! (change `link-command`).
+
+use std::time::Instant;
+
+use mirror::backend::Owner;
+use mirror::{SettleOptions, SnapshotOptions};
+use serde_json::{Value, json};
+
+use super::{Call, DEFAULT_TIMEOUT, bounded, front_of, millis, origin, settle_max, view};
+use crate::driver::Platform;
+use crate::wire::{Failure, Success, arg, code, needed};
+use crate::worker::{Attached, Outcome};
+
+/// What the `Open in` alert's buttons are called in the languages iOS
+/// ships in, compared to a button's whole name, lowercased: only a
+/// fallback for an alert whose two buttons do not say which confirms. Never
+/// a match on the alert's title, which names the app.
+const CANCEL: &[&str] = &[
+    "cancel",
+    "hủy",
+    "annuler",
+    "abbrechen",
+    "cancelar",
+    "annulla",
+    "キャンセル",
+    "取消",
+    "취소",
+    "avbryt",
+    "annuleren",
+    "отмена",
+    "iptal",
+];
+const OPEN: &[&str] = &[
+    "open",
+    "mở",
+    "ouvrir",
+    "öffnen",
+    "abrir",
+    "apri",
+    "開く",
+    "打开",
+    "打開",
+    "열기",
+    "öppna",
+    "openen",
+    "открыть",
+    "aç",
+];
+
+fn is_word(name: &str, words: &[&str]) -> bool {
+    let name = name.trim().to_lowercase();
+    words.contains(&name.as_str())
+}
+
+/// The ref of the button that confirms the alert `buttons` (ref, name)
+/// belong to: a button named with an Open word, else the one that is not
+/// Cancel of an alert of exactly two buttons one of which is Cancel. A
+/// dialog that is neither, a permission alert, has none, so `link` leaves it
+/// in front.
+pub(crate) fn confirm_button<'a>(buttons: &[(&'a str, &str)]) -> Option<&'a str> {
+    if let Some((reference, _)) = buttons.iter().find(|(_, name)| is_word(name, OPEN)) {
+        return Some(reference);
+    }
+    match buttons {
+        [(a, first), (b, second)] => match (is_word(first, CANCEL), is_word(second, CANCEL)) {
+            (true, false) => Some(b),
+            (false, true) => Some(a),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Whether `url` is `scheme:` and something after it, with no whitespace or
+/// control character.
+fn valid_url(url: &str) -> bool {
+    let Some((scheme, rest)) = url.split_once(':') else {
+        return false;
+    };
+    let mut chars = scheme.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+        && !rest.is_empty()
+        && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// The app in front and whether it is an app: not system UI.
+fn front(target: &mut Attached) -> Result<(String, bool), Failure> {
+    let probe = SnapshotOptions {
+        interactive: true,
+        max_depth: Some(1),
+    };
+    let snapshot = target.mirror.snapshot(&probe)?;
+    let app = matches!(snapshot.foreground, Owner::Target);
+    Ok((origin(&snapshot), app))
+}
+
+fn interactive() -> ::wire::Snapshot {
+    ::wire::Snapshot {
+        interactive: true,
+        ..::wire::Snapshot::default()
+    }
+}
+
+pub(super) fn link(target: &mut Attached, call: &Call, args: &::wire::Link) -> Outcome {
+    let session = call.session.as_str();
+    let url = needed("link", "url", &args.url)?;
+    if !valid_url(url) {
+        return Err(Failure::new(
+            code::INVALID_ARGUMENT,
+            format!(
+                "{url:?} is not a URL: give a scheme, a colon and the rest, as micelle://orders"
+            ),
+        ));
+    }
+    let explicit = arg("timeout", &args.timeout)?
+        .map(|ms| bounded("timeout", ms))
+        .transpose()?;
+    settle_max(&args.timeout)?;
+    let started = Instant::now();
+    let ios = target.info.platform == Platform::Ios;
+    let before = front_of(target)?;
+    if let Some(input) = target.input_session.as_mut() {
+        let _ = input.start();
+    }
+    target.mirror.note_window_change();
+    let delivering = Instant::now();
+    target.apps.open_url(
+        url,
+        args.app.as_deref(),
+        started + explicit.unwrap_or(DEFAULT_TIMEOUT),
+    )?;
+    let mut settle = settle_by(target, delivering, (started, explicit))?;
+    let mut dialog = target.mirror.system_dialog();
+    let mut confirmed = false;
+    if ios && !args.no_confirm && dialog.is_some() {
+        let listing = view::snapshot(target, call, &interactive())?;
+        if let Some(button) = alert_button(&listing) {
+            super::act::click(
+                target,
+                call,
+                &::wire::Click {
+                    target: Some(format!("@{button}")),
+                    ..::wire::Click::default()
+                },
+            )?;
+            confirmed = true;
+            settle = settle_by(target, Instant::now(), (started, explicit))?;
+            dialog = target.mirror.system_dialog();
+        }
+    }
+    let (app, is_app) = front(target)?;
+    if ios && !confirmed && dialog.is_none() && settle.changes == 0 && app == before {
+        return Err(Failure::new(
+            code::NO_HANDLER,
+            format!(
+                "{url} changed nothing on screen and raised no alert: no app handles it, or it leads to the screen already in front"
+            ),
+        ));
+    }
+    let named = args
+        .app
+        .clone()
+        .filter(|_| is_app)
+        .unwrap_or_else(|| app.clone());
+    if is_app && !named.is_empty() {
+        target.session(session).app = Some(named.clone());
+        target.set_app(Some(named));
+    }
+    let elapsed = delivering.elapsed();
+    let listed = view::snapshot(target, call, &interactive())?;
+    let mut data: Value = match &listed.written {
+        Some(json) => serde_json::from_str(json).map_err(|e| Failure::internal(e.to_string()))?,
+        None => listed.data.clone(),
+    };
+    data["linked"] = url.into();
+    data["app"] = app.clone().into();
+    data["confirmed"] = confirmed.into();
+    data["settled"] = settle.settled.into();
+    data["elapsedMs"] = millis(elapsed).into();
+    let mut warnings: Vec<String> = listed.warning.into_iter().collect();
+    if let Some(dialog) = &dialog {
+        data["alert"] = json!(dialog);
+        warnings.push(format!(
+            "{dialog} stands in front of {app}; answer it before you act on the app: a snapshot lists its buttons"
+        ));
+    } else if !settle.settled {
+        warnings.push("the screen did not settle; wait --settle before you act on it".to_owned());
+    }
+    Ok(Success::new(data).warn((!warnings.is_empty()).then(|| warnings.join("; "))))
+}
+
+/// The ref of the confirming button of the alert `listing`, the snapshot's
+/// reply, lists.
+fn alert_button(listing: &Success) -> Option<String> {
+    let value: Value = match &listing.written {
+        Some(json) => serde_json::from_str(json).ok()?,
+        None => listing.data.clone(),
+    };
+    let refs = value["refs"].as_object()?;
+    let buttons: Vec<(&str, &str)> = refs
+        .iter()
+        .filter(|(_, node)| node["role"] == "button")
+        .map(|(reference, node)| {
+            (
+                reference.trim_start_matches('@'),
+                node["name"].as_str().unwrap_or_default(),
+            )
+        })
+        .collect();
+    confirm_button(&buttons).map(str::to_owned)
+}
+
+struct Settled {
+    settled: bool,
+    changes: u64,
+}
+
+fn settle_by(
+    target: &mut Attached,
+    since: Instant,
+    (started, explicit): (Instant, Option<std::time::Duration>),
+) -> Result<Settled, Failure> {
+    let max = match explicit {
+        Some(total) => (started + total).saturating_duration_since(Instant::now()),
+        None => mirror::DEFAULT_SETTLE_MAX,
+    };
+    let options = SettleOptions {
+        max,
+        ..SettleOptions::default()
+    };
+    let by = explicit.map(|total| started + total);
+    let (settle, _) = view::settle_after(target, Some(since), (&options, by))?;
+    Ok(Settled {
+        settled: settle.settled,
+        changes: settle.tree_changes + settle.frame_changes,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_confirming_button_is_the_open_one_or_the_other_of_cancel_and_one() {
+        assert_eq!(
+            confirm_button(&[("e1", "Cancel"), ("e2", "Open")]),
+            Some("e2")
+        );
+        assert_eq!(confirm_button(&[("e1", "Mở"), ("e2", "Hủy")]), Some("e1"));
+        assert_eq!(
+            confirm_button(&[("e1", "Abbrechen"), ("e2", "Weiter")]),
+            Some("e2")
+        );
+        assert_eq!(
+            confirm_button(&[("e1", "Weiter"), ("e2", "Abbrechen")]),
+            Some("e1")
+        );
+    }
+
+    #[test]
+    fn a_permission_alert_has_no_confirming_button() {
+        assert_eq!(
+            confirm_button(&[("e1", "Allow While Using App"), ("e2", "Don’t Allow")]),
+            None
+        );
+        assert_eq!(
+            confirm_button(&[("e1", "Allow Once"), ("e2", "Allow"), ("e3", "Don’t Allow")]),
+            None
+        );
+        assert_eq!(confirm_button(&[("e1", "Open Settings")]), None);
+    }
+
+    #[test]
+    fn a_url_is_a_scheme_a_colon_and_the_rest_without_blanks() {
+        for good in [
+            "micelle://orders",
+            "https://a.test/b?c=d&e=f",
+            "tel:+123",
+            "a+b.c-d:x",
+        ] {
+            assert!(valid_url(good), "{good}");
+        }
+        for bad in [
+            "orders",
+            "://x",
+            "1a://x",
+            "a:",
+            "a b://x",
+            "fixture://a b",
+            "a://x\n",
+        ] {
+            assert!(!valid_url(bad), "{bad:?}");
+        }
+    }
+}

@@ -19,7 +19,7 @@ fn of<T: JsonSchema>() -> Schema {
     schema_for!(T)
 }
 
-const REQUESTS: [Expected; 19] = [
+const REQUESTS: [Expected; 20] = [
     Expected {
         action: "status",
         schema: of::<wire::Status>,
@@ -61,6 +61,12 @@ const REQUESTS: [Expected; 19] = [
         schema: of::<wire::Open>,
         parameters: &["app", "relaunch", "env", "timeout"],
         required: &["app"],
+    },
+    Expected {
+        action: "link",
+        schema: of::<wire::Link>,
+        parameters: &["url", "app", "noConfirm", "timeout"],
+        required: &["url"],
     },
     Expected {
         action: "snapshot",
@@ -203,7 +209,7 @@ fn every_request_schema_is_a_flat_object_of_typed_and_described_parameters() {
 
 #[test]
 fn every_reply_schema_is_an_object() {
-    let replies: [(&str, Schema); 19] = [
+    let replies: [(&str, Schema); 20] = [
         ("status", of::<wire::reply::Status>()),
         ("devices", of::<wire::reply::Devices>()),
         ("close", of::<wire::reply::Close>()),
@@ -211,6 +217,7 @@ fn every_reply_schema_is_an_object() {
         ("set_timeout", of::<wire::reply::SetTimeout>()),
         ("doctor", of::<wire::reply::Doctor>()),
         ("open", of::<wire::reply::Open>()),
+        ("link", of::<wire::reply::Link>()),
         ("snapshot", of::<wire::reply::Snapshot>()),
         ("diff_snapshot", of::<wire::reply::DiffSnapshot>()),
         ("get", of::<wire::reply::Get>()),

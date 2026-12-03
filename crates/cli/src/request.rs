@@ -57,6 +57,12 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             env: open.env.clone().into(),
             timeout: open.timeout.into(),
         }),
+        Command::Link(link) => wire::Command::Link(wire::Link {
+            url: link.url.clone(),
+            app: link.app.clone(),
+            no_confirm: link.no_confirm,
+            timeout: link.timeout.into(),
+        }),
         Command::Snapshot(snapshot) => wire::Command::Snapshot(wire::Snapshot {
             interactive: snapshot.interactive,
             max_depth: snapshot.depth.into(),

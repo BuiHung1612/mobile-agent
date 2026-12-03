@@ -55,6 +55,8 @@ pub mod code {
     /// The session's `cancel` ended the command at its next wakeup, as the
     /// mirror's waits report it (design D7 of mcp-server).
     pub const CANCELLED: &str = mirror::code::CANCELLED;
+    /// `link`: nothing on the target handles the URL.
+    pub const NO_HANDLER: &str = "no_handler";
     /// The daemon failed unexpectedly.
     pub const INTERNAL: &str = "internal";
 }

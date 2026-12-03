@@ -3,6 +3,7 @@
 
 mod act;
 mod aim;
+mod link;
 mod view;
 
 use std::sync::Arc;
@@ -49,6 +50,7 @@ pub(crate) fn handle(daemon: &Daemon, request: &Request) -> Outcome {
         Command::SetTimeout(args) => set_timeout(daemon, &request.session, args),
         Command::Doctor(_) => doctor(daemon),
         Command::Open(args) => run(daemon, request, args, open),
+        Command::Link(args) => run(daemon, request, args, link::link),
         Command::Snapshot(args) => run(daemon, request, args, view::snapshot),
         Command::DiffSnapshot(args) => run(daemon, request, args, view::diff_snapshot),
         Command::Get(args) => run(daemon, request, args, view::get),
@@ -82,6 +84,7 @@ pub(crate) fn run_on(target: &mut Attached, session: &str, request: &Request) ->
         match &request.command {
             Command::Close(args) => close_app(target, call, args.keep),
             Command::Open(args) => open(target, call, args),
+            Command::Link(args) => link::link(target, call, args),
             Command::Snapshot(args) => view::snapshot(target, call, args),
             Command::DiffSnapshot(args) => view::diff_snapshot(target, call, args),
             Command::Get(args) => view::get(target, call, args),
