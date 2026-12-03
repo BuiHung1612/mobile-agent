@@ -5,9 +5,9 @@ A daemon mirrors each screen; the grammar, refs and JSON follow agent-browser.
 
 The loop
   1. mobile-agent snapshot -i       list actionable elements with their refs
-  2. mobile-agent click @e3         act on a ref from that snapshot
-  3. mobile-agent wait --settle     let the screen settle after the action
-  4. mobile-agent snapshot -i       snapshot again before the next action
+  2. mobile-agent click @e3         act on a ref; an action answers with the
+     screen's delta once it settled (--no-delta: its line alone; not in batch)
+  3. act on a ref from the listing or the delta; snapshot again on a stale_ref
 
 Snapshots
   - button "Sign in" [id=login-submit, ref=e4]

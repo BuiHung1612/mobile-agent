@@ -42,8 +42,38 @@ pub mod code {
     pub const SETTLE_TIMEOUT: &str = "settle_timeout";
 }
 
-/// The guide `help agent` prints: under 120 lines, for an agent's prompt.
+/// The guide `help agent all` prints: under 120 lines, with a section for
+/// each topic `help agent <topic>` prints alone.
 pub const AGENT_GUIDE: &str = include_str!("agent-guide.txt");
+
+/// What `help agent` prints: the loop and the commands in about 1.5 K
+/// characters, for an agent's prompt.
+pub const AGENT_BRIEF: &str = include_str!("agent-brief.txt");
+
+/// The section of [`AGENT_GUIDE`] a topic names: the topic is a word of its
+/// heading, as `acting` or `errors`, and the section runs to the next
+/// heading, which starts in the first column.
+fn guide_section(topic: &str) -> Option<String> {
+    let topic = topic.to_ascii_lowercase();
+    let mut sections = Vec::<(String, String)>::new();
+    for line in AGENT_GUIDE.lines().skip_while(|line| *line != "The loop") {
+        match sections.last_mut() {
+            Some((_, text)) if line.starts_with(' ') || line.is_empty() => {
+                text.push_str(line);
+                text.push('\n');
+            }
+            _ => sections.push((line.to_ascii_lowercase(), format!("{line}\n"))),
+        }
+    }
+    sections
+        .into_iter()
+        .find(|(heading, _)| {
+            heading
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|w| w == topic)
+        })
+        .map(|(_, text)| text.trim_end().to_owned() + "\n")
+}
 
 fn truthy(value: &str) -> bool {
     matches!(
@@ -110,23 +140,46 @@ fn usage_error(error: &clap::Error, json: bool) -> i32 {
     }
 }
 
-/// Prints the guide for `help agent`, the top-level help for `help`, or a
-/// command's help for `help <command>`, as `<command> --help` prints it.
+/// A command's help, as `<command> --help` prints it.
+fn help_command(words: &[String]) -> Result<String, clap::Error> {
+    use clap::CommandFactory;
+    let mut line = vec!["mobile-agent".to_owned()];
+    line.extend(words.iter().cloned());
+    line.push("--help".to_owned());
+    match args::Cli::try_parse_from(line) {
+        Err(error) if error.kind() == ErrorKind::DisplayHelp => Ok(error.to_string()),
+        Err(error) => Err(error),
+        Ok(_) => Ok(args::Cli::command().render_long_help().to_string()),
+    }
+}
+
+/// Prints the brief for `help agent`, the whole guide for `help agent all`,
+/// a guide section for `help agent <topic>` or `help <topic>`, the top-level
+/// help for `help`, or a command's help for `help <command>`, as `<command>
+/// --help` prints it.
 fn help_topic(topic: &[String], json: bool) -> i32 {
     use clap::CommandFactory;
     let text = match topic {
         [] => args::Cli::command().render_long_help().to_string(),
-        [agent] if agent == "agent" => AGENT_GUIDE.to_owned(),
-        words => {
-            let mut line = vec!["mobile-agent".to_owned()];
-            line.extend(words.iter().cloned());
-            line.push("--help".to_owned());
-            match args::Cli::try_parse_from(line) {
-                Err(error) if error.kind() == ErrorKind::DisplayHelp => error.to_string(),
-                Err(error) => return usage_error(&error, json),
-                Ok(_) => args::Cli::command().render_long_help().to_string(),
+        [agent] if agent == "agent" => AGENT_BRIEF.to_owned(),
+        [agent, all] if agent == "agent" && all == "all" => AGENT_GUIDE.to_owned(),
+        [agent, section] if agent == "agent" => match guide_section(section) {
+            Some(text) => text,
+            None => {
+                let message = format!("no guide section {section:?}; help agent lists them");
+                return usage_error(&clap::Error::raw(ErrorKind::InvalidValue, message), json);
             }
+        },
+        [section]
+            if args::Cli::command().find_subcommand(section).is_none()
+                && guide_section(section).is_some() =>
+        {
+            guide_section(section).unwrap_or_default()
         }
+        words => match help_command(words) {
+            Ok(text) => text,
+            Err(error) => return usage_error(&error, json),
+        },
     };
     if json {
         let reply = Reply {
