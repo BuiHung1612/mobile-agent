@@ -13,6 +13,7 @@ Commands
   click TARGET | tap X Y | fill TARGET TEXT | type [TARGET] TEXT | press KEY
   scroll down 600 | scroll down --until '#row-9' | swipe up
   snapshot [-i] [-d N] [--delta | --since last]
+  snapshot --grep RE --max-lines N   matching lines, texts too: a price, a total
   wait --settle | --change | --text T | MS
   get text|value|box TARGET   diff snapshot   screenshot [FILE]
   batch 'click @e3' 'snapshot -i'   runs commands as written, no delta

@@ -314,7 +314,23 @@ pub fn run(args: Vec<OsString>) -> i32 {
         args::Command::Doctor => return doctor_command(&settings),
         _ => {}
     }
-    let (action, reply) = execute(&cli.command, &settings, &cwd);
+    let pattern = match &cli.command {
+        args::Command::Snapshot(snapshot) => {
+            match snapshot.grep.as_deref().map(regex::Regex::new) {
+                Some(Err(error)) => {
+                    let failure = Failure::new(code::INVALID_ARGUMENT, format!("--grep: {error}"));
+                    return finish(settings.json, "", &Reply::failed(failure));
+                }
+                Some(Ok(pattern)) => Some(pattern),
+                None => None,
+            }
+        }
+        _ => None,
+    };
+    let (action, mut reply) = execute(&cli.command, &settings, &cwd);
+    if let args::Command::Snapshot(snapshot) = &cli.command {
+        trim_listing(&mut reply, pattern.as_ref(), snapshot.max_lines);
+    }
     let action = match &cli.command {
         args::Command::Snapshot(snapshot) if snapshot.since.is_some() => "snapshot_since".into(),
         _ => action,
@@ -324,6 +340,37 @@ pub fn run(args: Vec<OsString>) -> i32 {
         _ => reply,
     };
     finish(settings.json, &action, &reply)
+}
+
+/// A snapshot's listing cut to the lines that match `pattern` and to
+/// `max_lines` of them, with a line that says how many it left out.
+fn trim_listing(reply: &mut Reply, pattern: Option<&regex::Regex>, max_lines: Option<usize>) {
+    let Some(listing) = reply.data["snapshot"].as_str() else {
+        return;
+    };
+    if pattern.is_none() && max_lines.is_none() {
+        return;
+    }
+    let mut lines: Vec<&str> = listing
+        .lines()
+        .filter(|line| pattern.is_none_or(|p| p.is_match(line)))
+        .collect();
+    let matching = if pattern.is_some() { "matching " } else { "" };
+    let mut note = None;
+    if let Some(max) = max_lines.filter(|max| *max < lines.len()) {
+        note = Some(format!("({} more {matching}lines)", lines.len() - max));
+        lines.truncate(max);
+    } else if lines.is_empty() {
+        note = Some("(no matching lines)".to_owned());
+    }
+    let mut trimmed = lines.join("\n");
+    if let Some(note) = note {
+        if !trimmed.is_empty() {
+            trimmed.push('\n');
+        }
+        trimmed.push_str(&note);
+    }
+    reply.data["snapshot"] = trimmed.into();
 }
 
 /// The flags of an action that changes the screen, which answers with the
