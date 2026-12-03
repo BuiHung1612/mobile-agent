@@ -132,6 +132,10 @@ fn acting_on_a_removed_element_fails_with_a_stale_ref_error_and_guidance() {
     );
     assert!(message.contains("the button"), "{message}");
     assert!(message.contains("new snapshot"), "{message}");
+    assert!(
+        message.contains("an earlier action") && message.contains("snapshot -i"),
+        "the message says where the ref came from and what to run: {message}"
+    );
     assert!(target.inputs().is_empty(), "nothing was tapped");
     assert!(matches!(
         mirror.resolve(submit),
