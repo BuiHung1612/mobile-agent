@@ -439,6 +439,8 @@ fn settle(data: &Value, out: &mut String) {
             .map(|s| s.iter().filter_map(Value::as_str).collect())
             .unwrap_or_default();
         let what = match still.as_slice() {
+            _ if data["reason"] == "app_not_responding" => "the app does not answer",
+            ["progress"] => "a progress indicator is still showing",
             ["tree"] => "the tree kept changing",
             ["frame"] => "frames kept changing",
             [_, _] => "the tree and frames kept changing",

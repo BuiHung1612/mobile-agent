@@ -26,7 +26,9 @@ use crate::macos::display::{
     self, Callbacks, Display, ObjectBlock, Surface, TwoObjectBlock, VoidBlock,
 };
 use crate::macos::encode::Encoder;
-use crate::model::{Frame, FrameOptions, FrameStats, ImageFormat, Screenshot, ScreenshotOptions};
+use crate::model::{
+    Frame, FrameOptions, FrameStats, IgnoreRegion, ImageFormat, Screenshot, ScreenshotOptions,
+};
 use crate::pipeline::{self, FrameView, Throttle, fit_within, scale_bgra};
 
 /// How long SimScreen gets to report the current surface after registration
@@ -67,6 +69,7 @@ struct Shared {
     torn: AtomicU64,
     callback_cpu_ns: AtomicU64,
     worker_cpu_ns: AtomicU64,
+    ignored: Mutex<Option<IgnoreRegion>>,
 }
 
 impl Shared {
@@ -83,6 +86,7 @@ impl Shared {
             torn: AtomicU64::new(0),
             callback_cpu_ns: AtomicU64::new(0),
             worker_cpu_ns: AtomicU64::new(0),
+            ignored: Mutex::new(None),
         }
     }
 
@@ -315,6 +319,12 @@ impl FrameSource for Subscription {
         self.queue.pop(timeout)
     }
 
+    fn ignore(&self, region: Option<IgnoreRegion>) {
+        if let Ok(mut ignored) = self.shared.ignored.lock() {
+            *ignored = region;
+        }
+    }
+
     fn stats(&self) -> FrameStats {
         let shared = &self.shared;
         let nanos = shared.callback_cpu_ns.load(Ordering::Relaxed)
@@ -435,7 +445,10 @@ fn read_frames(
                         height: height as u32,
                         jpeg,
                         hash,
-                        content_hash: pipeline::content_hash(&view),
+                        content_hash: pipeline::content_hash_ignoring(
+                            &view,
+                            shared.ignored.lock().map_or(None, |ignored| *ignored),
+                        ),
                         torn: read.rewritten,
                     });
                     shared.delivered.fetch_add(1, Ordering::Relaxed);

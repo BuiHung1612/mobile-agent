@@ -103,7 +103,7 @@ fn without_a_focused_field_a_blinking_pixel_still_counts_and_a_lost_focus_lifts_
     mirror.snapshot(&SnapshotOptions::interactive()).unwrap();
     assert!(target.ignored_region().is_some());
     target.at(ms(10), Step::Show(blurred.read()));
-    target.advance(ms(20));
+    target.advance(ms(3000));
     mirror.pump().unwrap();
     assert_eq!(target.ignored_region(), None);
 }
@@ -181,13 +181,13 @@ fn a_window_that_slides_is_a_tree_change_even_when_its_nodes_keep_their_bounds()
     let sliding = screen.patched(json!([{"remove_window": 9}, keyboard(700)]));
     let target = FakeTarget::new(up.read());
     let mut mirror = Mirror::new(target.backend_without_frames(), MirrorConfig::default());
-    mirror.snapshot(&SnapshotOptions::interactive()).unwrap();
-    target.at(ms(400), Step::Show(sliding.read()));
+    tap_on(&mut mirror, "placeholder-id-1");
+    target.at(ms(100), Step::Show(sliding.read()));
 
     let settle = mirror.settle(&SettleOptions::default()).unwrap();
     assert!(settle.settled);
     assert!(settle.tree_changes >= 1, "the slide is a tree change");
-    assert!(settle.elapsed >= ms(600), "{:?}", settle.elapsed);
+    assert!(settle.elapsed >= ms(300), "{:?}", settle.elapsed);
 }
 
 #[test]

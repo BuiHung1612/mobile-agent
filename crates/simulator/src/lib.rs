@@ -39,10 +39,10 @@ pub use error::{Error, Failure, Result, TreeFailure};
 pub use frames::FrameStream;
 pub use model::{
     BootReport, Button, DeviceInfo, DeviceState, DeviceTypeInfo, Diagnostics, Dispatch,
-    DriverOptions, Edge, Frame, FrameOptions, FrameStats, Gesture, ImageFormat, InputStatus, Key,
-    LaunchOptions, Launched, Modifiers, Point, PreferencesOutcome, ReaderState, ReaderStatus,
-    RuntimeInfo, Screenshot, ScreenshotOptions, Swipe, TargetStatus, TextEntry, TextMethod,
-    TransportChoice, TransportKind, TreeStatus,
+    DriverOptions, Edge, Frame, FrameOptions, FrameStats, Gesture, IgnoreRegion, ImageFormat,
+    InputStatus, Key, LaunchOptions, Launched, Modifiers, Point, PreferencesOutcome, ReaderState,
+    ReaderStatus, RuntimeInfo, Screenshot, ScreenshotOptions, Swipe, TargetStatus, TextEntry,
+    TextMethod, TransportChoice, TransportKind, TreeStatus,
 };
 // The iPhone driver's compatibility table compares and prints versions as
 // this one does.

@@ -249,6 +249,7 @@ fn signal_name(signal: &Signal) -> &'static str {
     match signal {
         Signal::Tree => "tree",
         Signal::Frames => "frame",
+        Signal::Progress => "progress",
     }
 }
 
@@ -437,6 +438,7 @@ pub(super) fn settle_after(
         let again = target.mirror.settle(&SettleOptions { max, ..*options })?;
         settled.settled = again.settled;
         settled.still_changing = again.still_changing;
+        settled.unresponsive = again.unresponsive;
     }
     let (tree_now, frames_now) = target.mirror.changes();
     settled.elapsed = began.elapsed();
@@ -467,7 +469,11 @@ fn reads_the_tree_it_settled(target: &Attached) -> bool {
 /// Why a settle that stopped at its maximum stopped, as its reply's
 /// `reason` says: what kept changing in its last quiet window, or the
 /// screen when the settle names neither signal (pass-4-fixes, design D4).
-fn gave_up(still: &[Signal]) -> &'static str {
+fn gave_up(settle: &Settle) -> &'static str {
+    let still = &settle.still_changing;
+    if settle.unresponsive.is_some() {
+        return "app_not_responding";
+    }
     match (
         still.contains(&Signal::Tree),
         still.contains(&Signal::Frames),
@@ -475,7 +481,26 @@ fn gave_up(still: &[Signal]) -> &'static str {
         (true, true) => "tree_and_frames_kept_changing",
         (true, false) => "tree_kept_changing",
         (false, true) => "frames_kept_changing",
+        (false, false) if still.contains(&Signal::Progress) => "progress_indicator_showing",
         (false, false) => "screen_kept_changing",
+    }
+}
+
+/// What to do about a settle that gave up, as its reply's `hint` says.
+fn gave_up_hint(settle: &Settle) -> &'static str {
+    match gave_up(settle) {
+        "app_not_responding" => {
+            "the app took over 2 s to answer a read of its screen: it may be hung or busy; \
+             look at its logs, or relaunch it with open"
+        }
+        "progress_indicator_showing" => {
+            "a spinner or progress bar that the last input brought is still on screen: \
+             wait for the thing it stands for with wait text=... or a longer --timeout"
+        }
+        _ => {
+            "the screen did not come to rest: take a snapshot to see it as it is, wait with a \
+             longer --timeout, or pass --tree-only when the screen plays video"
+        }
     }
 }
 
@@ -513,12 +538,13 @@ fn settle(target: &mut Attached, call: &Call, args: &::wire::Wait) -> Outcome {
         target.frames && signals != Signals::TreeOnly,
     );
     let ended = ended_by(settled.settled, last, after.unwrap_or(began), quiet);
-    let warning = (!settled.settled).then(|| {
-        format!(
+    let warning = (!settled.settled).then(|| match settled.unresponsive {
+        Some(_) => settled.reason().unwrap_or_default(),
+        None => format!(
             "the screen did not settle within {} ms: {} kept arriving",
             max.as_millis(),
             settled.reason().unwrap_or_else(|| "changes".to_owned())
-        )
+        ),
     });
     let mut data = json!({
         "waited": "settle",
@@ -534,7 +560,8 @@ fn settle(target: &mut Attached, call: &Call, args: &::wire::Wait) -> Outcome {
     }
     if !settled.settled {
         data["stoppedAfterMs"] = millis(settled.elapsed).into();
-        data["reason"] = gave_up(&settled.still_changing).into();
+        data["reason"] = gave_up(&settled).into();
+        data["hint"] = gave_up_hint(&settled).into();
     }
     Ok(Success::new(data).warn(warning))
 }

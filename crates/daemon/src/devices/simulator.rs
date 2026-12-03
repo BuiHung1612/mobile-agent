@@ -187,6 +187,9 @@ struct Shared {
     /// The latest frame the event stream delivered.
     latest: Mutex<Option<FrameMeta>>,
     frames: AtomicU64,
+    /// A region the mirror asked the subscription to leave out of its hash,
+    /// until the event stream hands it over.
+    ignore: Mutex<Option<Option<mirror::backend::FrameRegion>>>,
     /// Why the frame subscription could not start.
     frame_error: Mutex<Option<String>>,
     /// How long the last input waited for its transport to activate.
@@ -354,6 +357,14 @@ struct DisplayEvents {
 impl EventStream for DisplayEvents {
     fn next(&mut self, deadline: Instant) -> Option<Timed<StreamItem>> {
         let wait = deadline.saturating_duration_since(Instant::now());
+        if let (Some(stream), Some(region)) = (&self.stream, lock(&self.shared.ignore).take()) {
+            stream.ignore_region(region.map(|region| simulator::IgnoreRegion {
+                left: region.left,
+                top: region.top,
+                right: region.right,
+                bottom: region.bottom,
+            }));
+        }
         let frame = self.stream.as_ref().and_then(|stream| stream.next(wait));
         let Some(frame) = frame else {
             // A stream that ended, or none at all, still waits out the
@@ -385,6 +396,10 @@ struct DisplayFrames {
 }
 
 impl FrameSource for DisplayFrames {
+    fn ignore_region(&mut self, region: Option<mirror::backend::FrameRegion>) {
+        *lock(&self.shared.ignore) = Some(region);
+    }
+
     fn latest(&self) -> Option<FrameMeta> {
         *lock(&self.shared.latest)
     }

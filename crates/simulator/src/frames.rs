@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use crate::model::{Frame, FrameStats};
+use crate::model::{Frame, FrameStats, IgnoreRegion};
 
 /// How many undelivered frames a subscription keeps before dropping the
 /// oldest: half a second at 30 fps.
@@ -17,6 +17,10 @@ pub(crate) trait FrameSource: Send {
     fn next(&self, timeout: Option<Duration>) -> Option<Frame>;
 
     fn stats(&self) -> FrameStats;
+
+    /// Leaves `region` out of the content hash of the frames that follow.
+    /// Sources that do not hash keep this default.
+    fn ignore(&self, _region: Option<IgnoreRegion>) {}
 }
 
 /// A frame subscription: a frame of the display as it was when the stream
@@ -43,6 +47,13 @@ impl FrameStream {
 
     pub fn stats(&self) -> FrameStats {
         self.source.stats()
+    }
+
+    /// Leaves `region` out of the content hash of the frames that follow,
+    /// so that a blinking caret inside it changes none; `None` hashes the
+    /// whole frame again.
+    pub fn ignore_region(&self, region: Option<IgnoreRegion>) {
+        self.source.ignore(region);
     }
 }
 

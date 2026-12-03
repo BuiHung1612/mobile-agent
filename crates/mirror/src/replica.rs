@@ -24,13 +24,14 @@ use protocol::snapshot::{
 };
 
 use crate::backend::{
-    BackendInfo, FrameMeta, Owner, ReadReason, ReadRequest, StreamItem, Timed, TreeRead,
+    BackendInfo, FrameMeta, FrameRegion, Owner, ReadReason, ReadRequest, StreamItem, Timed,
+    TreeRead,
 };
 use crate::error::ResyncCause;
 use crate::geometry::{Point, Rect};
 use crate::mirror::MirrorConfig;
 use crate::roles;
-use crate::snapshot::{ElementId, TreeDelta};
+use crate::snapshot::{ElementId, Role, TreeDelta};
 use crate::timestamps::ReadSpan;
 
 /// The package of Jetpack Compose's classes. Compose content sends no change
@@ -166,11 +167,14 @@ struct Changes {
     added: Vec<ElementId>,
     removed: Vec<ElementId>,
     changed: Vec<ElementId>,
+    /// The window itself moved or was resized, as a keyboard sliding in
+    /// does, whatever its nodes' bounds say.
+    moved: bool,
 }
 
 impl Changes {
     fn is_empty(&self) -> bool {
-        self.added.is_empty() && self.removed.is_empty() && self.changed.is_empty()
+        !self.moved && self.added.is_empty() && self.removed.is_empty() && self.changed.is_empty()
     }
 }
 
@@ -234,6 +238,13 @@ pub(crate) struct Replica {
     /// Tree and window events applied, plus deltas found by reads and moves
     /// found by bounds probes.
     pub tree_changes: u64,
+    /// How many tree reads took longer than [`UNRESPONSIVE_READ`], and how
+    /// long the latest of them took.
+    pub slow_reads: u64,
+    pub slow_read: Duration,
+    /// How many progress indicators were on screen when the latest input
+    /// went in; later ones are the input's doing.
+    pub progress_before: Option<usize>,
     /// When the latest input was a tap on a dialog that a window of system
     /// UI holds, until a read holds a window of the target's application
     /// (pass-4-fixes, design D6).
@@ -277,6 +288,9 @@ impl Replica {
             last_stroke: None,
             edit: None,
             tree_changes: 0,
+            slow_reads: 0,
+            slow_read: Duration::ZERO,
+            progress_before: None,
             answered: None,
             still_poll: None,
             interner: HashMap::new(),
@@ -447,6 +461,51 @@ impl Replica {
         self.last_frame_change.is_some_and(|c| c > t)
     }
 
+    /// How many progress indicators and spinners are on screen.
+    pub fn progress_count(&self) -> usize {
+        self.windows
+            .iter()
+            .flat_map(|window| &window.nodes)
+            .filter(|node| {
+                node.flags.contains(NodeFlags::VISIBLE)
+                    && roles::class_role(&node.class) == Some(Role::Progressbar)
+            })
+            .count()
+    }
+
+    /// The focused text field's rectangle as fractions of the screen, the
+    /// extent of the replica's windows: where a caret blinks.
+    pub fn focused_field_region(&self) -> Option<FrameRegion> {
+        let field = self
+            .windows
+            .iter()
+            .filter(|window| window.kind != WindowType::INPUT_METHOD)
+            .flat_map(|window| &window.nodes)
+            .find(|node| {
+                node.editable()
+                    && node.flags.contains(NodeFlags::FOCUSED)
+                    && node.flags.contains(NodeFlags::VISIBLE)
+            })?;
+        let edge = |pick: fn(&Bounds) -> i32, fold: fn(i32, i32) -> i32| {
+            self.windows.iter().map(|w| pick(&w.bounds)).reduce(fold)
+        };
+        let (left, top) = (edge(|b| b.left, i32::min)?, edge(|b| b.top, i32::min)?);
+        let (right, bottom) = (edge(|b| b.right, i32::max)?, edge(|b| b.bottom, i32::max)?);
+        let (width, height) = (right - left, bottom - top);
+        if width <= 0 || height <= 0 {
+            return None;
+        }
+        let at = |value: i32, from: i32, over: i32| {
+            ((value - from) as f32 / over as f32).clamp(0.0, 1.0)
+        };
+        Some(FrameRegion {
+            left: at(field.bounds.left, left, width),
+            top: at(field.bounds.top, top, height),
+            right: at(field.bounds.right, left, width),
+            bottom: at(field.bounds.bottom, top, height),
+        })
+    }
+
     /// Records that the window in front changed at `at` outside the
     /// mirror's input, as a window event arriving then would: a tree change,
     /// and a read of every window when the tree is next needed. The last
@@ -485,6 +544,7 @@ impl Replica {
     /// the second when `stroke` gives them. Any input ends the edit of the
     /// input before it.
     pub fn note_action(&mut self, at: Instant, stroke: Option<(Point, Point)>) {
+        self.progress_before = Some(self.progress_count());
         self.last_action = self.last_action.max(Some(at));
         self.last_stroke = stroke.map(|(from, to)| Stroke { from, to, at });
         self.edit = None;
@@ -756,7 +816,8 @@ impl Replica {
             let previous = old.remove(&wire.id);
             match (&previous, fresh) {
                 (Some(previous), false) => {
-                    let found = reconcile(previous, &mut win, &mut self.next_element);
+                    let mut found = reconcile(previous, &mut win, &mut self.next_element);
+                    found.moved = previous.bounds != win.bounds;
                     if !found.is_empty() {
                         changes.push((win.id, found));
                     }

@@ -182,6 +182,16 @@ impl Default for FrameOptions {
     }
 }
 
+/// A rectangle of a frame as fractions of its width and height, from 0 at
+/// the left and top edges to 1 at the right and bottom ones.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct IgnoreRegion {
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+}
+
 /// One frame of a subscription.
 #[derive(Clone, Debug)]
 pub struct Frame {

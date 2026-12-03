@@ -512,10 +512,14 @@ pub struct Wait {
     pub stopped_after_ms: Option<f64>,
     /// For a `settle` that stopped at its timeout, why:
     /// `frames_kept_changing`, `tree_kept_changing`,
-    /// `tree_and_frames_kept_changing` or `screen_kept_changing`; absent
-    /// when it settled.
+    /// `tree_and_frames_kept_changing`, `screen_kept_changing`,
+    /// `progress_indicator_showing` or `app_not_responding`; absent when it
+    /// settled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// For a `settle` that gave up, what to do next, in a sentence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
     /// For `settle` within a second of the session's last input, that
     /// input's action, `click`, `fill`, `type`, `press`, `swipe` or
     /// `scroll`, whose first effect the settle waited for; `endedBy` is

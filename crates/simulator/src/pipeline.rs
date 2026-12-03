@@ -5,6 +5,8 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
+use crate::model::IgnoreRegion;
+
 /// Longer side, in pixels, of the thumbnail the settle hash is taken from.
 pub const HASH_DIM: usize = 32;
 
@@ -330,15 +332,31 @@ impl Divisor {
 /// thumbnail cell's mean by half a level to alter it, so one typed glyph
 /// usually does not (S3 needed a 512-pixel thumbnail to see typing).
 pub fn thumbnail_hash(frame: &FrameView<'_>) -> u64 {
+    thumbnail_hash_ignoring(frame, None)
+}
+
+/// [`thumbnail_hash`] with the thumbnail cells inside `region` left out, as
+/// a focused field's blinking caret must not change it.
+pub fn thumbnail_hash_ignoring(frame: &FrameView<'_>, region: Option<IgnoreRegion>) -> u64 {
     const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
     const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
     let (width, height) = fit_within(frame.width, frame.height, HASH_DIM);
     let mut thumbnail = Vec::with_capacity(width * height * 4);
     scale_bgra(frame, width, height, &mut thumbnail);
     let (pixels, _) = thumbnail.as_chunks::<4>();
+    // A cell is out when its centre lies in the region.
+    let inside = |cell: usize| {
+        region.is_some_and(|region| {
+            let x = ((cell % width) as f32 + 0.5) / width as f32;
+            let y = ((cell / width) as f32 + 0.5) / height as f32;
+            x >= region.left && x <= region.right && y >= region.top && y <= region.bottom
+        })
+    };
     pixels
         .iter()
-        .flat_map(|&[blue, green, red, _alpha]| [blue, green, red])
+        .enumerate()
+        .filter(|&(cell, _)| !inside(cell))
+        .flat_map(|(_, &[blue, green, red, _alpha])| [blue, green, red])
         .fold(FNV_OFFSET, |hash, byte| {
             (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME)
         })
@@ -379,11 +397,25 @@ pub fn status_bar_rows(height: usize) -> usize {
 /// The thumbnail hash of the frame below the status bar, whose clock changes
 /// on its own and must not keep a screen from settling (S3).
 pub fn content_hash(frame: &FrameView<'_>) -> u64 {
+    content_hash_ignoring(frame, None)
+}
+
+/// [`content_hash`] leaving `region`, fractions of the whole frame, out.
+pub fn content_hash_ignoring(frame: &FrameView<'_>, region: Option<IgnoreRegion>) -> u64 {
     let top = status_bar_rows(frame.height);
     if top >= frame.height {
-        return thumbnail_hash(frame);
+        return thumbnail_hash_ignoring(frame, region);
     }
-    thumbnail_hash(&frame.rows_from(top))
+    // The region's fractions are of the whole frame, the hashed rows start
+    // below the status bar.
+    let (full, below) = (frame.height as f32, (frame.height - top) as f32);
+    let below_the_bar = |fraction: f32| ((fraction * full - top as f32) / below).clamp(0.0, 1.0);
+    let region = region.map(|region| IgnoreRegion {
+        top: below_the_bar(region.top),
+        bottom: below_the_bar(region.bottom),
+        ..region
+    });
+    thumbnail_hash_ignoring(&frame.rows_from(top), region)
 }
 
 /// When a throttled reader reads. Late reads tear, because the render server
@@ -721,6 +753,50 @@ mod tests {
             "the clock is seen"
         );
         assert_eq!(content_hash(&nine), content_hash(&ten), "and left out");
+    }
+
+    #[test]
+    fn a_region_left_out_of_the_content_hash_hides_a_caret_and_nothing_else() {
+        let screen = |caret: bool, glyph: bool| {
+            frame(460, 1000, 0, move |x, y| {
+                let in_field = (60..400).contains(&x) && (400..450).contains(&y);
+                if caret && x == 100 && (405..445).contains(&y) {
+                    [0, 0, 0, 255]
+                } else if glyph && (300..360).contains(&x) && (700..760).contains(&y) {
+                    [255, 255, 255, 255]
+                } else if in_field {
+                    [240, 240, 240, 255]
+                } else {
+                    [(x % 200) as u8, (y % 200) as u8, 90, 255]
+                }
+            })
+        };
+        let field = Some(IgnoreRegion {
+            left: 40.0 / 460.0,
+            top: 390.0 / 1000.0,
+            right: 420.0 / 460.0,
+            bottom: 460.0 / 1000.0,
+        });
+        let (off, stride) = screen(false, false);
+        let (on, _) = screen(true, false);
+        let (elsewhere, _) = screen(false, true);
+        let (off, on, elsewhere) = (
+            view(&off, 460, 1000, stride),
+            view(&on, 460, 1000, stride),
+            view(&elsewhere, 460, 1000, stride),
+        );
+        assert_ne!(content_hash(&off), content_hash(&on), "the caret is seen");
+        assert_eq!(
+            content_hash_ignoring(&off, field),
+            content_hash_ignoring(&on, field),
+            "and left out"
+        );
+        assert_ne!(
+            content_hash_ignoring(&off, field),
+            content_hash_ignoring(&elsewhere, field),
+            "a change outside the region still counts"
+        );
+        assert_eq!(content_hash_ignoring(&off, None), content_hash(&off));
     }
 
     #[test]

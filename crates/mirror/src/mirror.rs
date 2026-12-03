@@ -9,8 +9,8 @@ use protocol::message::TextMethod;
 use protocol::snapshot::{Bounds, NodeFlags, Truncation, WindowFlags, WindowType};
 
 use crate::backend::{
-    Backend, BackendInfo, EncodeRequest, Input, NodeHandle, Owner, ReadReason, ReadRequest,
-    Release, StreamItem, Timed,
+    Backend, BackendInfo, EncodeRequest, FrameRegion, Input, NodeHandle, Owner, ReadReason,
+    ReadRequest, Release, StreamItem, Timed,
 };
 use crate::delta::{self, DeltaContext, DeltaSnapshot, DeltaState, RefEntry};
 use crate::diff::Diff;
@@ -20,7 +20,7 @@ use crate::geometry::{Point, Rect};
 use crate::refs::{self, Issued, Lookup, Ref, RefTable};
 use crate::render::{self, Line};
 use crate::replica::{RNode, Replica, Win};
-use crate::settle::{Settle, SettleOptions, Signal};
+use crate::settle::{Settle, SettleOptions, Signal, UNRESPONSIVE_READ};
 use crate::snapshot::{
     Element, ElementId, RefreshMode, Role, Snapshot, SnapshotOptions, TreeDelta, WindowSource,
     WindowSummary,
@@ -340,6 +340,8 @@ pub struct Mirror {
     delta: Option<DeltaState>,
     /// The flag whose raising ends the mirror's waits.
     cancel: Option<Arc<AtomicBool>>,
+    /// The region the frame source was last told to leave out of its hash.
+    caret: Option<FrameRegion>,
 }
 
 impl Mirror {
@@ -360,6 +362,7 @@ impl Mirror {
             listed: Vec::new(),
             delta: None,
             cancel: None,
+            caret: None,
         }
     }
 
@@ -536,6 +539,7 @@ impl Mirror {
     /// replica unless it comes from another backend, which starts the
     /// replica over instead.
     fn read(&mut self, request: &ReadRequest, started: Instant) -> Result<(), MirrorError> {
+        let called = self.now();
         let read = self.backend.tree.read(request)?;
         let finished = self.now();
         if !self.replica.fresh && self.replica.backend_differs(&read.backend) {
@@ -544,7 +548,26 @@ impl Mirror {
             return Ok(());
         }
         self.replica.integrate(read, request, started, finished);
+        if finished.saturating_duration_since(called) > UNRESPONSIVE_READ {
+            self.replica.slow_reads += 1;
+            self.replica.slow_read = finished.saturating_duration_since(called);
+        }
+        self.ignore_the_caret();
         Ok(())
+    }
+
+    /// Tells the frame source to leave the focused text field out of its
+    /// hash, so that the caret blinking there is no frame change, and to
+    /// hash the whole frame again once no field has the focus.
+    fn ignore_the_caret(&mut self) {
+        let region = self.replica.focused_field_region();
+        if region == self.caret {
+            return;
+        }
+        if let Some(frames) = self.backend.frames.as_mut() {
+            frames.ignore_region(region);
+        }
+        self.caret = region;
     }
 
     /// Keeps the replica current until `deadline`: applies items as they
@@ -1272,6 +1295,11 @@ impl Mirror {
         let deadline = start + options.max;
         let tree_before = self.replica.tree_changes;
         let frames_before = self.replica.frame_changes;
+        let slow_before = self.replica.slow_reads;
+        let progress_before = self
+            .replica
+            .progress_before
+            .unwrap_or_else(|| self.replica.progress_count());
         let blind = self.backend.frames.is_none();
         let every = self.config.min_reread_interval;
         let slow = self.config.slow_frames.filter(|_| !blind);
@@ -1294,6 +1322,17 @@ impl Mirror {
                 probes = None;
             }
             let now = self.now();
+            if self.replica.slow_reads > slow_before {
+                self.replica.progress_before = None;
+                return Ok(Settle {
+                    settled: false,
+                    elapsed: now - start,
+                    still_changing: Vec::new(),
+                    tree_changes: self.replica.tree_changes - tree_before,
+                    frame_changes: self.replica.frame_changes - frames_before,
+                    unresponsive: Some(self.replica.slow_read),
+                });
+            }
             let tree = options
                 .signals
                 .tree()
@@ -1323,17 +1362,43 @@ impl Mirror {
                 None
             };
             let overscrolling = overscroll.is_some_and(|until| now < until);
+            let progressing =
+                options.signals.tree() && self.replica.progress_count() > progress_before;
             let settled = quiet_until.is_none_or(|until| now >= until)
                 && still
                 && !transformed
                 && !overscrolling
+                && !progressing
                 && first_frame.is_none();
+            // Events named windows the replica has not read: what they
+            // changed decides, so read them before settling or while a
+            // progress indicator may have left.
+            let unread = self.replica.windows.iter().any(|window| window.dirty);
+            if unread && (settled || progressing) && now < deadline {
+                // The events counted what these windows changed; the read
+                // only brings the replica up to it, and is no change of its
+                // own.
+                let (last, count) = (self.replica.last_tree_change, self.replica.tree_changes);
+                self.pump()?;
+                self.replica.last_tree_change = last;
+                self.replica.tree_changes = count;
+                continue;
+            }
             if settled || now >= deadline {
+                self.replica.progress_before = None;
                 let since = now.checked_sub(quiet).unwrap_or(start);
                 let mut still_changing = Vec::new();
                 if !settled {
                     if transformed || overscrolling || tree.is_some_and(|at| at > since) {
                         still_changing.push(Signal::Tree);
+                    }
+                    // Named when it is all that holds the wait: a spinner
+                    // that turns shows as the frames it changes.
+                    if progressing
+                        && frames.is_none_or(|at| at <= since)
+                        && still_changing.is_empty()
+                    {
+                        still_changing.push(Signal::Progress);
                     }
                     if frames.is_some_and(|at| at > since) {
                         still_changing.push(Signal::Frames);
