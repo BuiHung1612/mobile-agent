@@ -31,6 +31,13 @@ pub mod code {
     pub const APP_NOT_FOUND: &str = "app_not_found";
     /// No element matched a selector within the command's timeout.
     pub const ELEMENT_NOT_FOUND: &str = "element_not_found";
+    /// A text or identifier selector matches several elements on screen
+    /// equally; `data.candidates` names up to 5 (ref, role, label).
+    pub const AMBIGUOUS_MATCH: &str = "ambiguous_match";
+    /// A ref's element, as the session's snapshot listed it, is not the one
+    /// the replica holds for the ref now; `data.kind` is `shifted`,
+    /// `occupied` or `disappeared`, and nothing was tapped or typed.
+    pub const ELEMENT_CHANGED: &str = "element_changed";
     /// The target refused a tap, text, key or gesture.
     pub const INPUT_REJECTED: &str = "input_rejected";
     /// A scroll's strokes would be no longer than the platform takes for a
