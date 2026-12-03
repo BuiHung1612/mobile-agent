@@ -184,6 +184,7 @@ Examples:
   mobile-agent snapshot
   mobile-agent snapshot -d 2
   mobile-agent snapshot -i --delta
+  mobile-agent snapshot -i --since last
   mobile-agent --json snapshot -i")]
     Snapshot(SnapshotArgs),
 
@@ -441,6 +442,9 @@ pub struct SnapshotArgs {
     /// With --delta, send the whole listing
     #[arg(long, requires = "delta")]
     pub full: bool,
+    /// Print only what changed since this session's last snapshot, with a count of what did not: `last`
+    #[arg(long, value_name = "WHEN", value_parser = ["last"], conflicts_with_all = ["delta", "full"])]
+    pub since: Option<String>,
 }
 
 /// The help of a selector's timeout.

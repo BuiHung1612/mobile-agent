@@ -71,6 +71,7 @@ fn human_success(action: &str, data: &Value, out: &mut String) {
         "devices" => devices(data, out),
         "status" => status(data, out),
         "diff_snapshot" => diff(data, out),
+        "snapshot_since" => since(data, out),
         "open" => opened(data, out),
         "close" => match data.get("app").and_then(Value::as_str) {
             Some(app) if data["kept"] == Value::Bool(true) => {
@@ -669,6 +670,15 @@ fn status(data: &Value, out: &mut String) {
                 }
             );
         }
+    }
+}
+
+/// `snapshot --since last`: what did not change as a count, then the
+/// changes as `diff snapshot` lists them.
+fn since(data: &Value, out: &mut String) {
+    let _ = writeln!(out, "unchanged: {} elements", number(&data["unchanged"]));
+    if data["changed"] == Value::Bool(true) {
+        let _ = writeln!(out, "{}", str_of(data, "diff"));
     }
 }
 

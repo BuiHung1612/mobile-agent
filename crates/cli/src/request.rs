@@ -63,6 +63,12 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             env: open.env.clone().into(),
             timeout: open.timeout.into(),
         }),
+        Command::Snapshot(snapshot) if snapshot.since.is_some() => {
+            wire::Command::DiffSnapshot(wire::DiffSnapshot {
+                interactive: snapshot.interactive,
+                max_depth: snapshot.depth.into(),
+            })
+        }
         Command::Snapshot(snapshot) => wire::Command::Snapshot(wire::Snapshot {
             interactive: snapshot.interactive,
             max_depth: snapshot.depth.into(),

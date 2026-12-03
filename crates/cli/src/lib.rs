@@ -315,6 +315,10 @@ pub fn run(args: Vec<OsString>) -> i32 {
         _ => {}
     }
     let (action, reply) = execute(&cli.command, &settings, &cwd);
+    let action = match &cli.command {
+        args::Command::Snapshot(snapshot) if snapshot.since.is_some() => "snapshot_since".into(),
+        _ => action,
+    };
     let reply = match after(&cli.command) {
         Some(after) if reply.success && !after.no_delta => with_delta(reply, &settings),
         _ => reply,

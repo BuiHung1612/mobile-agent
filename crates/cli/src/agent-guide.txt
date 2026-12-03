@@ -19,10 +19,10 @@ Snapshots
   -i leaves out what a tap reaches none of, as under a header or a footer;
   snapshot lists it at visible=0% unless a dialog covers it. Both say
   visible=35% of what a tap reaches part of. Every tab has a ref.
-  snapshot -i        only elements with refs; start here
-  snapshot           every element, texts and system bars too
+  snapshot -i        only elements with refs; start here; without -i, all
   snapshot -d 2      at most two levels deep
-  snapshot --delta   only what changed since your last delta snapshot
+  snapshot --delta | --since last   what changed since your last delta snapshot,
+                     or the last snapshot, as unchanged: N elements and changes
 
 Refs
   Write a ref as @e4; ref=e4 and e4 work too; a number is never reused. A ref
