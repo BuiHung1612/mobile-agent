@@ -62,7 +62,8 @@ pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapsh
             served_from_replica: target.mirror.timestamps().last_read == read_before,
             target: &target.info.id,
         };
-        let success = listing::reply(&snapshot, &answer);
+        let mut success = listing::reply(&snapshot, &answer);
+        success.warning = once(&mut target.session(session).warned, success.warning);
         remember(target, session, snapshot);
         return Ok(success);
     }
@@ -82,7 +83,10 @@ pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapsh
     data.insert("replicaRevision".into(), snapshot.revision.into());
     data.insert("target".into(), target.info.id.clone().into());
     data.insert("verdict".into(), verdict_json(&snapshot.verdict));
-    let warning = verdict_warning(&snapshot.verdict);
+    let warning = once(
+        &mut target.session(session).warned,
+        verdict_warning(&snapshot.verdict),
+    );
     remember(target, session, snapshot);
     Ok(Success::new(Value::Object(data)).warn(warning))
 }
@@ -110,8 +114,13 @@ fn delta_of(
 /// the next, and the verdict in the reply's data still names them. `warned`
 /// is the session's last warning; any other warning, or none, is as it came.
 fn once(warned: &mut Option<String>, warning: Option<String>) -> Option<String> {
-    let _ = warned;
-    warning
+    let repeated = warning.is_some()
+        && warning == *warned
+        && warning
+            .as_deref()
+            .is_some_and(|w| w.starts_with("degraded snapshot (sibling_collision):"));
+    *warned = warning.clone();
+    if repeated { None } else { warning }
 }
 
 /// Keeps `snapshot` as the session's last, with the latest frame change it
@@ -651,7 +660,10 @@ fn change(target: &mut Attached, call: &Call, args: &::wire::Wait) -> Outcome {
         listing: listing || listing_moved(target, session, &snapshot),
         frames: seen.as_ref().is_some_and(|seen| seen.frames_moved(target)),
     };
-    let warning = verdict_warning(&snapshot.verdict);
+    let warning = once(
+        &mut target.session(session).warned,
+        verdict_warning(&snapshot.verdict),
+    );
     remember(target, session, snapshot);
     Ok(Success::new(json!({
         "waited": "change",

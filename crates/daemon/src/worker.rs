@@ -146,6 +146,9 @@ pub(crate) struct SessionOnTarget {
     /// The last snapshot the session took, the baseline of `diff snapshot`
     /// and of `wait` with `change`.
     pub last: Option<Snapshot>,
+    /// The warning that snapshot carried, which the next one does not repeat
+    /// when it is a sibling collision it carries again.
+    pub warned: Option<String>,
     /// The latest frame change that snapshot saw, the frames' baseline of
     /// `wait` with `change`.
     pub frames: Option<Instant>,
