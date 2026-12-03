@@ -411,7 +411,9 @@ pub(crate) fn follow_up(
             with_listing(reply, settings)
         }
         _ => match after(command) {
-            Some(after) if !after.no_delta => with_delta(reply, settings, rereads(command)),
+            Some(after) if !after.no_delta => {
+                with_delta(reply, settings, rereads(command), enters_text(command))
+            }
             _ => reply,
         },
     }
@@ -547,6 +549,23 @@ fn rereads(command: &args::Command) -> bool {
     !matches!(command, args::Command::Scroll(_) | args::Command::Swipe(_))
 }
 
+/// Whether the command enters text into a field, whose ref stays on a screen
+/// that is the same one.
+fn enters_text(command: &args::Command) -> bool {
+    matches!(command, args::Command::Fill(_) | args::Command::Type(_))
+}
+
+/// Whether a whole listing that came for a text entry still holds the field
+/// the reply names: the screen is the same one, shown whole because a tiny
+/// listing (a field and its Cancel button under the keyboard) changed by more
+/// than the delta's share, so that no second settle is called for.
+fn keeps_field(reply: &Value, delta: &Value) -> bool {
+    reply["ref"]
+        .as_str()
+        .and_then(|field| field.strip_prefix('@'))
+        .is_some_and(|field| delta["refs"].get(field).is_some())
+}
+
 /// Whether a delta snapshot says the screen is another: the whole listing
 /// came in place of a splice, a heading came, or three refs or more went.
 fn screen_changed(delta: &Value) -> bool {
@@ -574,7 +593,7 @@ fn screen_changed(delta: &Value) -> bool {
 /// --settle` and `snapshot -i --delta` give it, so that an agent needs
 /// neither after an action. A delta that cannot be had leaves the reply as
 /// it was.
-fn with_delta(mut reply: Reply, settings: &Settings, reread: bool) -> Reply {
+fn with_delta(mut reply: Reply, settings: &Settings, reread: bool, text: bool) -> Reply {
     let ask = |command| ask(settings, command);
     let settle = wire::Command::Wait(wire::Wait {
         settle: true,
@@ -592,7 +611,9 @@ fn with_delta(mut reply: Reply, settings: &Settings, reread: bool) -> Reply {
         return reply;
     };
     let mut again = false;
-    if reread && screen_changed(&delta.data["snapshot"]) {
+    let snapshot = &delta.data["snapshot"];
+    let same_field = text && snapshot["kind"] == "full" && keeps_field(&reply.data, snapshot);
+    if reread && !same_field && screen_changed(snapshot) {
         // A new screen's content often comes after its first nodes, as a
         // product page's did on the settle bench: wait out a longer quiet
         // window and read the whole listing, which becomes the delta's base.
@@ -643,7 +664,19 @@ fn with_delta(mut reply: Reply, settings: &Settings, reread: bool) -> Reply {
 mod tests {
     use serde_json::json;
 
-    use super::screen_changed;
+    use super::{keeps_field, screen_changed};
+
+    #[test]
+    fn a_whole_listing_that_holds_the_filled_field_is_the_same_screen() {
+        let reply = json!({"ref": "@e11", "filled": "@e11"});
+        let whole = |refs: serde_json::Value| json!({"kind": "full", "refs": refs});
+        assert!(keeps_field(&reply, &whole(json!({"e11": {}, "e12": {}}))));
+        assert!(!keeps_field(&reply, &whole(json!({"e20": {}}))));
+        assert!(!keeps_field(
+            &json!({"ref": null}),
+            &whole(json!({"e11": {}}))
+        ));
+    }
 
     #[test]
     fn a_whole_listing_a_heading_or_three_removed_refs_say_the_screen_changed() {

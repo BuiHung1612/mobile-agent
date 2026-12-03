@@ -1323,6 +1323,9 @@ fn read_back(
     let quiet = entered + READ_BACK_HOLD;
     let deadline = entered + read_bound(took, method);
     loop {
+        // A frame the last keys changed is read at once, not a minimum
+        // re-read interval after the read before.
+        target.mirror.reread_now()?;
         let Some(element) = field.element(target)? else {
             return Ok(ReadBack::Gone);
         };
@@ -1442,6 +1445,10 @@ fn emptied(
 ) -> Result<(String, Option<String>), Failure> {
     let deadline = at + EMPTY_WAIT;
     loop {
+        // The delete changes a frame at once; reading then, rather than a
+        // minimum re-read interval after the read before, shows the field
+        // empty 50 to 360 ms sooner.
+        target.mirror.reread_now()?;
         let Some(element) = field.element(target)? else {
             return Ok((before.to_owned(), None));
         };
