@@ -530,6 +530,12 @@ pub struct Wait {
     pub tree_changes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame_changes: Option<u64>,
+    /// For `settle`, how many times the tree was read again after a quiet
+    /// window, and the milliseconds those reads took.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rereads: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_ms: Option<f64>,
     /// For `change`, the delta against the session's last delta snapshot,
     /// as `snapshot` with `delta` gives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
