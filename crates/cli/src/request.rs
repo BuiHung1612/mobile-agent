@@ -37,7 +37,15 @@ pub(crate) fn looks_like_ref(text: &str) -> bool {
 /// Whether settling listens to the tree alone, ignoring frames, as the
 /// environment says: `MOBILE_AGENT_SETTLE_TREE_ONLY`.
 pub fn settle_tree_only() -> bool {
-    std::env::var("MOBILE_AGENT_SETTLE_TREE_ONLY").is_ok_and(|v| crate::truthy(&v))
+    tree_only_from(
+        std::env::var("MOBILE_AGENT_SETTLE_TREE_ONLY")
+            .ok()
+            .as_deref(),
+    )
+}
+
+fn tree_only_from(value: Option<&str>) -> bool {
+    value.is_some_and(crate::truthy)
 }
 
 /// The action and parameters of `command`; `cwd` resolves relative paths.
@@ -322,6 +330,14 @@ mod tests {
             })
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect()
+    }
+
+    #[test]
+    fn the_environment_makes_settling_listen_to_the_tree_alone() {
+        assert!(tree_only_from(Some("1")));
+        assert!(tree_only_from(Some("true")));
+        assert!(!tree_only_from(Some("0")));
+        assert!(!tree_only_from(None));
     }
 
     #[test]

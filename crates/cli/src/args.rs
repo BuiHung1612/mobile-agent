@@ -561,7 +561,7 @@ pub struct WaitArgs {
     /// The quiet window of --settle, in ms [default: 200]
     #[arg(long, value_name = "MS", requires = "settle")]
     pub quiet: Option<u64>,
-    /// Settle on tree changes alone, ignoring frames (for video)
+    /// Settle on tree changes alone, ignoring frames (for video); MOBILE_AGENT_SETTLE_TREE_ONLY=1 does it for every settle, an action's included
     #[arg(long, requires = "settle")]
     pub tree_only: bool,
     /// With --settle, fail with settle_timeout when the screen did not settle by --timeout, rather than succeed with settled false and a warning

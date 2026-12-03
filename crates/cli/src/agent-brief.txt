@@ -6,7 +6,8 @@ Loop
   mobile-agent click @e4     an action answers with the screen's delta once it
                              settled: no wait --settle, no second snapshot
   Act on refs from that listing or the delta; stale_ref means snapshot again.
-  --no-delta (or MOBILE_AGENT_NO_DELTA=1) answers with the action's line alone.
+  --no-delta (or MOBILE_AGENT_NO_DELTA=1) answers with the action's line alone;
+  MOBILE_AGENT_SETTLE_TREE_ONLY=1 settles on the tree, not frames (video, maps).
 
 Commands
   open APP | close | devices | status | cancel | doctor
