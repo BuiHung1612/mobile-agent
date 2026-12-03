@@ -84,6 +84,11 @@ pub struct Settle {
     /// When a read of the tree took longer than [`UNRESPONSIVE_READ`], how
     /// long: the wait ends at once, since the app does not answer.
     pub unresponsive: Option<Duration>,
+    /// How many times the daemon read the tree after the quiet window and
+    /// settled again from what it found, and how long those reads took: set
+    /// by the caller, zero from the mirror.
+    pub rereads: u32,
+    pub reread_time: Duration,
 }
 
 impl Settle {

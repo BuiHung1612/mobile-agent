@@ -330,7 +330,8 @@ scroll it first waits for that action's first effect, until a second after
 the action, and input names the action. On a Simulator, once quiet, it reads
 the tree the frames changed and settles again when that read finds it
 changed, so a menu whose items come after a pause in its frames is listed
-whole right after it. A wait for an element or text that ends lists the
+whole right after it (--json: rereads and readMs count those reads and their
+time, for a settle slower than the screen's own change). A wait for an element or text that ends lists the
 screen as snapshot -i does (up to 60 lines, with refs) unless --no-delta, so
 a search needs no snapshot after it; --gone waits for the text or element to
 leave. endedBy says which signal changed last (tree, frame,

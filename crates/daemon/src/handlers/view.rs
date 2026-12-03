@@ -428,12 +428,16 @@ pub(super) fn settle_after(
     }
     let settling = Instant::now();
     let mut settled = target.mirror.settle(options)?;
+    let (mut rereads, mut reading) = (0, Duration::ZERO);
     while settled.settled && reads_the_tree_it_settled(target) {
         let revision = target.mirror.revision();
+        let read = Instant::now();
         target.catch_up()?;
+        reading += read.elapsed();
         if target.mirror.revision() == revision {
             break;
         }
+        rereads += 1;
         let max = options.max.saturating_sub(settling.elapsed());
         let again = target.mirror.settle(&SettleOptions { max, ..*options })?;
         settled.settled = again.settled;
@@ -441,6 +445,8 @@ pub(super) fn settle_after(
         settled.unresponsive = again.unresponsive;
     }
     let (tree_now, frames_now) = target.mirror.changes();
+    settled.rereads = rereads;
+    settled.reread_time = reading;
     settled.elapsed = began.elapsed();
     settled.tree_changes = tree_now - tree;
     settled.frame_changes = frames_now - frames;
@@ -554,6 +560,8 @@ fn settle(target: &mut Attached, call: &Call, args: &::wire::Wait) -> Outcome {
         "stillChanging": settled.still_changing.iter().map(signal_name).collect::<Vec<_>>(),
         "treeChanges": settled.tree_changes,
         "frameChanges": settled.frame_changes,
+        "rereads": settled.rereads,
+        "readMs": millis(settled.reread_time),
     });
     if let Some(input) = input {
         data["input"] = input.action.into();

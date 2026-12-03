@@ -1331,6 +1331,8 @@ impl Mirror {
                     tree_changes: self.replica.tree_changes - tree_before,
                     frame_changes: self.replica.frame_changes - frames_before,
                     unresponsive: Some(self.replica.slow_read),
+                    rereads: 0,
+                    reread_time: Duration::ZERO,
                 });
             }
             let tree = options
@@ -1411,6 +1413,8 @@ impl Mirror {
                     tree_changes: self.replica.tree_changes - tree_before,
                     frame_changes: self.replica.frame_changes - frames_before,
                     unresponsive: None,
+                    rereads: 0,
+                    reread_time: Duration::ZERO,
                 });
             }
             let mut wake = match quiet_until {

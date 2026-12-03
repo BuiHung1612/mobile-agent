@@ -587,6 +587,7 @@ fn with_delta(mut reply: Reply, settings: &Settings, reread: bool) -> Reply {
         ..wire::Snapshot::default()
     });
     let mut settled = ask(settle).filter(|r| r.success);
+    let mut unsettled = settled.as_ref().and_then(|r| r.warning.clone());
     let Some(mut delta) = ask(delta).filter(|r| r.success) else {
         return reply;
     };
@@ -611,6 +612,7 @@ fn with_delta(mut reply: Reply, settings: &Settings, reread: bool) -> Reply {
             .filter(|r| r.success)
             .and_then(|r| ask(whole).filter(|w| w.success).map(|w| (r, w)))
         {
+            unsettled = read.0.warning.clone();
             settled = Some(read.0);
             delta = read.1;
             again = true;
@@ -625,6 +627,14 @@ fn with_delta(mut reply: Reply, settings: &Settings, reread: bool) -> Reply {
             after["settledAgain"] = true.into();
         }
         data.insert("after".to_owned(), after);
+    }
+    // The settle's own warning would otherwise be lost: it waited its whole
+    // maximum and the agent was told nothing.
+    if let Some(unsettled) = unsettled.filter(|w| !w.is_empty()) {
+        reply.warning = Some(match reply.warning.take() {
+            Some(warning) => format!("{warning}; {unsettled}"),
+            None => unsettled,
+        });
     }
     reply
 }
