@@ -238,6 +238,7 @@ impl TestEnv {
                 PathBuf::from(&self.fake),
             ),
             ("MOBILE_AGENT_DRIVERS".into(), PathBuf::from("none")),
+            ("MOBILE_AGENT_NO_DELTA".into(), PathBuf::from("1")),
             (
                 "MOBILE_AGENT_IDLE_TIMEOUT_MS".into(),
                 PathBuf::from("60000"),

@@ -5,9 +5,9 @@ A daemon mirrors each screen; the grammar, refs and JSON follow agent-browser.
 
 The loop
   1. mobile-agent snapshot -i       list actionable elements with their refs
-  2. mobile-agent click @e3         act on a ref from that snapshot
-  3. mobile-agent wait --settle     let the screen settle after the action
-  4. mobile-agent snapshot -i       snapshot again before the next action
+  2. mobile-agent click @e3         act on a ref; an action answers with the
+     screen's delta once it settled (--no-delta: its line alone; not in batch)
+  3. act on a ref from the listing or the delta; snapshot again on a stale_ref
 
 Snapshots
   - button "Sign in" [id=login-submit, ref=e4]
@@ -19,10 +19,10 @@ Snapshots
   -i leaves out what a tap reaches none of, as under a header or a footer;
   snapshot lists it at visible=0% unless a dialog covers it. Both say
   visible=35% of what a tap reaches part of. Every tab has a ref.
-  snapshot -i        only elements with refs; start here
-  snapshot           every element, texts and system bars too
-  snapshot -d 2      at most two levels deep
-  snapshot --delta   only what changed since your last delta snapshot
+  snapshot -i        only elements with refs; start here; without -i, all; -d 2
+                     at most two levels deep
+  snapshot --grep RE --max-lines N   lines matching RE, texts without refs too
+  snapshot --delta | --since last   changes since the last (delta) snapshot
 
 Refs
   Write a ref as @e4; ref=e4 and e4 work too; a number is never reused. A ref

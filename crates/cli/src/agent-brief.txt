@@ -1,0 +1,29 @@
+mobile-agent: drive Android and iOS targets; refs, selectors and JSON follow agent-browser.
+
+Loop
+  mobile-agent snapshot -i   actionable elements, each ending in a ref
+                             - button "Sign in" [id=login-submit, ref=e4]
+  mobile-agent click @e4     an action answers with the screen's delta once it
+                             settled: no wait --settle, no second snapshot
+  Act on refs from that listing or the delta; stale_ref means snapshot again.
+  --no-delta (or MOBILE_AGENT_NO_DELTA=1) answers with the action's line alone;
+  MOBILE_AGENT_SETTLE_TREE_ONLY=1 settles on the tree, not frames (video, maps).
+
+Commands
+  open APP | close | devices | status | cancel | doctor
+  click TARGET | tap X Y | fill TARGET TEXT | type [TARGET] TEXT | press KEY
+  scroll down 600 | scroll down --until '#row-9' | swipe up
+  snapshot [-i] [-d N] [--delta | --since last]
+  snapshot --grep RE --max-lines N   matching lines, texts too: a price, a total
+  wait --settle | --change | --text T | MS
+  get text|value|box TARGET   diff snapshot   screenshot [FILE]
+  batch 'click @e3' 'snapshot -i'   runs commands as written, no delta
+
+Targets: @e4, #test-id, text=contains, text==exact, role=switch, or x y points.
+Output: --json prints {"success","data","error"}; a failure exits 1 with a
+snake_case code. Several devices: --device ID or --platform; --session NAME
+keeps claims and refs apart; --force takes a target over.
+
+More: mobile-agent help agent acting, or snapshots, refs, selectors, waiting,
+reading, errors, targets, iphones; help agent all prints the whole guide;
+help <command> gives a command's options.

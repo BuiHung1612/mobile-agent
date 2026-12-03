@@ -33,7 +33,7 @@ const COMMANDS: [&str; 22] = [
 #[test]
 fn the_agent_guide_fits_in_120_lines_and_covers_the_loop_refs_and_settle() {
     let env = TestEnv::new("android");
-    let run = env.cli(&["help", "agent"]).ok();
+    let run = env.cli(&["help", "agent", "all"]).ok();
     let lines = run.stdout.lines().count();
     assert!(lines < 120, "the guide has {lines} lines");
     assert!(lines > 20, "the guide has only {lines} lines");
@@ -63,7 +63,7 @@ fn the_agent_guide_fits_in_120_lines_and_covers_the_loop_refs_and_settle() {
 #[test]
 fn the_agent_guide_says_what_a_click_refuses_and_what_fill_reads_back() {
     let env = TestEnv::new("android");
-    let guide = env.cli(&["help", "agent"]).ok().stdout;
+    let guide = env.cli(&["help", "agent", "all"]).ok().stdout;
     for needle in [
         "element_covered",
         "element_offscreen",
@@ -88,7 +88,7 @@ fn the_agent_guide_says_what_a_click_refuses_and_what_fill_reads_back() {
 #[test]
 fn the_agent_guide_says_where_a_tap_goes_and_what_the_keyboard_hides() {
     let env = TestEnv::new("android");
-    let guide = env.cli(&["help", "agent"]).ok().stdout;
+    let guide = env.cli(&["help", "agent", "all"]).ok().stdout;
     for needle in [
         "the part of an element you can see",
         "8 points",
@@ -114,7 +114,7 @@ fn the_agent_guide_says_where_a_tap_goes_and_what_the_keyboard_hides() {
 #[test]
 fn the_agent_guide_says_what_fill_reads_from_a_name_and_what_a_snapshot_leaves_out() {
     let env = TestEnv::new("android");
-    let guide = env.cli(&["help", "agent"]).ok().stdout;
+    let guide = env.cli(&["help", "agent", "all"]).ok().stdout;
     for needle in [
         "part of its name the text changed",
         "keyboard it brings up",
@@ -136,7 +136,7 @@ fn the_agent_guide_says_what_fill_reads_from_a_name_and_what_a_snapshot_leaves_o
 #[test]
 fn the_agent_guide_says_what_hints_count_what_snapshot_keeps_and_what_get_reads_out_of_view() {
     let env = TestEnv::new("android");
-    let guide = env.cli(&["help", "agent"]).ok().stdout;
+    let guide = env.cli(&["help", "agent", "all"]).ok().stdout;
     for needle in [
         "2 of them behind the header",
         "visible=0%",
@@ -157,7 +157,7 @@ fn the_agent_guide_says_what_hints_count_what_snapshot_keeps_and_what_get_reads_
 #[test]
 fn the_agent_guide_says_a_hardware_keyboard_covers_nothing_and_a_selector_is_refused_as_its_ref() {
     let env = TestEnv::new("android");
-    let guide = env.cli(&["help", "agent"]).ok().stdout;
+    let guide = env.cli(&["help", "agent", "all"]).ok().stdout;
     for needle in [
         "hardware keyboard shows no keys",
         "in view or not",
@@ -178,7 +178,7 @@ fn the_agent_guide_says_a_hardware_keyboard_covers_nothing_and_a_selector_is_ref
 #[test]
 fn the_agent_guide_says_what_the_edit_menu_covers_and_when_a_code_fields_value_counts() {
     let env = TestEnv::new("android");
-    let guide = env.cli(&["help", "agent"]).ok().stdout;
+    let guide = env.cli(&["help", "agent", "all"]).ok().stdout;
     for needle in [
         "edit menu only its strip",
         "closes the edit menu",
@@ -199,7 +199,7 @@ fn the_agent_guide_says_what_the_edit_menu_covers_and_when_a_code_fields_value_c
 #[test]
 fn the_agent_guide_says_where_a_physical_iphone_differs() {
     let env = TestEnv::new("android");
-    let guide = env.cli(&["help", "agent"]).ok().stdout;
+    let guide = env.cli(&["help", "agent", "all"]).ok().stdout;
     for needle in [
         "MOBILE_AGENT_DRIVERS",
         "device_locked",
@@ -229,7 +229,7 @@ fn the_agent_guide_says_where_a_physical_iphone_differs() {
 #[test]
 fn the_agent_guide_says_when_to_wait_for_a_change_and_what_close_keep_leaves() {
     let env = TestEnv::new("android");
-    let guide = env.cli(&["help", "agent"]).ok().stdout;
+    let guide = env.cli(&["help", "agent", "all"]).ok().stdout;
     for needle in [
         "wait --change",
         "may still be arriving",
@@ -372,4 +372,54 @@ fn version_prints_the_release_and_the_commit() {
         assert_eq!(run.stdout, expected, "{flag}");
     }
     assert!(!env.socket().exists(), "--version starts no daemon");
+}
+
+#[test]
+fn the_agent_brief_is_short_and_names_the_loop_with_the_action_s_delta_and_the_topics() {
+    let env = TestEnv::new("android");
+    let run = env.cli(&["help", "agent"]).ok();
+    assert!(run.stdout.len() <= 1800, "{} characters", run.stdout.len());
+    for needle in [
+        "snapshot -i",
+        "click @e",
+        "delta",
+        "--no-delta",
+        "stale_ref",
+        "--json",
+        "batch",
+        "help agent acting",
+    ] {
+        assert!(
+            run.stdout.contains(needle),
+            "the brief lacks {needle:?}:\n{}",
+            run.stdout
+        );
+    }
+    assert!(
+        !run.stdout.contains("wait --settle\n  4."),
+        "the loop no longer waits and snapshots after an action:\n{}",
+        run.stdout
+    );
+    assert!(!env.socket().exists(), "help starts no daemon");
+}
+
+#[test]
+fn a_topic_prints_its_section_of_the_guide_alone() {
+    let env = TestEnv::new("android");
+    for (words, needle, absent) in [
+        (&["help", "acting"][..], "scroll down --until", "Selectors"),
+        (
+            &["help", "agent", "waiting"][..],
+            "wait --change",
+            "scroll down --until",
+        ),
+        (&["help", "refs"][..], "stale_ref", "wait --change"),
+    ] {
+        let run = env.cli(words).ok();
+        assert!(run.stdout.contains(needle), "{words:?}:\n{}", run.stdout);
+        assert!(!run.stdout.contains(absent), "{words:?}:\n{}", run.stdout);
+    }
+    let all = env.cli(&["help", "agent", "all"]).ok().stdout;
+    assert!(all.lines().count() > 60, "{all}");
+    env.cli(&["help", "agent", "nonsense"]).failed();
 }

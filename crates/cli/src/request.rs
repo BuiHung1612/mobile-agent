@@ -34,6 +34,20 @@ pub(crate) fn looks_like_ref(text: &str) -> bool {
             .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// Whether settling listens to the tree alone, ignoring frames, as the
+/// environment says: `MOBILE_AGENT_SETTLE_TREE_ONLY`.
+pub fn settle_tree_only() -> bool {
+    tree_only_from(
+        std::env::var("MOBILE_AGENT_SETTLE_TREE_ONLY")
+            .ok()
+            .as_deref(),
+    )
+}
+
+fn tree_only_from(value: Option<&str>) -> bool {
+    value.is_some_and(crate::truthy)
+}
+
 /// The action and parameters of `command`; `cwd` resolves relative paths.
 pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
     Ok(match command {
@@ -63,8 +77,14 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             no_confirm: link.no_confirm,
             timeout: link.timeout.into(),
         }),
+        Command::Snapshot(snapshot) if snapshot.since.is_some() => {
+            wire::Command::DiffSnapshot(wire::DiffSnapshot {
+                interactive: snapshot.interactive,
+                max_depth: snapshot.depth.into(),
+            })
+        }
         Command::Snapshot(snapshot) => wire::Command::Snapshot(wire::Snapshot {
-            interactive: snapshot.interactive,
+            interactive: snapshot.interactive && snapshot.grep.is_none(),
             max_depth: snapshot.depth.into(),
             delta: snapshot.delta,
             full: snapshot.full,
@@ -186,7 +206,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
                 if let Some(quiet) = wait.quiet {
                     args.quiet = quiet.into();
                 }
-                args.tree_only = wait.tree_only;
+                args.tree_only = wait.tree_only || settle_tree_only();
             } else if wait.change {
                 args.change = true;
                 args.frames = wait.frames;
@@ -316,6 +336,14 @@ mod tests {
             })
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect()
+    }
+
+    #[test]
+    fn the_environment_makes_settling_listen_to_the_tree_alone() {
+        assert!(tree_only_from(Some("1")));
+        assert!(tree_only_from(Some("true")));
+        assert!(!tree_only_from(Some("0")));
+        assert!(!tree_only_from(None));
     }
 
     #[test]

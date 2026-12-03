@@ -62,7 +62,8 @@ pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapsh
             served_from_replica: target.mirror.timestamps().last_read == read_before,
             target: &target.info.id,
         };
-        let success = listing::reply(&snapshot, &answer);
+        let mut success = listing::reply(&snapshot, &answer);
+        success.warning = once(&mut target.session(session).warned, success.warning);
         remember(target, session, snapshot);
         return Ok(success);
     }
@@ -82,7 +83,10 @@ pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapsh
     data.insert("replicaRevision".into(), snapshot.revision.into());
     data.insert("target".into(), target.info.id.clone().into());
     data.insert("verdict".into(), verdict_json(&snapshot.verdict));
-    let warning = verdict_warning(&snapshot.verdict);
+    let warning = once(
+        &mut target.session(session).warned,
+        verdict_warning(&snapshot.verdict),
+    );
     remember(target, session, snapshot);
     Ok(Success::new(Value::Object(data)).warn(warning))
 }
@@ -103,6 +107,20 @@ fn delta_of(
     let delta = serde_json::from_str(&delta.to_json())
         .map_err(|e| Failure::internal(format!("the delta snapshot is not JSON: {e}")))?;
     Ok((snapshot, delta))
+}
+
+/// `warning`, but for a sibling collision the session's last snapshot
+/// already warned of: identical siblings stay identical from one snapshot to
+/// the next, and the verdict in the reply's data still names them. `warned`
+/// is the session's last warning; any other warning, or none, is as it came.
+fn once(warned: &mut Option<String>, warning: Option<String>) -> Option<String> {
+    let repeated = warning.is_some()
+        && warning == *warned
+        && warning
+            .as_deref()
+            .is_some_and(|w| w.starts_with("degraded snapshot (sibling_collision):"));
+    *warned = warning.clone();
+    if repeated { None } else { warning }
 }
 
 /// Keeps `snapshot` as the session's last, with the latest frame change it
@@ -642,7 +660,10 @@ fn change(target: &mut Attached, call: &Call, args: &::wire::Wait) -> Outcome {
         listing: listing || listing_moved(target, session, &snapshot),
         frames: seen.as_ref().is_some_and(|seen| seen.frames_moved(target)),
     };
-    let warning = verdict_warning(&snapshot.verdict);
+    let warning = once(
+        &mut target.session(session).warned,
+        verdict_warning(&snapshot.verdict),
+    );
     remember(target, session, snapshot);
     Ok(Success::new(json!({
         "waited": "change",
@@ -772,4 +793,39 @@ struct Shot {
     age: Duration,
     /// `capture` or `frame`.
     source: &'static str,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::once;
+
+    const SIBLINGS: &str = "degraded snapshot (sibling_collision): e12, e13 are identical siblings";
+
+    #[test]
+    fn a_sibling_collision_warns_once_until_it_changes_or_goes_away() {
+        let mut warned = None;
+        assert_eq!(
+            once(&mut warned, Some(SIBLINGS.into())).as_deref(),
+            Some(SIBLINGS)
+        );
+        assert_eq!(once(&mut warned, Some(SIBLINGS.into())), None);
+        let other = "degraded snapshot (sibling_collision): e14, e15 are identical siblings";
+        assert_eq!(
+            once(&mut warned, Some(other.into())).as_deref(),
+            Some(other)
+        );
+        assert_eq!(once(&mut warned, None), None);
+        assert_eq!(
+            once(&mut warned, Some(other.into())).as_deref(),
+            Some(other)
+        );
+    }
+
+    #[test]
+    fn any_other_degradation_warns_every_time() {
+        let mut warned = None;
+        let truncated = "degraded snapshot (truncated): cut";
+        assert!(once(&mut warned, Some(truncated.into())).is_some());
+        assert!(once(&mut warned, Some(truncated.into())).is_some());
+    }
 }

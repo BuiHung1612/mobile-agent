@@ -42,8 +42,38 @@ pub mod code {
     pub const SETTLE_TIMEOUT: &str = "settle_timeout";
 }
 
-/// The guide `help agent` prints: under 120 lines, for an agent's prompt.
+/// The guide `help agent all` prints: under 120 lines, with a section for
+/// each topic `help agent <topic>` prints alone.
 pub const AGENT_GUIDE: &str = include_str!("agent-guide.txt");
+
+/// What `help agent` prints: the loop and the commands in about 1.5 K
+/// characters, for an agent's prompt.
+pub const AGENT_BRIEF: &str = include_str!("agent-brief.txt");
+
+/// The section of [`AGENT_GUIDE`] a topic names: the topic is a word of its
+/// heading, as `acting` or `errors`, and the section runs to the next
+/// heading, which starts in the first column.
+fn guide_section(topic: &str) -> Option<String> {
+    let topic = topic.to_ascii_lowercase();
+    let mut sections = Vec::<(String, String)>::new();
+    for line in AGENT_GUIDE.lines().skip_while(|line| *line != "The loop") {
+        match sections.last_mut() {
+            Some((_, text)) if line.starts_with(' ') || line.is_empty() => {
+                text.push_str(line);
+                text.push('\n');
+            }
+            _ => sections.push((line.to_ascii_lowercase(), format!("{line}\n"))),
+        }
+    }
+    sections
+        .into_iter()
+        .find(|(heading, _)| {
+            heading
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|w| w == topic)
+        })
+        .map(|(_, text)| text.trim_end().to_owned() + "\n")
+}
 
 fn truthy(value: &str) -> bool {
     matches!(
@@ -110,23 +140,46 @@ fn usage_error(error: &clap::Error, json: bool) -> i32 {
     }
 }
 
-/// Prints the guide for `help agent`, the top-level help for `help`, or a
-/// command's help for `help <command>`, as `<command> --help` prints it.
+/// A command's help, as `<command> --help` prints it.
+fn help_command(words: &[String]) -> Result<String, clap::Error> {
+    use clap::CommandFactory;
+    let mut line = vec!["mobile-agent".to_owned()];
+    line.extend(words.iter().cloned());
+    line.push("--help".to_owned());
+    match args::Cli::try_parse_from(line) {
+        Err(error) if error.kind() == ErrorKind::DisplayHelp => Ok(error.to_string()),
+        Err(error) => Err(error),
+        Ok(_) => Ok(args::Cli::command().render_long_help().to_string()),
+    }
+}
+
+/// Prints the brief for `help agent`, the whole guide for `help agent all`,
+/// a guide section for `help agent <topic>` or `help <topic>`, the top-level
+/// help for `help`, or a command's help for `help <command>`, as `<command>
+/// --help` prints it.
 fn help_topic(topic: &[String], json: bool) -> i32 {
     use clap::CommandFactory;
     let text = match topic {
         [] => args::Cli::command().render_long_help().to_string(),
-        [agent] if agent == "agent" => AGENT_GUIDE.to_owned(),
-        words => {
-            let mut line = vec!["mobile-agent".to_owned()];
-            line.extend(words.iter().cloned());
-            line.push("--help".to_owned());
-            match args::Cli::try_parse_from(line) {
-                Err(error) if error.kind() == ErrorKind::DisplayHelp => error.to_string(),
-                Err(error) => return usage_error(&error, json),
-                Ok(_) => args::Cli::command().render_long_help().to_string(),
+        [agent] if agent == "agent" => AGENT_BRIEF.to_owned(),
+        [agent, all] if agent == "agent" && all == "all" => AGENT_GUIDE.to_owned(),
+        [agent, section] if agent == "agent" => match guide_section(section) {
+            Some(text) => text,
+            None => {
+                let message = format!("no guide section {section:?}; help agent lists them");
+                return usage_error(&clap::Error::raw(ErrorKind::InvalidValue, message), json);
             }
+        },
+        [section]
+            if args::Cli::command().find_subcommand(section).is_none()
+                && guide_section(section).is_some() =>
+        {
+            guide_section(section).unwrap_or_default()
         }
+        words => match help_command(words) {
+            Ok(text) => text,
+            Err(error) => return usage_error(&error, json),
+        },
     };
     if json {
         let reply = Reply {
@@ -261,6 +314,115 @@ pub fn run(args: Vec<OsString>) -> i32 {
         args::Command::Doctor => return doctor_command(&settings),
         _ => {}
     }
-    let (action, reply) = execute(&cli.command, &settings, &cwd);
+    let pattern = match &cli.command {
+        args::Command::Snapshot(snapshot) => {
+            match snapshot.grep.as_deref().map(regex::Regex::new) {
+                Some(Err(error)) => {
+                    let failure = Failure::new(code::INVALID_ARGUMENT, format!("--grep: {error}"));
+                    return finish(settings.json, "", &Reply::failed(failure));
+                }
+                Some(Ok(pattern)) => Some(pattern),
+                None => None,
+            }
+        }
+        _ => None,
+    };
+    let (action, mut reply) = execute(&cli.command, &settings, &cwd);
+    if let args::Command::Snapshot(snapshot) = &cli.command {
+        trim_listing(&mut reply, pattern.as_ref(), snapshot.max_lines);
+    }
+    let action = match &cli.command {
+        args::Command::Snapshot(snapshot) if snapshot.since.is_some() => "snapshot_since".into(),
+        _ => action,
+    };
+    let reply = match after(&cli.command) {
+        Some(after) if reply.success && !after.no_delta => with_delta(reply, &settings),
+        _ => reply,
+    };
     finish(settings.json, &action, &reply)
+}
+
+/// A snapshot's listing cut to the lines that match `pattern` and to
+/// `max_lines` of them, with a line that says how many it left out.
+fn trim_listing(reply: &mut Reply, pattern: Option<&regex::Regex>, max_lines: Option<usize>) {
+    let Some(listing) = reply.data["snapshot"].as_str() else {
+        return;
+    };
+    if pattern.is_none() && max_lines.is_none() {
+        return;
+    }
+    let mut lines: Vec<&str> = listing
+        .lines()
+        .filter(|line| pattern.is_none_or(|p| p.is_match(line)))
+        .collect();
+    let matching = if pattern.is_some() { "matching " } else { "" };
+    let mut note = None;
+    if let Some(max) = max_lines.filter(|max| *max < lines.len()) {
+        note = Some(format!("({} more {matching}lines)", lines.len() - max));
+        lines.truncate(max);
+    } else if lines.is_empty() {
+        note = Some("(no matching lines)".to_owned());
+    }
+    let mut trimmed = lines.join("\n");
+    if let Some(note) = note {
+        if !trimmed.is_empty() {
+            trimmed.push('\n');
+        }
+        trimmed.push_str(&note);
+    }
+    reply.data["snapshot"] = trimmed.into();
+}
+
+/// The flags of an action that changes the screen, which answers with the
+/// delta of what it led to.
+fn after(command: &args::Command) -> Option<&args::After> {
+    use args::Command::{Click, Fill, Press, Scroll, Swipe, Type};
+    match command {
+        Click(a) => Some(&a.after),
+        Fill(a) => Some(&a.after),
+        Type(a) => Some(&a.after),
+        Press(a) => Some(&a.after),
+        Swipe(a) => Some(&a.after),
+        Scroll(a) => Some(&a.after),
+        _ => None,
+    }
+}
+
+/// `reply` with `after`: the screen's delta once it settled, as `wait
+/// --settle` and `snapshot -i --delta` give it, so that an agent needs
+/// neither after an action. A delta that cannot be had leaves the reply as
+/// it was.
+fn with_delta(mut reply: Reply, settings: &Settings) -> Reply {
+    let ask = |command| {
+        let request = request::bare(command, &settings.session, client::request_id());
+        let mut request = request;
+        request.platform = settings.platform.as_ref().map(|p| p.to_ascii_lowercase());
+        request.device = settings.device.clone();
+        request.default_timeout = settings.default_timeout.into();
+        client::call(&settings.endpoint, &request::line(&request)).ok()
+    };
+    let settle = wire::Command::Wait(wire::Wait {
+        settle: true,
+        tree_only: request::settle_tree_only(),
+        ..wire::Wait::default()
+    });
+    let delta = wire::Command::Snapshot(wire::Snapshot {
+        interactive: true,
+        delta: true,
+        ..wire::Snapshot::default()
+    });
+    let settled = ask(settle).filter(|r| r.success);
+    let Some(delta) = ask(delta).filter(|r| r.success) else {
+        return reply;
+    };
+    if let Value::Object(data) = &mut reply.data {
+        data.insert(
+            "after".to_owned(),
+            serde_json::json!({
+                "settled": settled.map(|r| r.data["settled"].clone()),
+                "snapshot": delta.data["snapshot"],
+            }),
+        );
+    }
+    reply
 }

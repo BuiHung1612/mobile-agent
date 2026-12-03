@@ -430,3 +430,25 @@ fn open_s_settle_waits_for_its_launch_s_first_effect() {
     assert_eq!(data["settled"], true, "{data}");
     assert!(ms(&data, "elapsedMs") >= 450.0, "{data}");
 }
+
+/// A Simulator's screen can answer a tap later than the quiet window the
+/// watch ends on: the tap is not reported as a change that never came.
+#[test]
+fn a_simulator_tap_whose_effect_outlasts_the_quiet_window_still_reports_it() {
+    let env = TestEnv::start_with("ios", &[("MOBILE_AGENT_FAKE_LATENCY_MS", "350")]);
+    let data = open_fixture(&env, "click");
+    assert!(data["treeDeltaMs"].is_number(), "{data}");
+    assert!(data["frameChangeMs"].is_number(), "{data}");
+}
+
+#[test]
+fn a_simulator_tap_that_changes_nothing_still_reports_no_change() {
+    let env = TestEnv::start_with("ios", &[("MOBILE_AGENT_FAKE_LATENCY_MS", "350")]);
+    let data = env
+        .cli(&["--json", "click", EMPTY[0], EMPTY[1]])
+        .ok()
+        .json()["data"]
+        .clone();
+    assert!(data.get("treeDeltaMs").is_none(), "{data}");
+    assert!(data.get("frameChangeMs").is_none(), "{data}");
+}

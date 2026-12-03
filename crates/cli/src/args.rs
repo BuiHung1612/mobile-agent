@@ -201,6 +201,8 @@ Examples:
   mobile-agent snapshot
   mobile-agent snapshot -d 2
   mobile-agent snapshot -i --delta
+  mobile-agent snapshot -i --since last
+  mobile-agent snapshot --grep '[0-9]+[.][0-9]{2}' --max-lines 20
   mobile-agent --json snapshot -i")]
     Snapshot(SnapshotArgs),
 
@@ -414,6 +416,14 @@ Examples:
     Help(HelpArgs),
 }
 
+/// What an action that changes the screen answers with besides its own line.
+#[derive(Args, Debug, Clone, Default)]
+pub struct After {
+    /// Answer with the action's line alone, without the screen's delta once it has settled
+    #[arg(long, env = "MOBILE_AGENT_NO_DELTA", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
+    pub no_delta: bool,
+}
+
 #[derive(Args, Debug)]
 pub struct OpenArgs {
     /// The app: an Android package or an iOS bundle id
@@ -465,6 +475,15 @@ pub struct SnapshotArgs {
     /// With --delta, send the whole listing
     #[arg(long, requires = "delta")]
     pub full: bool,
+    /// Keep the listing's lines that match this regular expression, the texts that have no ref among them, whatever -i says
+    #[arg(long, value_name = "RE")]
+    pub grep: Option<String>,
+    /// Keep at most this many lines, saying how many it left out
+    #[arg(long, value_name = "N")]
+    pub max_lines: Option<usize>,
+    /// Print only what changed since this session's last snapshot, with a count of what did not: `last`
+    #[arg(long, value_name = "WHEN", value_parser = ["last"], conflicts_with_all = ["delta", "full"])]
+    pub since: Option<String>,
 }
 
 /// The help of a selector's timeout.
@@ -480,6 +499,8 @@ pub struct ClickArgs {
     pub hold: Option<u64>,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
@@ -491,6 +512,8 @@ pub struct FillArgs {
     pub text: String,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
@@ -500,12 +523,16 @@ pub struct TypeArgs {
     pub args: Vec<String>,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
 pub struct PressArgs {
     /// A key name, a letter or digit, modifiers joined with +, or a platform key code
     pub key: String,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
@@ -516,6 +543,8 @@ pub struct SwipeArgs {
     /// How long the stroke takes, in ms [default: 300]
     #[arg(long, value_name = "MS")]
     pub duration: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
@@ -532,6 +561,8 @@ pub struct ScrollArgs {
     pub until: Option<String>,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
@@ -562,7 +593,7 @@ pub struct WaitArgs {
     /// The quiet window of --settle, in ms [default: 200]
     #[arg(long, value_name = "MS", requires = "settle")]
     pub quiet: Option<u64>,
-    /// Settle on tree changes alone, ignoring frames (for video)
+    /// Settle on tree changes alone, ignoring frames (for video); MOBILE_AGENT_SETTLE_TREE_ONLY=1 does it for every settle, an action's included
     #[arg(long, requires = "settle")]
     pub tree_only: bool,
     /// With --settle, fail with settle_timeout when the screen did not settle by --timeout, rather than succeed with settled false and a warning

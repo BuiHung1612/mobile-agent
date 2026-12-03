@@ -44,6 +44,9 @@ pub fn human(action: &str, reply: &Reply) -> (String, String) {
         );
     } else {
         human_success(action, &reply.data, &mut out);
+        if let Some(after) = reply.data.get("after").filter(|a| a.is_object()) {
+            snapshot(after, &mut out);
+        }
     }
     if let Some(warning) = &reply.warning {
         let _ = writeln!(err, "⚠ {warning}");
@@ -68,6 +71,7 @@ fn human_success(action: &str, data: &Value, out: &mut String) {
         "devices" => devices(data, out),
         "status" => status(data, out),
         "diff_snapshot" => diff(data, out),
+        "snapshot_since" => since(data, out),
         "open" => opened(data, out),
         "link" => linked(data, out),
         "close" => match data.get("app").and_then(Value::as_str) {
@@ -694,6 +698,15 @@ fn status(data: &Value, out: &mut String) {
                 }
             );
         }
+    }
+}
+
+/// `snapshot --since last`: what did not change as a count, then the
+/// changes as `diff snapshot` lists them.
+fn since(data: &Value, out: &mut String) {
+    let _ = writeln!(out, "unchanged: {} elements", number(&data["unchanged"]));
+    if data["changed"] == Value::Bool(true) {
+        let _ = writeln!(out, "{}", str_of(data, "diff"));
     }
 }
 

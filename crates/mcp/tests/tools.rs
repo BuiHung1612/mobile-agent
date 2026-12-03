@@ -463,6 +463,7 @@ fn scroll_answers_with_its_strokes_and_where_until_s_element_ended() {
         "down",
         "--until",
         "#row-57",
+        "--no-delta",
     ]);
     assert_eq!(format!("{again}\n"), printed, "the CLI's line");
     client.close();
