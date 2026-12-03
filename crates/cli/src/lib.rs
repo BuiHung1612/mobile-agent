@@ -339,6 +339,12 @@ pub fn run(args: Vec<OsString>) -> i32 {
         Some(after) if reply.success && !after.no_delta => with_delta(reply, &settings),
         _ => reply,
     };
+    let reply = match &cli.command {
+        args::Command::Wait(wait) if reply.success && !wait.after.no_delta && waits_on(wait) => {
+            with_listing(reply, &settings)
+        }
+        _ => reply,
+    };
     finish(settings.json, &action, &reply)
 }
 
@@ -386,6 +392,53 @@ fn after(command: &args::Command) -> Option<&args::After> {
         Scroll(a) => Some(&a.after),
         _ => None,
     }
+}
+
+/// Whether `wait` is for an element or text rather than a time, a settle
+/// or a change.
+fn waits_on(wait: &args::WaitArgs) -> bool {
+    !wait.settle
+        && !wait.change
+        && (wait.text.is_some()
+            || wait
+                .target
+                .as_ref()
+                .is_some_and(|t| t.parse::<u64>().is_err()))
+}
+
+/// The most lines of the listing a wait adds to its answer.
+const WAIT_LISTING_LINES: usize = 60;
+
+/// `reply` of a wait that found its element or text, with the screen's
+/// interactive listing and its refs, so that what a search or a load brought
+/// needs no snapshot of its own. A listing that cannot be had leaves the
+/// reply as it was.
+fn with_listing(mut reply: Reply, settings: &Settings) -> Reply {
+    let mut request = request::bare(
+        wire::Command::Snapshot(wire::Snapshot {
+            interactive: true,
+            ..wire::Snapshot::default()
+        }),
+        &settings.session,
+        client::request_id(),
+    );
+    request.platform = settings.platform.as_ref().map(|p| p.to_ascii_lowercase());
+    request.device = settings.device.clone();
+    request.default_timeout = settings.default_timeout.into();
+    let Some(mut listing) = client::call(&settings.endpoint, &request::line(&request))
+        .ok()
+        .filter(|r| r.success)
+    else {
+        return reply;
+    };
+    trim_listing(&mut listing, None, Some(WAIT_LISTING_LINES));
+    if let Value::Object(data) = &mut reply.data {
+        data.insert(
+            "after".to_owned(),
+            serde_json::json!({"snapshot": listing.data["snapshot"]}),
+        );
+    }
+    reply
 }
 
 /// `reply` with `after`: the screen's delta once it settled, as `wait

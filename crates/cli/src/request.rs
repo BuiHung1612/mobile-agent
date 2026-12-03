@@ -224,6 +224,8 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             }
             if let Some(state) = &wait.state {
                 args.state = state.clone();
+            } else if wait.gone {
+                args.state = "hidden".to_owned();
             }
             wire::Command::Wait(args)
         }

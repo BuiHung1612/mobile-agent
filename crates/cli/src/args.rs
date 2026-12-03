@@ -327,7 +327,10 @@ scroll it first waits for that action's first effect, until a second after
 the action, and input names the action. On a Simulator, once quiet, it reads
 the tree the frames changed and settles again when that read finds it
 changed, so a menu whose items come after a pause in its frames is listed
-whole right after it. endedBy says which signal changed last (tree, frame,
+whole right after it. A wait for an element or text that ends lists the
+screen as snapshot -i does (up to 60 lines, with refs) unless --no-delta, so
+a search needs no snapshot after it; --gone waits for the text or element to
+leave. endedBy says which signal changed last (tree, frame,
 both or none, after an action nothing within 1 s of it) or timeout, and
 stillChanging what kept changing. A settle that stops at --timeout succeeds
 with settled false, stoppedAfterMs and reason, and a warning; with --strict
@@ -347,6 +350,7 @@ Examples:
   mobile-agent wait @e5
   mobile-agent wait '#spinner' --state hidden
   mobile-agent wait --text 'Welcome' --timeout 5000
+  mobile-agent wait --text 'Loading' --gone
   mobile-agent wait 500")]
     Wait(WaitArgs),
 
@@ -419,7 +423,7 @@ Examples:
 /// What an action that changes the screen answers with besides its own line.
 #[derive(Args, Debug, Clone, Default)]
 pub struct After {
-    /// Answer with the action's line alone, without the screen's delta once it has settled
+    /// Answer with the action's line alone, without the screen's delta once it has settled (for a wait on an element or text, without the listing)
     #[arg(long, env = "MOBILE_AGENT_NO_DELTA", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub no_delta: bool,
 }
@@ -587,6 +591,9 @@ pub struct WaitArgs {
     /// What to wait for: visible (the default), hidden or enabled on screen, attached or detached in the tree, in view or not
     #[arg(long, value_name = "STATE")]
     pub state: Option<String>,
+    /// Wait until no element shows the element or text: --state hidden
+    #[arg(long, conflicts_with = "state", conflicts_with_all = ["settle", "change"])]
+    pub gone: bool,
     /// Wait until neither the tree nor the frames change for the quiet window
     #[arg(long, conflicts_with_all = ["target", "text"])]
     pub settle: bool,
@@ -608,6 +615,8 @@ pub struct WaitArgs {
     /// Longest wait, in ms [default: the session's, else MOBILE_AGENT_DEFAULT_TIMEOUT, else 10000; with --settle 3000]
     #[arg(long, value_name = "MS")]
     pub timeout: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
