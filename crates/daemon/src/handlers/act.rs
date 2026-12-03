@@ -6707,6 +6707,138 @@ mod tests {
         }
     }
 
+    /// The rebuilt board with a stale ref on its first field, whose twin the
+    /// replica holds, and the session's last snapshot edited so that the
+    /// element the ref was listed as is `listed`, as the board's second
+    /// field is bounded (`other`) and the twin is.
+    fn listed_as_something_else(
+        platform: &str,
+        listed: impl FnOnce(&mut Element, Rect),
+    ) -> (Attached, Sent, String, Element) {
+        let driver = FakeDriver::parse(platform).unwrap();
+        let rebuilt = ["PLACEHOLDER_SCREEN=rebuilt"];
+        let (mut target, sent) = recorded(&driver, PLACEHOLDER, &rebuilt);
+        let stale = ref_named(&mut target, "placeholder-textbox-1");
+        let second = ref_named(&mut target, "placeholder-textbox-2");
+        let other = target
+            .mirror
+            .resolve(mirror::Ref::parse(&second).unwrap())
+            .unwrap()
+            .bounds;
+        fill_in(&mut target, "#placeholder-id-1", "standup").unwrap();
+        let twin = target
+            .mirror
+            .twin(mirror::Ref::parse(&stale).unwrap())
+            .unwrap();
+        let last = target.session("default").last.as_mut().unwrap();
+        let stale_ref = mirror::Ref::parse(&stale);
+        let entry = last
+            .elements
+            .iter_mut()
+            .find(|e| e.reference == stale_ref)
+            .unwrap();
+        listed(entry, other);
+        sent.lock().unwrap().clear();
+        (target, sent, stale, twin)
+    }
+
+    /// Item 3: a click or a fill on a ref whose element the replica now holds
+    /// in another node (its twin) first weighs the element against what the
+    /// session's snapshot listed for the ref. Below the threshold nothing is
+    /// tapped or typed, and the failure is `element_changed`, classified:
+    /// `shifted` when the element is found elsewhere, naming its ref and
+    /// where it is, `occupied` when another element now lies where the ref's
+    /// element was listed, `disappeared` otherwise.
+    #[test]
+    fn an_action_on_a_ref_whose_element_changed_is_refused_with_its_kind_and_sends_nothing() {
+        let far = Rect::new(5000.0, 5000.0, 5100.0, 5050.0);
+        for platform in ["ios", "android"] {
+            let (mut target, sent, stale, twin) = listed_as_something_else(platform, |e, _| {
+                e.name = "Ghost".into();
+                e.bounds = far;
+            });
+            for failed in [
+                click_on(&mut target, &stale),
+                fill_in(&mut target, &stale, "x"),
+            ] {
+                let failure = failed.unwrap_err();
+                assert_eq!(failure.code, "element_changed", "{platform}: {failure:?}");
+                let data = failure.data.unwrap();
+                assert_eq!(data["kind"], "shifted", "{platform}: {data}");
+                assert_eq!(
+                    data["ref"],
+                    format!("@{}", twin.reference.unwrap()),
+                    "{data}"
+                );
+                assert!(data["x"].is_number() && data["y"].is_number(), "{data}");
+            }
+            assert!(
+                sent.lock().unwrap().is_empty(),
+                "{platform}: {:?}",
+                taps(&sent)
+            );
+
+            let (mut target, sent, stale, _) = listed_as_something_else(platform, |e, other| {
+                e.identifier = None;
+                e.name = "Ghost".into();
+                e.bounds = other;
+            });
+            let failure = click_on(&mut target, &stale).unwrap_err();
+            assert_eq!(failure.code, "element_changed", "{platform}: {failure:?}");
+            let data = failure.data.unwrap();
+            assert_eq!(data["kind"], "occupied", "{platform}: {data}");
+            assert_eq!(data["by"]["role"], "textbox", "{platform}: {data}");
+            assert!(
+                data["by"]["name"]
+                    .as_str()
+                    .is_some_and(|name| name.contains("textbox-2")),
+                "{platform}: {data}"
+            );
+            assert!(sent.lock().unwrap().is_empty(), "{platform}");
+
+            let (mut target, sent, stale, _) = listed_as_something_else(platform, |e, _| {
+                e.identifier = Some("gone".into());
+                e.name = "Gone".into();
+                e.bounds = far;
+            });
+            for failed in [
+                click_on(&mut target, &stale),
+                fill_in(&mut target, &stale, "x"),
+            ] {
+                let failure = failed.unwrap_err();
+                assert_eq!(failure.code, "element_changed", "{platform}: {failure:?}");
+                assert_eq!(failure.data.unwrap()["kind"], "disappeared", "{platform}");
+            }
+            assert!(sent.lock().unwrap().is_empty(), "{platform}");
+        }
+    }
+
+    /// Item 3: the check never turns a would-be success into a failure: with
+    /// nothing listed for the ref in the session's snapshot there is nothing
+    /// to compare, and the click goes to the twin as it always did; so does
+    /// one whose twin scores above the threshold.
+    #[test]
+    fn a_ref_nothing_was_listed_for_is_acted_on_and_so_is_one_that_still_matches() {
+        for platform in ["ios", "android"] {
+            let (mut target, sent, stale, _) = listed_as_something_else(platform, |_, _| {});
+            let clicked = click_on(&mut target, &stale).unwrap();
+            assert!(clicked.data.get("resolved").is_some(), "{platform}");
+            assert_eq!(taps(&sent).len(), 1, "{platform}");
+
+            let (mut target, sent, stale, _) = listed_as_something_else(platform, |e, _| {
+                e.name = "Renamed".into();
+            });
+            click_on(&mut target, &stale).unwrap();
+            assert_eq!(taps(&sent).len(), 1, "{platform}");
+
+            let (mut target, sent, stale, _) = listed_as_something_else(platform, |_, _| {});
+            target.session("default").last = None;
+            click_on(&mut target, &stale).unwrap();
+            fill_in(&mut target, &stale, "x").unwrap();
+            assert!(!taps(&sent).is_empty(), "{platform}");
+        }
+    }
+
     /// Design D7 of pass-4-fixes: a stale ref without a twin while a dialog
     /// of system UI holds the screen fails `stale_ref` naming the dialog and
     /// saying to dismiss it, as Chrome's refs went stale under its dialogs

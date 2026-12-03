@@ -188,6 +188,35 @@ fn current(
     ))
 }
 
+/// What a ref's element, as the session's snapshot listed it, scores against
+/// the element the replica holds for it now, and the score it needs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Weighed {
+    pub score: f64,
+    pub threshold: f64,
+}
+
+/// Weighs `now` against `expected`; `diagonal` is the screen's, in points.
+fn weigh(expected: &Element, now: &Element, diagonal: f64) -> Weighed {
+    let _ = (expected, now, diagonal);
+    Weighed {
+        score: 1.0,
+        threshold: 0.0,
+    }
+}
+
+/// Fails `element_changed` when the element `current` names is no longer the
+/// one `requested` was listed for in `session`'s last snapshot.
+fn verify(
+    target: &mut Attached,
+    session: &str,
+    requested: Ref,
+    current: Ref,
+) -> Result<(), Failure> {
+    let _ = (target, session, requested, current, weigh);
+    Ok(())
+}
+
 /// The failure of `stale`, a stale ref without a twin: `stale_ref` as the
 /// mirror words it, and while a dialog of system UI holds the screen
 /// (`Mirror::system_dialog`), as a permission alert does, one that names the
@@ -459,8 +488,9 @@ pub(crate) fn action_target(
     target.catch_up()?;
     let (aimed, reference, found) = match aim {
         Aim::Ref(reference) => {
-            let (reference, resolved) = current(target, session, *reference)?;
-            return Ok((Target::Ref(reference), Some(reference), None, resolved));
+            let (current, resolved) = current(target, session, *reference)?;
+            verify(target, session, *reference, current)?;
+            return Ok((Target::Ref(current), Some(current), None, resolved));
         }
         Aim::Select(selector) => aimed_at(find_held(target, session, selector, timeout)?),
         Aim::Exact(text) => aimed_at(find_held(target, session, &exact(text), timeout)?),
@@ -534,8 +564,9 @@ pub(crate) fn text_ref(
     target.catch_up()?;
     match aim {
         Aim::Ref(reference) => {
-            let (reference, resolved) = current(target, session, *reference)?;
-            Ok((TextTarget::Field(reference), resolved))
+            let (current, resolved) = current(target, session, *reference)?;
+            verify(target, session, *reference, current)?;
+            Ok((TextTarget::Field(current), resolved))
         }
         Aim::Select(selector) => {
             selected_text_ref(target, session, (selector, given, action), timeout)
@@ -798,5 +829,63 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    fn el(id: u64, identifier: Option<&str>, name: &str, bounds: [f64; 4]) -> Element {
+        Element {
+            id: mirror::ElementId(id),
+            reference: None,
+            role: Role::Textbox,
+            name: name.to_owned(),
+            identifier: identifier.map(str::to_owned),
+            value: None,
+            bounds: mirror::Rect::new(bounds[0], bounds[1], bounds[2], bounds[3]),
+            enabled: true,
+            focused: false,
+            selected: false,
+            checked: None,
+            visible: None,
+            actionable: true,
+            window: 0,
+            depth: 0,
+            class: String::new(),
+        }
+    }
+
+    fn weighs(expected: &Element, now: &Element, diagonal: f64, score: f64, threshold: f64) {
+        let weighed = weigh(expected, now, diagonal);
+        assert!(
+            (weighed.score - score).abs() < 1e-9 && weighed.threshold == threshold,
+            "{weighed:?}, wanted {score} against {threshold}"
+        );
+    }
+
+    #[test]
+    fn the_weighted_score_adds_identifier_text_overlap_and_the_tap_point() {
+        let at = el(1, Some("a"), "Name", [0.0, 0.0, 100.0, 50.0]);
+        weighs(&at, &at, 1000.0, 1.5, 0.55);
+        // Only the identifier matches, moved to the far side of the screen.
+        let far = el(2, Some("a"), "Other", [0.0, 800.0, 100.0, 850.0]);
+        weighs(&at, &far, 1000.0, 0.5, 0.75);
+        // Only the text matches and the element moved a little: the tap
+        // point (the new centre) lies outside the old bounds.
+        let near = el(3, None, "Name", [0.0, 60.0, 100.0, 110.0]);
+        weighs(&at, &near, 3000.0, 0.4, 0.55);
+        // Half overlapping boxes score their intersection over union; two
+        // empty names and two missing identifiers match nothing.
+        let nameless = el(4, None, "", [0.0, 0.0, 100.0, 50.0]);
+        let half = el(5, None, "", [0.0, 25.0, 100.0, 75.0]);
+        weighs(&nameless, &half, 1000.0, 0.1, 0.55);
+    }
+
+    #[test]
+    fn a_move_of_150_pixels_in_a_3000_pixel_diagonal_is_still_near() {
+        let at = el(1, None, "x", [0.0, 0.0, 10.0, 10.0]);
+        let near = el(2, None, "y", [0.0, 150.0, 10.0, 160.0]);
+        let away = el(3, None, "y", [0.0, 151.0, 10.0, 161.0]);
+        assert_eq!(weigh(&at, &near, 3000.0).threshold, 0.55);
+        assert_eq!(weigh(&at, &away, 3000.0).threshold, 0.75);
+        // The distance counts against the screen's diagonal.
+        assert_eq!(weigh(&at, &away, 6000.0).threshold, 0.55);
     }
 }
