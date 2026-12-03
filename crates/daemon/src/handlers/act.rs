@@ -6644,6 +6644,69 @@ mod tests {
         }
     }
 
+    /// Refs are never reused: across a screen change and a relaunch, a ref
+    /// from before never names another element, even one that now sits at
+    /// its old coordinates, and an action on it fails `stale_ref` without
+    /// sending a tap or any other input.
+    #[test]
+    fn a_stale_ref_never_names_another_element_and_its_action_sends_nothing() {
+        for platform in ["ios", "android"] {
+            let driver = FakeDriver::parse(platform).unwrap();
+            let (mut target, sent) = recorded(&driver, FIXTURE, &[]);
+            let username = ref_named(&mut target, "Username");
+            let old = mirror::Ref::parse(&username).unwrap();
+            let centre = target.mirror.resolve(old).unwrap().bounds.center();
+            click_on(&mut target, "#tab-list").unwrap();
+            let after_tab = ref_named(&mut target, "Row 1");
+            let in_its_place = target.mirror.hit(centre);
+            assert!(
+                in_its_place.as_ref().is_some_and(|e| e.name != "Username"),
+                "{platform}: another element sits at the old centre: {in_its_place:?}"
+            );
+            let newest = mirror::Ref::parse(&after_tab).unwrap();
+            assert!(newest > old, "{platform}: {newest} is issued after {old}");
+            sent.lock().unwrap().clear();
+            assert!(
+                matches!(
+                    target.mirror.resolve(old),
+                    Err(mirror::MirrorError::StaleRef { .. })
+                ),
+                "{platform}: the old ref resolves to nothing"
+            );
+            for failed in [
+                click_on(&mut target, &username),
+                fill_in(&mut target, &username, "agent"),
+                value_of(&mut target, &username),
+            ] {
+                let failure = failed.unwrap_err();
+                assert_eq!(failure.code, "stale_ref", "{platform}: {}", failure.message);
+                assert!(
+                    failure.message.contains("Take a new snapshot"),
+                    "{platform}: {}",
+                    failure.message
+                );
+            }
+            assert!(
+                sent.lock().unwrap().is_empty(),
+                "{platform}: a stale ref sent {:?}",
+                taps(&sent)
+            );
+            // A relaunch resyncs the replica and gives the form's controls
+            // new refs; the old one still never names another control: it
+            // stands, as a twin, only for the field of its own identifier.
+            let open = json!({"action": "open", "app": FIXTURE, "relaunch": true}).to_string();
+            super::super::run_on(&mut target, "default", &request(&open)).unwrap();
+            let fresh = ref_named(&mut target, "Username");
+            assert!(
+                mirror::Ref::parse(&fresh).unwrap() > newest,
+                "{platform}: the relaunched field gets a new ref, not {username}"
+            );
+            let twin = click_on(&mut target, &username).unwrap();
+            assert_eq!(resolved(&twin), (username.clone(), fresh), "{platform}");
+            assert_eq!(twin.data["hit"]["name"], "Username", "{platform}");
+        }
+    }
+
     /// Design D7 of pass-4-fixes: a stale ref without a twin while a dialog
     /// of system UI holds the screen fails `stale_ref` naming the dialog and
     /// saying to dismiss it, as Chrome's refs went stale under its dialogs
