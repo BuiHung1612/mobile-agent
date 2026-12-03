@@ -162,7 +162,9 @@ impl fmt::Display for MirrorError {
                 };
                 let why = match cause {
                     StaleCause::Removed => {
-                        format!("the {what} it named is no longer on the screen")
+                        format!(
+                            "the {what} it named is no longer on the screen (a ref belongs to the listing it came from, and an earlier action, as a click before this one on the same line, changed the screen)"
+                        )
                     }
                     StaleCause::Resync(resync) => format!(
                         "the mirror rebuilt its view of the screen after {resync}, which invalidates refs issued before"
@@ -170,7 +172,7 @@ impl fmt::Display for MirrorError {
                 };
                 write!(
                     f,
-                    "{reference} is stale: {why}. Take a new snapshot and use its refs"
+                    "{reference} is stale: {why}. Take a new snapshot (snapshot -i) and use its refs, or aim by a selector"
                 )
             }
             MirrorError::UnknownRef(input) => write!(

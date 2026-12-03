@@ -260,7 +260,7 @@ when set:
 
 ```json
 {"success":true,"data":{"origin":"com.android.launcher3","refs":{"e1":{"name":"Home","role":"heading"},"e2":{"name":"Fixture","role":"button"},"e3":{"name":"Settings","role":"button"}},"removedRefs":[],"replicaRevision":1,"snapshot":"- heading \"Home\" [id=launcher-title, ref=e1]\n- button \"Fixture\" [id=launcher-fixture, ref=e2]\n- button \"Settings\" [id=launcher-settings, ref=e3]","target":"emulator-5554","verdict":{"backend":"fake","degraded":false,"fallback":false,"reasons":[]}},"error":null}
-{"success":false,"data":null,"error":"e2 is stale: the button \"Fixture\" it named is no longer on the screen. Take a new snapshot and use its refs","code":"stale_ref"}
+{"success":false,"data":null,"error":"e2 is stale: the button \"Fixture\" it named is no longer on the screen (a ref belongs to the listing it came from, and an earlier action, as a click before this one on the same line, changed the screen). Take a new snapshot (snapshot -i) and use its refs, or aim by a selector","code":"stale_ref"}
 ```
 
 A snapshot's data holds agent-browser's `snapshot`, `origin` (the app in
