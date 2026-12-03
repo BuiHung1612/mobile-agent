@@ -3,14 +3,21 @@
 
 mod support;
 
-use support::{TestEnv, ref_of};
+use support::{Run, TestEnv, ref_of};
+
+/// The other tests run with the delta off, to read an action's line alone.
+fn click(env: &TestEnv, args: &[&str]) -> Run {
+    let mut line = vec!["click"];
+    line.extend(args);
+    env.cli_env(&line, &[("MOBILE_AGENT_NO_DELTA", "0")])
+}
 
 #[test]
 fn a_click_answers_with_the_listing_it_led_to() {
     let env = TestEnv::start("android");
     let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
     let fixture = ref_of(&listing, "launcher-fixture");
-    let run = env.cli(&["click", &fixture]).ok();
+    let run = click(&env, &[&fixture]).ok();
     assert!(run.stdout.starts_with("✓ Done"), "{}", run.stdout);
     assert!(
         run.stdout.lines().count() > 1,
@@ -25,13 +32,15 @@ fn a_second_action_answers_with_only_what_changed() {
     let env = TestEnv::start("android");
     let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
     let fixture = ref_of(&listing, "launcher-fixture");
-    env.cli(&["click", &fixture]).ok();
-    let run = env.cli(&["click", "#tab-list"]).ok();
+    click(&env, &[&fixture]).ok();
+    click(&env, &["#tab-list"]).ok();
+    let run = click(&env, &["#tab-list"]).ok();
     assert!(
-        run.stdout.contains("delta (revision"),
-        "the reply is a delta against the first: {}",
+        run.stdout.contains("unchanged (revision") || run.stdout.contains("delta (revision"),
+        "the reply is a delta against the one before: {}",
         run.stdout
     );
+    assert!(run.stdout.lines().count() < 6, "{}", run.stdout);
 }
 
 #[test]
@@ -39,7 +48,7 @@ fn no_delta_leaves_the_action_alone() {
     let env = TestEnv::start("android");
     let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
     let fixture = ref_of(&listing, "launcher-fixture");
-    let run = env.cli(&["click", &fixture, "--no-delta"]).ok();
+    let run = click(&env, &[&fixture, "--no-delta"]).ok();
     assert_eq!(run.stdout.lines().count(), 1, "{}", run.stdout);
 }
 
@@ -48,14 +57,13 @@ fn the_json_reply_carries_the_delta_under_after() {
     let env = TestEnv::start("android");
     let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
     let fixture = ref_of(&listing, "launcher-fixture");
-    let reply = env.cli(&["--json", "click", &fixture]).ok().json();
+    let reply = click(&env, &["--json", &fixture]).ok().json();
     assert!(
         reply["data"]["after"]["snapshot"].is_object(),
         "{}",
         reply["data"]
     );
-    let alone = env
-        .cli(&["--json", "click", "#tab-list", "--no-delta"])
+    let alone = click(&env, &["--json", "#tab-list", "--no-delta"])
         .ok()
         .json();
     assert!(alone["data"].get("after").is_none(), "{}", alone["data"]);
@@ -64,8 +72,6 @@ fn the_json_reply_carries_the_delta_under_after() {
 #[test]
 fn a_failed_action_has_no_delta() {
     let env = TestEnv::start("android");
-    let run = env
-        .cli(&["--json", "click", "#nothing-here", "--timeout", "300"])
-        .failed();
+    let run = click(&env, &["--json", "#nothing-here", "--timeout", "300"]).failed();
     assert!(run.json()["data"].get("after").is_none());
 }

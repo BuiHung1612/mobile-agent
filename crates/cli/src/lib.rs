@@ -262,5 +262,63 @@ pub fn run(args: Vec<OsString>) -> i32 {
         _ => {}
     }
     let (action, reply) = execute(&cli.command, &settings, &cwd);
+    let reply = match after(&cli.command) {
+        Some(after) if reply.success && !after.no_delta => with_delta(reply, &settings),
+        _ => reply,
+    };
     finish(settings.json, &action, &reply)
+}
+
+/// The flags of an action that changes the screen, which answers with the
+/// delta of what it led to.
+fn after(command: &args::Command) -> Option<&args::After> {
+    use args::Command::{Click, Fill, Press, Scroll, Swipe, Type};
+    match command {
+        Click(a) => Some(&a.after),
+        Fill(a) => Some(&a.after),
+        Type(a) => Some(&a.after),
+        Press(a) => Some(&a.after),
+        Swipe(a) => Some(&a.after),
+        Scroll(a) => Some(&a.after),
+        _ => None,
+    }
+}
+
+/// `reply` with `after`: the screen's delta once it settled, as `wait
+/// --settle` and `snapshot -i --delta` give it, so that an agent needs
+/// neither after an action. A delta that cannot be had leaves the reply as
+/// it was.
+fn with_delta(mut reply: Reply, settings: &Settings) -> Reply {
+    let ask = |command| {
+        let request = request::bare(command, &settings.session, client::request_id());
+        let mut request = request;
+        request.platform = settings.platform.as_ref().map(|p| p.to_ascii_lowercase());
+        request.device = settings.device.clone();
+        request.default_timeout = settings.default_timeout.into();
+        client::call(&settings.endpoint, &request::line(&request)).ok()
+    };
+    let settle = wire::Command::Wait(wire::Wait {
+        settle: true,
+        tree_only: request::settle_tree_only(),
+        ..wire::Wait::default()
+    });
+    let delta = wire::Command::Snapshot(wire::Snapshot {
+        interactive: true,
+        delta: true,
+        ..wire::Snapshot::default()
+    });
+    let settled = ask(settle).filter(|r| r.success);
+    let Some(delta) = ask(delta).filter(|r| r.success) else {
+        return reply;
+    };
+    if let Value::Object(data) = &mut reply.data {
+        data.insert(
+            "after".to_owned(),
+            serde_json::json!({
+                "settled": settled.map(|r| r.data["settled"].clone()),
+                "snapshot": delta.data["snapshot"],
+            }),
+        );
+    }
+    reply
 }

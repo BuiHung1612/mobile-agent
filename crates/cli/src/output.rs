@@ -44,6 +44,9 @@ pub fn human(action: &str, reply: &Reply) -> (String, String) {
         );
     } else {
         human_success(action, &reply.data, &mut out);
+        if let Some(after) = reply.data.get("after").filter(|a| a.is_object()) {
+            snapshot(after, &mut out);
+        }
     }
     if let Some(warning) = &reply.warning {
         let _ = writeln!(err, "⚠ {warning}");

@@ -397,6 +397,14 @@ Examples:
     Help(HelpArgs),
 }
 
+/// What an action that changes the screen answers with besides its own line.
+#[derive(Args, Debug, Clone, Default)]
+pub struct After {
+    /// Answer with the action's line alone, without the screen's delta once it has settled
+    #[arg(long, env = "MOBILE_AGENT_NO_DELTA", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
+    pub no_delta: bool,
+}
+
 #[derive(Args, Debug)]
 pub struct OpenArgs {
     /// The app: an Android package or an iOS bundle id
@@ -448,6 +456,8 @@ pub struct ClickArgs {
     pub hold: Option<u64>,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
@@ -459,6 +469,8 @@ pub struct FillArgs {
     pub text: String,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
@@ -468,12 +480,16 @@ pub struct TypeArgs {
     pub args: Vec<String>,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
 pub struct PressArgs {
     /// A key name, a letter or digit, modifiers joined with +, or a platform key code
     pub key: String,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
@@ -484,6 +500,8 @@ pub struct SwipeArgs {
     /// How long the stroke takes, in ms [default: 300]
     #[arg(long, value_name = "MS")]
     pub duration: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]
@@ -500,6 +518,8 @@ pub struct ScrollArgs {
     pub until: Option<String>,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
+    #[command(flatten)]
+    pub after: After,
 }
 
 #[derive(Args, Debug)]

@@ -34,6 +34,12 @@ pub(crate) fn looks_like_ref(text: &str) -> bool {
             .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// Whether settling listens to the tree alone, ignoring frames, as the
+/// environment says: `MOBILE_AGENT_SETTLE_TREE_ONLY`.
+pub fn settle_tree_only() -> bool {
+    std::env::var("MOBILE_AGENT_SETTLE_TREE_ONLY").is_ok_and(|v| crate::truthy(&v))
+}
+
 /// The action and parameters of `command`; `cwd` resolves relative paths.
 pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
     Ok(match command {
@@ -180,7 +186,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
                 if let Some(quiet) = wait.quiet {
                     args.quiet = quiet.into();
                 }
-                args.tree_only = wait.tree_only;
+                args.tree_only = wait.tree_only || settle_tree_only();
             } else if wait.change {
                 args.change = true;
                 args.frames = wait.frames;
