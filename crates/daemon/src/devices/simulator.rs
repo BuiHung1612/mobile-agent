@@ -730,14 +730,16 @@ impl AppControl for Apps {
     }
 }
 
-/// CoreSimulator's refusal of a URL no app handles, `kLSApplicationNotFoundErr`.
-const NO_APPLICATION: &str = "-10814";
+/// How CoreSimulator words its refusal of a URL no app handles: measured on
+/// iOS 26.5 for an unregistered scheme, `LSApplicationWorkspaceErrorDomain`
+/// 115; `kLSApplicationNotFoundErr`, -10814, is the older form.
+const NO_APPLICATION: [&str; 2] = ["LSApplicationWorkspaceErrorDomain 115", "-10814"];
 
 /// A failed `openURL:` as `link` reports it: `no_handler` for the refusal of
 /// a URL nothing registered, else the driver's error.
 fn open_url_error(failure: &simulator::Error) -> DriverError {
     let text = failure.to_string();
-    if text.contains(NO_APPLICATION) {
+    if NO_APPLICATION.iter().any(|marker| text.contains(marker)) {
         return DriverError::new(
             NO_HANDLER,
             format!("no app on the Simulator handles the URL ({text})"),
@@ -1118,6 +1120,22 @@ pub(crate) fn wire_method(method: TextMethod) -> WireMethod {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_url_no_app_registered_fails_no_handler() {
+        let refused = |domain: &str, code: i64| simulator::Error::Framework {
+            call: "-[SimDevice openURL:error:]".to_owned(),
+            failure: simulator::Failure::NsError {
+                domain: domain.to_owned(),
+                code,
+                description: "Simulator device failed to open x://y.".to_owned(),
+            },
+        };
+        let none = super::open_url_error(&refused("LSApplicationWorkspaceErrorDomain", 115));
+        assert_eq!(none.code, crate::wire::code::NO_HANDLER);
+        let other = super::open_url_error(&refused("NSPOSIXErrorDomain", 3));
+        assert_ne!(other.code, crate::wire::code::NO_HANDLER);
+    }
+
     use super::*;
     use std::path::PathBuf;
     use std::time::SystemTime;
