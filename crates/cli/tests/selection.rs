@@ -7,6 +7,35 @@ mod support;
 use serde_json::{Value, json};
 use support::{APP, TestEnv};
 
+#[test]
+fn explicit_devices_have_independent_default_sessions_and_explicit_sessions_still_win() {
+    let env = TestEnv::start("android:A,android:B");
+    for device in ["A", "B"] {
+        env.cli(&["--device", device, "open", APP]).ok();
+    }
+    let status = env.cli(&["--json", "status"]).ok().json();
+    for device in ["A", "B"] {
+        let target = status["data"]["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == device)
+            .unwrap();
+        assert_eq!(target["claimedBy"], format!("device:{device}"), "{status}");
+    }
+    env.cli(&["--device", "A", "close", "--keep"]).ok();
+    env.cli(&["--session", "chosen", "--device", "A", "open", APP])
+        .ok();
+    let status = env.cli(&["--json", "status"]).ok().json();
+    assert!(
+        status["data"]["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["id"] == "A" && t["claimedBy"] == "chosen")
+    );
+}
+
 fn candidate_ids(reply: &Value) -> Vec<String> {
     reply["data"]["candidates"]
         .as_array()
@@ -149,8 +178,12 @@ fn the_device_and_platform_flags_have_environment_twins() {
 #[test]
 fn a_session_that_holds_one_target_keeps_using_it_without_a_flag() {
     let env = TestEnv::start("android,ios");
-    env.cli(&["--device", "FAKE-IOS-1", "open", APP]).ok();
-    let reply = env.cli(&["--json", "snapshot", "-i"]).ok().json();
+    env.cli(&["--session", "alice", "--device", "FAKE-IOS-1", "open", APP])
+        .ok();
+    let reply = env
+        .cli(&["--json", "--session", "alice", "snapshot", "-i"])
+        .ok()
+        .json();
     assert_eq!(reply["data"]["target"], "FAKE-IOS-1", "{reply}");
     let other = env
         .cli(&["--json", "--session", "bob", "snapshot"])

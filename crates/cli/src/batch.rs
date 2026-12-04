@@ -112,7 +112,11 @@ fn parse(argv: &[String], batch: &Settings) -> Result<(Command, Settings), Failu
         settings.session = session;
     }
     if own("device") {
+        let automatic = settings.session == crate::default_session(settings.device.as_deref());
         settings.device = cli.global.device.clone();
+        if automatic && !own("session") {
+            settings.session = crate::default_session(settings.device.as_deref());
+        }
     }
     if own("platform") {
         settings.platform = cli.global.platform.clone();

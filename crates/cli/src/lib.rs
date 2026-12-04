@@ -238,6 +238,11 @@ pub struct Settings {
     pub endpoint: client::Endpoint,
 }
 
+/// Explicit devices get separate claims, refs and cancellation scopes by default.
+pub(crate) fn default_session(device: Option<&str>) -> String {
+    device.map_or_else(|| "default".to_owned(), |device| format!("device:{device}"))
+}
+
 /// Runs one command against the daemon: its action and the reply.
 pub(crate) fn execute(command: &args::Command, settings: &Settings, cwd: &Path) -> (String, Reply) {
     let request = match request::request(command, settings, cwd, client::request_id()) {
@@ -288,15 +293,16 @@ pub fn run(args: Vec<OsString>) -> i32 {
             return finish(global.json, "", &Reply::failed(failure));
         }
     };
+    let device = global.device.clone().or(config.device.clone());
     let settings = Settings {
         json: global.json || config.json.unwrap_or(false),
         session: global
             .session
             .clone()
             .or(config.session)
-            .unwrap_or_else(|| "default".to_owned()),
+            .unwrap_or_else(|| default_session(device.as_deref())),
         platform: global.platform.clone().or(config.platform),
-        device: global.device.clone().or(config.device),
+        device,
         force: global.force,
         default_timeout: global.default_timeout.or(config.default_timeout),
         endpoint: client::Endpoint {
