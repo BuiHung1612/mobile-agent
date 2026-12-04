@@ -63,7 +63,8 @@ pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapsh
             target: &target.info.id,
         };
         let mut success = listing::reply(&snapshot, &answer);
-        success.warning = once(&mut target.session(session).warned, success.warning);
+        let warning = once(&mut target.session(session).warned, success.warning);
+        success.warning = context_warning(target, &snapshot, args.hints, warning);
         remember(target, session, snapshot);
         return Ok(success);
     }
@@ -87,8 +88,48 @@ pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapsh
         &mut target.session(session).warned,
         verdict_warning(&snapshot.verdict),
     );
+    let warning = context_warning(target, &snapshot, args.hints, warning);
     remember(target, session, snapshot);
     Ok(Success::new(Value::Object(data)).warn(warning))
+}
+
+fn context_warning(
+    target: &mut Attached,
+    snapshot: &Snapshot,
+    hints: bool,
+    warning: Option<String>,
+) -> Option<String> {
+    let mut notes: Vec<String> = warning.into_iter().collect();
+    if let Some(modal) = target.mirror.front_modal() {
+        notes.push(format!("{modal} covers the page below; act on its visible controls first; a missing control may be behind it"));
+    }
+    if super::act::keyboard_up(target).unwrap_or(false) {
+        notes.push(
+            "keyboard visible; keyboard hide dismisses it without submitting the form".into(),
+        );
+    }
+    if hints {
+        let unnamed: Vec<_> = snapshot
+            .elements
+            .iter()
+            .filter(|e| e.name.trim().is_empty() && (e.actionable || e.role.is_interactive()))
+            .collect();
+        for e in unnamed.iter().take(10) {
+            let point = e.bounds.center();
+            let reference = e
+                .reference
+                .map(|r| format!("@{r}"))
+                .unwrap_or_else(|| "no ref".into());
+            notes.push(format!("unnamed {} {reference}: center {:.2},{:.2} points; prefer its ref; coordinate taps require checking the current frame", e.role, point.x, point.y));
+        }
+        if unnamed.len() > 10 {
+            notes.push(format!(
+                "{} more unnamed controls; narrow the snapshot",
+                unnamed.len() - 10
+            ));
+        }
+    }
+    (!notes.is_empty()).then(|| notes.join("; "))
 }
 
 /// The listing with `options` and, from that one listing, its delta as
@@ -184,8 +225,9 @@ pub(super) fn diff_snapshot(
         "replicaRevision": current.revision,
         "target": target.info.id,
     });
+    let warning = context_warning(target, &current, false, None);
     remember(target, session, current);
-    Ok(Success::new(data))
+    Ok(Success::new(data).warn(warning))
 }
 
 /// `get page`: the text of the page the target's browser shows.
@@ -860,6 +902,36 @@ mod tests {
     use super::once;
 
     const SIBLINGS: &str = "degraded snapshot (sibling_collision): e12, e13 are identical siblings";
+
+    #[test]
+    fn unnamed_actionable_nodes_get_point_hints_only_when_requested() {
+        use crate::{
+            driver::{AttachOptions, Driver},
+            fake::FakeDriver,
+            worker::Attached,
+        };
+        use std::sync::{Arc, Mutex};
+        let driver = FakeDriver::parse("android").unwrap();
+        let info = driver.discover().unwrap().remove(0);
+        let attachment = driver.attach(&info, &AttachOptions::default()).unwrap();
+        let mut target = Attached::new(&info, attachment, &Arc::new(Mutex::default()));
+        let mut snapshot = target
+            .mirror
+            .snapshot(&mirror::SnapshotOptions::full())
+            .unwrap();
+        let button = snapshot
+            .elements
+            .iter_mut()
+            .find(|e| e.role == mirror::Role::Button)
+            .unwrap();
+        button.name.clear();
+        assert!(super::context_warning(&mut target, &snapshot, false, None).is_none());
+        let warning = super::context_warning(&mut target, &snapshot, true, None).unwrap();
+        assert!(
+            warning.contains("unnamed button") && warning.contains("points"),
+            "{warning}"
+        );
+    }
 
     #[test]
     fn a_sibling_collision_warns_once_until_it_changes_or_goes_away() {

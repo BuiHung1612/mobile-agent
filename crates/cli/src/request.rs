@@ -81,6 +81,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             })
         }
         Command::Snapshot(snapshot) => wire::Command::Snapshot(wire::Snapshot {
+            hints: snapshot.hints,
             interactive: snapshot.interactive && snapshot.grep.is_none(),
             max_depth: snapshot.depth.into(),
             delta: snapshot.delta,

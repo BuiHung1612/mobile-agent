@@ -71,7 +71,7 @@ const REQUESTS: [Expected; 20] = [
     Expected {
         action: "snapshot",
         schema: of::<wire::Snapshot>,
-        parameters: &["interactive", "maxDepth", "delta", "full"],
+        parameters: &["interactive", "maxDepth", "delta", "full", "hints"],
         required: &[],
     },
     Expected {

@@ -495,6 +495,9 @@ pub struct CloseArgs {
 
 #[derive(Args, Debug)]
 pub struct SnapshotArgs {
+    /// Hint at unnamed actionable controls and their centers in device points
+    #[arg(long, conflicts_with = "since")]
+    pub hints: bool,
     /// Only elements with refs: actionable elements and named headings, cells and list items
     #[arg(short, long)]
     pub interactive: bool,

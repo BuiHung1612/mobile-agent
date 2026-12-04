@@ -972,6 +972,13 @@ impl Mirror {
         matches!(self.replica.windows[w].owner, Owner::System(_)).then_some(name.by)
     }
 
+    /// The top-most app or system modal that covers the screen beneath it.
+    pub fn front_modal(&self) -> Option<String> {
+        View::build(&self.replica)
+            .front_modal(&self.replica)
+            .map(|(_, name)| name.by)
+    }
+
     /// The visible bounds of the scroll container that a stroke along the
     /// vertical axis, or the horizontal one, through `at` moves, as the
     /// replica has it now, without reading the target: the innermost node on

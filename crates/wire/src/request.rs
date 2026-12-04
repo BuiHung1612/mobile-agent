@@ -299,6 +299,14 @@ pub struct Link {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
+    /// Include center-point hints for actionable nodes with no accessible name.
+    #[serde(
+        default,
+        deserialize_with = "param::flag",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub hints: bool,
     /// List only elements with refs: actionable elements and named
     /// headings, cells and list items.
     #[serde(
