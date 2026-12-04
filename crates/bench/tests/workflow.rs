@@ -484,10 +484,7 @@ fn a_device_tests_dispatch_picks_its_runners_its_package_and_its_tests() {
 fn a_change_to_documentation_alone_skips_the_heavy_ci_jobs_and_keeps_their_checks_reporting() {
     let ci = outline(".github/workflows/ci.yml");
     let jobs = ci.get("jobs");
-    assert_eq!(
-        jobs.keys(),
-        ["changes", "audit", "linux", "macos-26", "macos-27"]
-    );
+    assert_eq!(jobs.keys(), ["changes", "audit", "linux", "macos-26"]);
     let text = read(".github/workflows/ci.yml");
 
     // The classifier: quick, reading the contents alone, on a pull request's
@@ -522,21 +519,18 @@ fn a_change_to_documentation_alone_skips_the_heavy_ci_jobs_and_keeps_their_check
     // evaluated before its matrix expands, so a skipped matrix job would
     // report one check under its unexpanded name and leave the legs' checks
     // missing.
-    let names: Vec<&str> = ["audit", "linux", "macos-26", "macos-27"]
+    let names: Vec<&str> = ["audit", "linux", "macos-26"]
         .iter()
         .map(|job| jobs.at(&format!("{job}/name")).text())
         .collect();
-    assert_eq!(
-        names,
-        ["Audit", "Linux", "macOS (Xcode 26)", "macOS (Xcode 27)"]
-    );
-    for job in ["changes", "audit", "linux", "macos-26", "macos-27"] {
+    assert_eq!(names, ["Audit", "Linux", "macOS (Xcode 26)"]);
+    for job in ["changes", "audit", "linux", "macos-26"] {
         assert!(
             !jobs.get(job).keys().contains(&"strategy"),
             "{job} has no matrix"
         );
     }
-    for job in ["linux", "macos-26", "macos-27"] {
+    for job in ["linux", "macos-26"] {
         let heavy = jobs.get(job);
         assert_eq!(heavy.get("needs").text(), "changes", "{job}");
         assert_eq!(
@@ -546,27 +540,13 @@ fn a_change_to_documentation_alone_skips_the_heavy_ci_jobs_and_keeps_their_check
         );
     }
 
-    // The two macOS jobs run the same steps, each on its image with its
-    // Xcode.
+    // The macOS job runs on its image with its Xcode.
     let macos = steps(&text, "macos-26");
     assert!(macos.len() > 5, "{macos:#?}");
-    // The blank line between the jobs aside.
-    let trimmed = |steps: &[String]| -> Vec<String> {
-        steps
-            .iter()
-            .map(|step| step.trim_end().to_owned())
-            .collect()
-    };
-    assert_eq!(trimmed(&macos), trimmed(&steps(&text, "macos-27")));
-    for (job, runner, xcode) in [
-        ("macos-26", "macos-26", "26"),
-        ("macos-27", "xcode-27", "27"),
-    ] {
-        let leg = jobs.get(job);
-        assert_eq!(leg.get("runs-on").text(), runner, "{job}");
-        assert_eq!(leg.at("env/XCODE_MAJOR").text(), xcode, "{job}");
-        assert_eq!(leg.get("timeout-minutes").text(), "30", "{job}");
-    }
+    let leg = jobs.get("macos-26");
+    assert_eq!(leg.get("runs-on").text(), "macos-26");
+    assert_eq!(leg.at("env/XCODE_MAJOR").text(), "26");
+    assert_eq!(leg.get("timeout-minutes").text(), "30");
     step_with(&macos, &["just validate", "FIXTURES: expo,swiftui"]);
 
     // Audit runs on every change, and with it the checks a change to the
@@ -663,10 +643,6 @@ fn the_release_workflow_builds_attests_and_verifies_the_binaries_on_a_dispatch()
             job.key
         );
     }
-    // The Mac's binaries carry the Simulator reader built by the Xcode of
-    // CI's Xcode 27 job.
-    let ci = outline(".github/workflows/ci.yml");
-    assert_eq!(RELEASE_TARGETS[0].1, ci.at("jobs/macos-27/runs-on").text());
     // Attesting needs an OIDC token and the attestations scope, on the
     // build job alone; verify reads.
     // The scope without the comment that explains it.
