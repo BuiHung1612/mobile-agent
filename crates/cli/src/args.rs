@@ -664,7 +664,7 @@ pub struct WaitArgs {
     pub ms: Option<u64>,
     /// Wait for an element whose name or value contains this text
     #[arg(long, conflicts_with = "target")]
-    pub text: Option<String>,
+    pub text: Vec<String>,
     /// What to wait for: visible (the default), hidden or enabled on screen, attached or detached in the tree, in view or not
     #[arg(long, value_name = "STATE")]
     pub state: Option<String>,

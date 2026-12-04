@@ -322,6 +322,22 @@ fn signal_name(signal: &Signal) -> &'static str {
 
 pub(super) fn wait(target: &mut Attached, call: &Call, args: &::wire::Wait) -> Outcome {
     let session = call.session.as_str();
+    let alternatives = arg("anyText", &args.any_text)?;
+    if !alternatives.is_empty()
+        && (alternatives.len() > 32
+            || alternatives.iter().any(|t| t.is_empty())
+            || args.text.is_some()
+            || args.target.is_some()
+            || args.settle
+            || args.change
+            || arg("ms", &args.ms)?.is_some()
+            || !matches!(args.state.as_str(), "visible" | "enabled"))
+    {
+        return Err(Failure::new(
+            code::INVALID_ARGUMENT,
+            "anyText takes 1 to 32 nonempty OR texts, visible/enabled only; do not combine it with text, target, time, settle or change",
+        ));
+    }
     if let Some(ms) = arg("ms", &args.ms)? {
         target
             .mirror
@@ -334,23 +350,34 @@ pub(super) fn wait(target: &mut Attached, call: &Call, args: &::wire::Wait) -> O
     if args.change {
         return change(target, call, args);
     }
-    let (aimed, kind, given) = match args.text.as_deref() {
-        Some(text) => (Aim::Select(Selector::text(text)), "text", text.to_owned()),
-        None => {
-            let given = args.target.as_deref().ok_or_else(|| {
+    let (aimed, kind, given) = if !alternatives.is_empty() {
+        (
+            Aim::Select(Selector {
+                any_text: alternatives.to_vec(),
+                ..Selector::default()
+            }),
+            "text",
+            alternatives.join(" | "),
+        )
+    } else {
+        match args.text.as_deref() {
+            Some(text) => (Aim::Select(Selector::text(text)), "text", text.to_owned()),
+            None => {
+                let given = args.target.as_deref().ok_or_else(|| {
                 Failure::new(
                     code::INVALID_ARGUMENT,
                     "wait takes an element, a number of milliseconds, --text, --settle or --change",
                 )
             })?;
-            let aimed = match Aim::parse(given)? {
-                Aim::Ref(reference) => {
-                    aim::check_seen(target, session, reference)?;
-                    Aim::Select(Selector::reference(reference))
-                }
-                other => other,
-            };
-            (aimed, "selector", given.to_owned())
+                let aimed = match Aim::parse(given)? {
+                    Aim::Ref(reference) => {
+                        aim::check_seen(target, session, reference)?;
+                        Aim::Select(Selector::reference(reference))
+                    }
+                    other => other,
+                };
+                (aimed, "selector", given.to_owned())
+            }
         }
     };
     // Attached and detached ask whether the replica holds the element, in

@@ -392,6 +392,14 @@ pub struct Get {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 #[serde(rename_all = "camelCase")]
 pub struct Wait {
+    /// Wait for any one of these nonempty texts (OR); visible/enabled states only.
+    #[serde(
+        default,
+        deserialize_with = "param::list",
+        skip_serializing_if = "Param::is_empty"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub any_text: Param<Vec<String>>,
     /// Wait this many milliseconds.
     #[serde(default, skip_serializing_if = "Param::is_none")]
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
@@ -478,6 +486,7 @@ pub struct Wait {
 impl Default for Wait {
     fn default() -> Self {
         Wait {
+            any_text: Param::default(),
             ms: Param::default(),
             settle: false,
             quiet: param::whole::<QUIET_MS>(),

@@ -252,8 +252,12 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
                 args.frames = wait.frames;
             } else if let Some(ms) = wait.ms {
                 args.ms = Some(ms).into();
-            } else if let Some(text) = &wait.text {
-                args.text = Some(text.clone());
+            } else if !wait.text.is_empty() {
+                if wait.text.len() == 1 {
+                    args.text = Some(wait.text[0].clone());
+                } else {
+                    args.any_text = wait.text.clone().into();
+                }
             } else if let Some(target) = &wait.target {
                 match target.parse::<u64>() {
                     Ok(ms) => args.ms = Some(ms).into(),

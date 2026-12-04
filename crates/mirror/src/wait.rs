@@ -13,6 +13,8 @@ use crate::verdict::Verdict;
 /// The elements a wait looks for: every field present must match.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selector {
+    /// Match any one of these contained texts, used for success-or-error waits.
+    pub any_text: Vec<String>,
     /// Explicit one-based occurrence in document order, without whole-text preference.
     pub ordinal: Option<usize>,
     /// Text the element's name or value contains, or is when `exact`.
@@ -62,6 +64,9 @@ impl fmt::Display for Selector {
     /// Such as `text "Welcome"`, `button with id login-submit` or `@e4`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut parts = Vec::new();
+        if !self.any_text.is_empty() {
+            parts.push(format!("any text {:?}", self.any_text));
+        }
         if let Some(index) = self.ordinal {
             parts.push(format!("occurrence {index}"));
         }
@@ -95,16 +100,22 @@ impl Selector {
         role: Role,
         element_ref: Option<Ref>,
     ) -> bool {
-        self.text.as_deref().is_none_or(|text| {
-            if self.exact {
-                name == text || value == Some(text)
-            } else {
-                name.contains(text) || value.is_some_and(|v| v.contains(text))
-            }
-        }) && self
-            .identifier
-            .as_deref()
-            .is_none_or(|id| identifier == Some(id))
+        (self.any_text.is_empty()
+            || self
+                .any_text
+                .iter()
+                .any(|text| name.contains(text) || value.is_some_and(|v| v.contains(text))))
+            && self.text.as_deref().is_none_or(|text| {
+                if self.exact {
+                    name == text || value == Some(text)
+                } else {
+                    name.contains(text) || value.is_some_and(|v| v.contains(text))
+                }
+            })
+            && self
+                .identifier
+                .as_deref()
+                .is_none_or(|id| identifier == Some(id))
             && self.role.is_none_or(|r| r == role)
             && self.reference.is_none_or(|r| element_ref == Some(r))
     }

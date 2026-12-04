@@ -540,7 +540,7 @@ fn ask(settings: &Settings, command: wire::Command) -> Option<Reply> {
 fn waits_on(wait: &args::WaitArgs) -> bool {
     !wait.settle
         && !wait.change
-        && (wait.text.is_some()
+        && (!wait.text.is_empty()
             || wait
                 .target
                 .as_ref()

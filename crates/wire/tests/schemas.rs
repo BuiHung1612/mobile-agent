@@ -91,7 +91,7 @@ const REQUESTS: [Expected; 20] = [
         schema: of::<wire::Wait>,
         parameters: &[
             "ms", "settle", "quiet", "treeOnly", "change", "frames", "text", "target", "state",
-            "timeout",
+            "timeout", "anyText",
         ],
         required: &[],
     },
