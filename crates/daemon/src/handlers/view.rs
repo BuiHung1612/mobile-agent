@@ -113,14 +113,20 @@ fn context_warning(
             .elements
             .iter()
             .filter(|e| e.name.trim().is_empty() && (e.actionable || e.role.is_interactive()))
+            .filter_map(|e| {
+                target
+                    .mirror
+                    .visibility(e.id)
+                    .and_then(|v| v.reachable)
+                    .map(|bounds| (e, bounds.center()))
+            })
             .collect();
-        for e in unnamed.iter().take(10) {
-            let point = e.bounds.center();
+        for (e, point) in unnamed.iter().take(10) {
             let reference = e
                 .reference
                 .map(|r| format!("@{r}"))
                 .unwrap_or_else(|| "no ref".into());
-            notes.push(format!("unnamed {} {reference}: center {:.2},{:.2} points; prefer its ref; coordinate taps require checking the current frame", e.role, point.x, point.y));
+            notes.push(format!("unnamed {} {reference}: reachable center {:.2},{:.2} points; prefer its ref; coordinate taps require checking the current frame", e.role, point.x, point.y));
         }
         if unnamed.len() > 10 {
             notes.push(format!(
