@@ -125,6 +125,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             wire::Command::Type(wire::TypeText {
                 text: Some(text),
                 target,
+                delay: typed.delay.into(),
                 timeout: typed.timeout.into(),
             })
         }

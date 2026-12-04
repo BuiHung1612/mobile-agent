@@ -2227,6 +2227,7 @@ fn typed(
 pub(super) fn type_text(target: &mut Attached, call: &Call, args: &::wire::TypeText) -> Outcome {
     let session = call.session.as_str();
     let text = text_param("type", args.text.as_deref())?;
+    let delay = super::bounded("delay", arg("delay", &args.delay)?.unwrap_or(0))?;
     // The field the keys go into, as the request names it, and the one the
     // read-back reads, with how warnings name it.
     let mut resolved = None;
@@ -2288,23 +2289,44 @@ pub(super) fn type_text(target: &mut Attached, call: &Call, args: &::wire::TypeT
         None => Default::default(),
     };
     let entering = Instant::now();
-    let outcome = target.mirror.act(&Action::Text {
-        text: text.clone(),
-        into,
-        method: TextMethod::KEYS,
-    })?;
+    let mut method = None;
+    if delay.is_zero() || text.is_empty() {
+        let outcome = target.mirror.act(&Action::Text {
+            text: text.clone(),
+            into,
+            method: TextMethod::KEYS,
+        })?;
+        if !outcome.accepted {
+            return Err(rejected(
+                "text; type takes a text field or the focused field",
+            ));
+        }
+        method = outcome.method;
+    } else {
+        for (index, character) in text.chars().enumerate() {
+            if index > 0 {
+                target.mirror.run_until(Instant::now() + delay)?;
+            }
+            // Focus once: OTP inputs may move focus or replace their node after every digit.
+            let outcome = target.mirror.act(&Action::Text {
+                text: character.to_string(),
+                into: (index == 0).then_some(into).flatten(),
+                method: TextMethod::KEYS,
+            })?;
+            if !outcome.accepted {
+                return Err(rejected(
+                    "text; type takes a text field or the focused field",
+                ));
+            }
+            method = outcome.method;
+        }
+    }
     let entered = Instant::now();
     let took = entered - entering;
-    if !outcome.accepted {
-        return Err(rejected(
-            "text; type takes a text field or the focused field",
-        ));
-    }
     let note = |read_back: Option<String>| match (warning.clone(), read_back) {
         (Some(warning), Some(read_back)) => Some(format!("{warning}; {read_back}")),
         (warning, read_back) => warning.or(read_back),
     };
-    let method = outcome.method;
     let Some((field, given)) = read.filter(|_| !text.is_empty()) else {
         let unread = (!text.is_empty()).then_some(NO_FOCUSED_FIELD);
         let warning = unread.map(|_| {
@@ -5813,6 +5835,35 @@ mod tests {
             line["target"] = field.into();
         }
         super::super::run_on(target, "default", &request(&line.to_string()))
+    }
+
+    #[test]
+    fn delayed_type_sends_each_character_once_and_preserves_the_focused_field() {
+        let (mut target, sent) = sliding("ios", Slide::AtOnce, Typing::Keys);
+        click_on(&mut target, "#login-username").unwrap();
+        sent.lock().unwrap().clear();
+        let success = super::super::run_on(
+            &mut target,
+            "default",
+            &request(
+                r##"{"action":"type","target":"#login-username","text":"123456","delay":20}"##,
+            ),
+        )
+        .unwrap();
+        assert_eq!(success.data["verified"], "text", "{}", success.data);
+        assert_eq!(held(&mut target, "#login-username"), "123456");
+        let entered = texts(&sent);
+        assert_eq!(
+            entered.iter().map(|(s, _)| s.as_str()).collect::<Vec<_>>(),
+            ["1", "2", "3", "4", "5", "6"]
+        );
+        assert!(entered.iter().skip(1).all(|(_, into)| into.is_none()));
+        let times = text_times(&sent);
+        assert!(
+            times
+                .windows(2)
+                .all(|t| t[1].duration_since(t[0]) >= Duration::from_millis(20))
+        );
     }
 
     /// Design D3 of real-app-fixes: on the demo pass `type example.com`

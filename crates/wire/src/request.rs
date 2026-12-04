@@ -601,6 +601,10 @@ pub struct Fill {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 pub struct TypeText {
+    /// Delay between characters in milliseconds; absent or zero sends one text event.
+    #[serde(default, skip_serializing_if = "Param::is_none")]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub delay: Param<Option<u64>>,
     /// The text to type.
     #[serde(
         default,

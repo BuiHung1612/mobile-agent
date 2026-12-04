@@ -543,6 +543,9 @@ pub struct TypeArgs {
     /// [TARGET] TEXT: the field as a ref or selector, then the text; without a field, the focused one
     #[arg(required = true, num_args = 1..=2, allow_hyphen_values = true, value_name = "ARGS")]
     pub args: Vec<String>,
+    /// Delay between characters, in milliseconds, for inputs that drop rapid keys
+    #[arg(long, value_name = "MS")]
+    pub delay: Option<u64>,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
     #[command(flatten)]
