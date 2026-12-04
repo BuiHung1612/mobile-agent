@@ -56,6 +56,7 @@ pub fn daemon_bin() -> PathBuf {
         cargo
             .args([
                 "build",
+                "-j2",
                 "--quiet",
                 "-p",
                 "mobipilot-daemon",
@@ -83,7 +84,15 @@ pub fn cli_bin() -> PathBuf {
             .expect("the server lives in a directory");
         let mut cargo = Command::new(env!("CARGO"));
         cargo
-            .args(["build", "--quiet", "-p", "mobipilot", "--bin", "mobipilot"])
+            .args([
+                "build",
+                "-j2",
+                "--quiet",
+                "-p",
+                "mobipilot",
+                "--bin",
+                "mobipilot",
+            ])
             .current_dir(env!("CARGO_MANIFEST_DIR"));
         if dir.file_name().is_some_and(|name| name == "release") {
             cargo.arg("--release");

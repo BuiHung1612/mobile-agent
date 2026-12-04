@@ -192,12 +192,10 @@ fn the_tools_list_in_both_eras_as_flat_objects_with_selector_session_and_device(
                 "{era}: {name} takes selector"
             );
         }
-        for name in ["fill"] {
-            assert!(
-                required(&tool(&tools, name)["inputSchema"]).contains(&"selector".to_owned()),
-                "{era}: {name} requires selector"
-            );
-        }
+        assert!(
+            required(&tool(&tools, "fill")["inputSchema"]).contains(&"selector".to_owned()),
+            "{era}: fill requires selector"
+        );
         let snapshot = properties(&tool(&tools, "snapshot")["inputSchema"]);
         for flag in ["interactive", "delta"] {
             assert_eq!(snapshot[flag]["default"], true, "{era}: snapshot {flag}");

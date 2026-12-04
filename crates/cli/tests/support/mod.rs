@@ -37,6 +37,7 @@ pub fn daemon_bin() -> PathBuf {
         cargo
             .args([
                 "build",
+                "-j2",
                 "--quiet",
                 "-p",
                 "mobipilot-daemon",
