@@ -275,6 +275,8 @@ Examples:
     Keyboard(KeyboardArgs),
     /// Click an explicitly named system-alert button; refuses when no system alert is present
     Alert(AlertArgs),
+    /// Grant/reset one app's iOS Simulator privacy permissions (may terminate the app)
+    Permission(PermissionArgs),
 
     /// Swipe the finger in a direction from the screen's center, or between two points
     #[command(after_help = "\
@@ -588,6 +590,15 @@ pub struct AlertArgs {
 pub enum AlertAction {
     Accept { label: String },
     Dismiss { label: String },
+}
+
+#[derive(Args, Debug)]
+pub struct PermissionArgs {
+    #[arg(value_parser = ["grant", "reset"])]
+    pub operation: String,
+    pub service: String,
+    /// Always required, including reset: never resets other apps
+    pub app: String,
 }
 
 #[derive(Args, Debug)]
