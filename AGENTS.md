@@ -25,7 +25,7 @@ The daemon remains shared to avoid multiplying connections and memory. Device se
 
 ## Text and keyboards
 
-- `fill TARGET TEXT` replaces; `type [TARGET] TEXT` appends. Read-back warnings, `verified=false` or missing verification are not a pass. A field that formats or filters text may correctly trigger `text_mismatch`; inspect it before continuing.
+- `fill TARGET TEXT` replaces; `type [TARGET] TEXT` enters keys at the caret and replaces selected text; it appends only when the caret is at the end. Read-back warnings, `verified=false` or missing verification are not a pass. A field that formats or filters text may correctly trigger `text_mismatch`; inspect it before continuing.
 - `type --delay 80 123456` paces keys. `type --verify-each TARGET 123456` checks every prefix and retries one character only when the previous prefix is unchanged. It requires an exposed, unmasked field value; hidden OTP fields or fields without a readable initial value are rejected before text entry. It stops before later characters on an unverifiable result. It is not a general OTP recovery guarantee.
 - `keyboard status` prints `visible`/`hidden`. `keyboard hide` (`dismiss`) sends Android Back or iOS Escape only when a keyboard is detected, then checks it disappeared. It never sends Return, which could submit a form. If the keyboard remains, use the app's explicit close control.
 - Long/Unicode fill may use the clipboard on iOS and show the paste banner. US-keyboard `type` cannot synthesize arbitrary Unicode. Do not replace working Unicode paste with guessed key presses.
