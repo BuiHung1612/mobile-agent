@@ -352,6 +352,7 @@ mod tests {
     /// The settings `global` gives, without a settings file.
     fn settings(global: &crate::args::Global) -> Settings {
         Settings {
+            auto_session: global.session.is_none(),
             trace: global.trace.clone(),
             json: global.json,
             session: global

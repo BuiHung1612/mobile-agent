@@ -110,11 +110,11 @@ fn parse(argv: &[String], batch: &Settings) -> Result<(Command, Settings), Failu
         && let Some(session) = cli.global.session.clone()
     {
         settings.session = session;
+        settings.auto_session = false;
     }
     if own("device") {
-        let automatic = settings.session == crate::default_session(settings.device.as_deref());
         settings.device = cli.global.device.clone();
-        if automatic && !own("session") {
+        if settings.auto_session {
             settings.session = crate::default_session(settings.device.as_deref());
         }
     }

@@ -229,6 +229,8 @@ fn doctor_command(settings: &Settings) -> i32 {
 /// What a command runs with once flags, environment and config are merged.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
+    /// Whether device changes in a batch should derive a new session name.
+    pub auto_session: bool,
     pub trace: Option<std::path::PathBuf>,
     pub json: bool,
     pub session: String,
@@ -317,7 +319,9 @@ pub fn run(args: Vec<OsString>) -> i32 {
         }
     };
     let device = global.device.clone().or(config.device.clone());
+    let auto_session = global.session.is_none() && config.session.is_none();
     let settings = Settings {
+        auto_session,
         trace: global.trace.clone(),
         json: global.json || config.json.unwrap_or(false),
         session: global

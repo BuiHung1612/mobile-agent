@@ -36,6 +36,27 @@ fn explicit_devices_have_independent_default_sessions_and_explicit_sessions_stil
     );
 }
 
+#[test]
+fn an_explicit_default_session_on_a_batch_is_not_replaced_by_device_defaults() {
+    let env = TestEnv::start("android:A,android:B");
+    env.cli(&[
+        "--session",
+        "default",
+        "batch",
+        &format!("open {APP} --device A"),
+        &format!("open {APP} --device B"),
+    ])
+    .ok();
+    let status = env.cli(&["--json", "status"]).ok().json();
+    assert!(
+        status["data"]["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t["claimedBy"] == "default")
+    );
+}
+
 fn candidate_ids(reply: &Value) -> Vec<String> {
     reply["data"]["candidates"]
         .as_array()
