@@ -101,7 +101,8 @@ pub enum MirrorError {
     Offscreen { reference: Ref },
     /// A wait timed out; the summary shows the screen it saw last.
     WaitTimeout {
-        selector: Selector,
+        // OR/index selectors should not enlarge every successful Result's stack footprint.
+        selector: Box<Selector>,
         condition: Condition,
         waited: Duration,
         summary: Box<SnapshotSummary>,

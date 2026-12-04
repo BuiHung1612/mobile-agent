@@ -1606,7 +1606,7 @@ impl Mirror {
             if now >= deadline {
                 let summary = self.summary()?;
                 return Err(MirrorError::WaitTimeout {
-                    selector: selector.clone(),
+                    selector: Box::new(selector.clone()),
                     condition,
                     waited: now - start,
                     summary: Box::new(summary),
