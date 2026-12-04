@@ -104,7 +104,15 @@ const REQUESTS: [Expected; 20] = [
     Expected {
         action: "click",
         schema: of::<wire::Click>,
-        parameters: &["target", "x", "y", "hold", "timeout", "pixels"],
+        parameters: &[
+            "target",
+            "x",
+            "y",
+            "hold",
+            "timeout",
+            "pixels",
+            "expectTransient",
+        ],
         required: &[],
     },
     Expected {

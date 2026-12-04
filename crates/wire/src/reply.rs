@@ -613,6 +613,9 @@ pub struct Points {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Click {
+    /// True when expectTransient was observed after the tap and before settling.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transient_verified: Option<bool>,
     /// The element or point as the request gave it.
     pub clicked: String,
     #[serde(rename = "ref")]

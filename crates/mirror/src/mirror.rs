@@ -1631,6 +1631,14 @@ impl Mirror {
     /// tap reaches when it can (rn-app-fixes, design D53). Among those, for
     /// a text the element's need only contain, the first whose text is the
     /// whole text comes before the rest ([`Selector::whole`]).
+    /// Observe text before a transient can disappear during action settling.
+    pub fn text_visible(&mut self, text: &str) -> Result<bool, MirrorError> {
+        self.pump()?;
+        Ok(self
+            .first_match(&Selector::text(text), Condition::Appear)
+            .is_some())
+    }
+
     fn first_match(&self, selector: &Selector, condition: Condition) -> Option<Element> {
         let view = View::build(&self.replica);
         let held = matches!(condition, Condition::Attached | Condition::Detached);

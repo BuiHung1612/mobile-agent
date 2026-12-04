@@ -526,6 +526,9 @@ const SELECTOR_TIMEOUT: &str = "Longest wait for a selector's element, in ms [de
 
 #[derive(Args, Debug)]
 pub struct ClickArgs {
+    /// Observe text appearing after dispatch, before it can vanish during settle (up to 3s)
+    #[arg(long, value_name = "TEXT")]
+    pub expect_transient: Option<String>,
     /// A ref (@e3, ref=e3, e3), a selector (#id, text=..., text==..., role=...) or x and y in device points
     #[arg(required_unless_present_any = ["points", "pixels"], num_args = 1..=2, value_name = "TARGET")]
     pub target: Vec<String>,

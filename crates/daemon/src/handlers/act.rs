@@ -194,6 +194,7 @@ const EDGE: f64 = 0.5;
 
 /// What a tap set off, from the moment of its dispatch.
 struct Spans {
+    transient_seen: bool,
     dispatch: Duration,
     /// To the capture of the first frame whose hash changed.
     frame_change: Option<Duration>,
@@ -220,14 +221,18 @@ fn watch(
     revision: u64,
     dispatch: Duration,
     fresh: bool,
+    transient: Option<&str>,
 ) -> Spans {
-    let (first_wait, max) = if fresh {
+    let (first_wait, mut max) = if fresh {
         (FRESH_FIRST_CHANGE, FRESH_WATCH_MAX)
     } else if target.info.class == TargetClass::Simulator {
         (DEFAULT_QUIET_WINDOW + SIMULATOR_FIRST_CHANGE, WATCH_MAX)
     } else {
         (DEFAULT_QUIET_WINDOW, WATCH_MAX)
     };
+    if transient.is_some() {
+        max = Duration::from_secs(3);
+    }
     let first_frame_change =
         |target: &Attached| target.mirror.frame_changes_since(start).first().copied();
     let tree_delta = |target: &Attached| {
@@ -239,11 +244,23 @@ fn watch(
             .map(|delta| delta.at)
     };
     let mut problem = None;
+    let mut transient_seen = false;
     let (frame, tree) = loop {
         target.mirror.drain();
         let frame = first_frame_change(target);
         let tree = tree_delta(target);
-        if tree.is_some() && (frame.is_some() || !target.frames) {
+        if let Some(text) = transient {
+            match target.mirror.text_visible(text) {
+                Ok(seen) => transient_seen |= seen,
+                Err(error) => {
+                    problem = Some(error);
+                    break (frame, tree);
+                }
+            }
+        }
+        if transient_seen
+            || (transient.is_none() && tree.is_some() && (frame.is_some() || !target.frames))
+        {
             break (frame, tree);
         }
         let now = Instant::now();
@@ -261,7 +278,7 @@ fn watch(
             None => start + first_wait,
         };
         let deadline = start + max;
-        if now >= quiet_until || now >= deadline {
+        if (transient.is_none() && now >= quiet_until) || now >= deadline {
             break (frame, tree);
         }
         if let Err(error) = target.mirror.run_until((now + WATCH_SLICE).min(deadline)) {
@@ -286,6 +303,7 @@ fn watch(
     };
     let span = |at: Option<Instant>| at.map(|at| at.saturating_duration_since(start));
     Spans {
+        transient_seen,
         dispatch,
         frame_change: span(frame),
         tree_delta: span(tree),
@@ -528,6 +546,14 @@ fn switch_control(target: &mut Attached, element: &Element) -> Result<Option<Ele
 pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) -> Outcome {
     let session = call.session.as_str();
     let hold = arg("hold", &args.hold)?.map(Duration::from_millis);
+    if let Some(text) = args.expect_transient.as_deref() {
+        if text.is_empty() || target.mirror.text_visible(text)? {
+            return Err(Failure::new(
+                code::INVALID_ARGUMENT,
+                "--expect-transient needs nonempty text absent before the tap; nothing was tapped",
+            ));
+        }
+    }
     let (mut aimed, reference, clicked, found, resolved) = match (
         arg("x", &args.x)?,
         arg("y", &args.y)?,
@@ -620,7 +646,17 @@ pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) ->
         .as_ref()
         .and_then(|notes| notes.activation_wait())
         .is_some();
-    let spans = watch(target, started, revision, dispatch, fresh);
+    let spans = watch(
+        target,
+        started,
+        revision,
+        dispatch,
+        fresh,
+        args.expect_transient.as_deref(),
+    );
+    if args.expect_transient.is_some() && !spans.transient_seen {
+        return Err(Failure::new("expectation_failed", "the tap was dispatched, but transient text was not observed within 3000ms; inspect the app before retrying").with_data(json!({"accepted": true})));
+    }
     let mut data = Map::new();
     data.insert("clicked".into(), clicked.as_str().into());
     data.insert("ref".into(), reference_json(reference));
@@ -628,6 +664,9 @@ pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) ->
     data.insert("x".into(), point.x.into());
     data.insert("y".into(), point.y.into());
     data.insert("accepted".into(), outcome.accepted.into());
+    if args.expect_transient.is_some() {
+        data.insert("transientVerified".into(), true.into());
+    }
     data.insert("dispatchMs".into(), millis(spans.dispatch).into());
     // Absent, not zero, when the signal never came or the target has none.
     if let Some(frame) = spans.frame_change {

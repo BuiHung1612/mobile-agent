@@ -558,6 +558,15 @@ impl Default for Screenshot {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 pub struct Click {
+    /// Observe this text after dispatch before settling, up to three seconds; must be absent before the tap.
+    #[serde(
+        rename = "expectTransient",
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub expect_transient: Option<String>,
     /// Interpret x/y in the session's last screenshot pixels, not device points.
     #[serde(
         default,

@@ -89,6 +89,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
         }),
         Command::Click(click) => {
             let mut args = wire::Click {
+                expect_transient: click.expect_transient.clone(),
                 hold: click.hold.into(),
                 timeout: click.timeout.into(),
                 ..wire::Click::default()
