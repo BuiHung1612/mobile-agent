@@ -206,6 +206,8 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             } else if wait.change {
                 args.change = true;
                 args.frames = wait.frames;
+            } else if let Some(ms) = wait.ms {
+                args.ms = Some(ms).into();
             } else if let Some(text) = &wait.text {
                 args.text = Some(text.clone());
             } else if let Some(target) = &wait.target {
@@ -382,5 +384,24 @@ mod tests {
         for text in ["hello", "e", "else", "3"] {
             assert!(!looks_like_ref(text), "{text}");
         }
+    }
+
+    #[test]
+    fn wait_duration_aliases_send_the_same_request() {
+        for argv in [
+            vec!["wait", "1500"],
+            vec!["wait", "--ms", "1500"],
+            vec!["sleep", "1500"],
+        ] {
+            let cli = Cli::try_parse_from(std::iter::once("mobipilot").chain(argv)).unwrap();
+            let command = build(&cli.command, Path::new("/work")).unwrap();
+            assert_eq!(
+                serde_json::to_value(command).unwrap(),
+                serde_json::json!({"action": "wait", "ms": 1500})
+            );
+        }
+        assert!(
+            Cli::try_parse_from(["mobipilot", "wait", "--ms", "1", "--text", "Ready"]).is_err()
+        );
     }
 }

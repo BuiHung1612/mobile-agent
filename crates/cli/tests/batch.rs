@@ -15,6 +15,23 @@ fn on_launcher(env: &TestEnv) -> bool {
 }
 
 #[test]
+fn duration_aliases_work_inside_a_batch() {
+    let env = TestEnv::start("android");
+    let run = env
+        .cli(&["--json", "batch", "wait --ms 1", "sleep 1", "snapshot -i"])
+        .ok();
+    let results = run.json();
+    assert_eq!(results.as_array().unwrap().len(), 3);
+    assert!(
+        results
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["success"] == true)
+    );
+}
+
+#[test]
 fn a_bailing_batch_stops_after_the_failing_second_command() {
     let env = TestEnv::start("android");
     let run = env

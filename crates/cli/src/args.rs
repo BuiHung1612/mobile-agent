@@ -356,6 +356,7 @@ Examples:
   mobipilot wait --text 'Welcome' --timeout 5000
   mobipilot wait --text 'Loading' --gone
   mobipilot wait 500")]
+    #[command(alias = "sleep")]
     Wait(WaitArgs),
 
     /// Read an element's text, value or bounds
@@ -602,6 +603,9 @@ pub struct ScreenshotArgs {
 pub struct WaitArgs {
     /// An element (a ref or a selector) or a number of milliseconds
     pub target: Option<String>,
+    /// Wait for this many milliseconds (also: wait MS or sleep MS)
+    #[arg(long, value_name = "MS", conflicts_with_all = ["target", "text", "settle", "change", "state", "gone"])]
+    pub ms: Option<u64>,
     /// Wait for an element whose name or value contains this text
     #[arg(long, conflicts_with = "target")]
     pub text: Option<String>,
