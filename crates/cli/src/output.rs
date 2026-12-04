@@ -9,6 +9,47 @@ use serde_json::{Map, Value};
 
 use crate::client::Reply;
 
+fn error_hint(code: Option<&str>) -> &'static str {
+    match code.unwrap_or_default() {
+        "stale_ref" | "unknown_ref" | "element_changed" => {
+            "Take snapshot -i and use its current ref or a stable #id; do not reuse the old ref."
+        }
+        "element_covered" | "covered_by_keyboard" => {
+            "Inspect the overlay in snapshot -i; use keyboard hide if appropriate, or act on the visible dialog first."
+        }
+        "ambiguous_match" => {
+            "Choose a candidate ref, #id, role=... text=..., or an explicit nth=N selector."
+        }
+        "element_not_found" | "wait_timeout" => {
+            "Check the expected text in snapshot; use repeated wait --text flags for success-or-error outcomes."
+        }
+        "text_mismatch" => {
+            "Inspect the field before typing more; later characters may not have been sent. Avoid blindly replaying the whole input."
+        }
+        "target_claimed" => {
+            "Use your own device/session consistently; close --keep from the owning session before an intentional handoff."
+        }
+        "no_target" | "target_not_found" | "ambiguous_target" => {
+            "Run devices and pass one explicit --device ID."
+        }
+        "no_system_alert" => {
+            "Take snapshot -i; only use alert with an explicitly visible system-dialog button label."
+        }
+        "keyboard_still_visible" => {
+            "Inspect the keyboard and use the app's explicit close control; Return may submit the form."
+        }
+        "invalid_argument" | "unknown_command" => {
+            "Run help <command> and check required arguments, units and quoting."
+        }
+        "permission_failed" => {
+            "Check the explicit Simulator UDID, bundle identifier and supported simctl privacy service."
+        }
+        _ => {
+            "Inspect the error and current snapshot before retrying; an input may already have reached the app."
+        }
+    }
+}
+
 /// The reply as one JSON line, fields in agent-browser's order.
 pub fn json_line(reply: &Reply) -> String {
     let text = |value: &Option<String>| {
@@ -28,6 +69,13 @@ pub fn json_line(reply: &Reply) -> String {
     if reply.warning.is_some() {
         let _ = write!(line, ",\"warning\":{}", text(&reply.warning));
     }
+    if !reply.success {
+        let _ = write!(
+            line,
+            ",\"hint\":{}",
+            Value::from(error_hint(reply.code.as_deref()))
+        );
+    }
     line.push('}');
     line
 }
@@ -42,6 +90,7 @@ pub fn human(action: &str, reply: &Reply) -> (String, String) {
             "✗ {}",
             reply.error.as_deref().unwrap_or("unknown error")
         );
+        let _ = writeln!(err, "Next: {}", error_hint(reply.code.as_deref()));
     } else {
         human_success(action, &reply.data, &mut out);
         if let Some(after) = reply.data.get("after").filter(|a| a.is_object()) {
@@ -765,7 +814,7 @@ mod tests {
         };
         assert_eq!(
             json_line(&failed),
-            r#"{"success":false,"data":null,"error":"gone","code":"stale_ref","warning":"careful"}"#
+            r#"{"success":false,"data":null,"error":"gone","code":"stale_ref","warning":"careful","hint":"Take snapshot -i and use its current ref or a stable #id; do not reuse the old ref."}"#
         );
     }
 
@@ -864,7 +913,7 @@ mod tests {
         };
         assert_eq!(
             human("click", &failed),
-            (String::new(), "✗ gone\n".to_owned())
+            (String::new(), "✗ gone\nNext: Take snapshot -i and use its current ref or a stable #id; do not reuse the old ref.\n".to_owned())
         );
     }
 
