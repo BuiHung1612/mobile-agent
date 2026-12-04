@@ -208,6 +208,13 @@ pub(super) fn get(target: &mut Attached, call: &Call, args: &::wire::Get) -> Out
     if what == "page" {
         return page(target);
     }
+    if what == "keyboard" {
+        target.catch_up()?;
+        let visible = super::act::keyboard_up(target)?;
+        return Ok(Success::new(
+            json!({"value": if visible { "visible" } else { "hidden" }}),
+        ));
+    }
     let given = needed("get", "target", &args.target)?;
     let aim = Aim::parse(given)?;
     let (data, resolved) = match what {

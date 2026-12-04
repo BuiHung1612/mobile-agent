@@ -1481,7 +1481,7 @@ const KEYBOARD_SLICE: Duration = Duration::from_millis(10);
 /// Whether the replica shows a keyboard's window over the screen: an
 /// input-method window that cuts what a stroke may go through
 /// (`Mirror::uncovered`), as one does that shows what the keyboard draws.
-fn keyboard_up(target: &mut Attached) -> Result<bool, Failure> {
+pub(super) fn keyboard_up(target: &mut Attached) -> Result<bool, Failure> {
     let screen = screen(target)?;
     Ok(target.mirror.uncovered(screen, None).keyboard)
 }
@@ -2370,13 +2370,41 @@ pub(super) fn type_text(target: &mut Attached, call: &Call, args: &::wire::TypeT
 
 pub(super) fn press(target: &mut Attached, _call: &Call, args: &::wire::Press) -> Outcome {
     let key = needed("press", "key", &args.key)?;
-    let code = keys::resolve(target.info.platform, key)?;
+    let hiding = key == "HideKeyboard";
+    if hiding {
+        target.catch_up()?;
+        if !keyboard_up(target)? {
+            return Ok(Success::new(json!({"pressed": key})));
+        }
+    }
+    let actual = if hiding {
+        if target.info.platform == Platform::Android {
+            "Back"
+        } else {
+            "Escape"
+        }
+    } else {
+        key
+    };
+    let code = keys::resolve(target.info.platform, actual)?;
     let outcome = target.mirror.act(&Action::Key {
         code: code.code,
         meta: code.meta,
     })?;
     if !outcome.accepted {
         return Err(rejected("key"));
+    }
+    if hiding {
+        target
+            .mirror
+            .run_until(Instant::now() + Duration::from_millis(150))?;
+        target.mirror.reread_now()?;
+        if keyboard_up(target)? {
+            return Err(Failure::new(
+                "keyboard_still_visible",
+                "the keyboard did not hide; inspect snapshot -i and use the app's explicit close control; no Return/submit key was sent",
+            ));
+        }
     }
     Ok(Success::new(
         json!({"pressed": key, "code": code.code, "meta": code.meta}),

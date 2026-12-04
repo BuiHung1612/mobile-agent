@@ -132,6 +132,15 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
         Command::Press(press) => wire::Command::Press(wire::Press {
             key: press.key.clone(),
         }),
+        Command::Keyboard(keyboard) => match keyboard.action {
+            crate::args::KeyboardAction::Status => wire::Command::Get(wire::Get {
+                what: "keyboard".into(),
+                ..wire::Get::default()
+            }),
+            crate::args::KeyboardAction::Hide => wire::Command::Press(wire::Press {
+                key: "HideKeyboard".into(),
+            }),
+        },
         Command::Swipe(swipe) => {
             let mut args = wire::Swipe::default();
             match swipe.args.as_slice() {

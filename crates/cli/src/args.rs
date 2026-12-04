@@ -271,6 +271,9 @@ Examples:
     )]
     Press(PressArgs),
 
+    /// Inspect or dismiss the on-screen keyboard without submitting a form
+    Keyboard(KeyboardArgs),
+
     /// Swipe the finger in a direction from the screen's center, or between two points
     #[command(after_help = "\
 The direction is the finger's: swipe up moves the content up and shows what is below.
@@ -558,6 +561,19 @@ pub struct PressArgs {
     pub key: String,
     #[command(flatten)]
     pub after: After,
+}
+
+#[derive(Args, Debug)]
+pub struct KeyboardArgs {
+    #[command(subcommand)]
+    pub action: KeyboardAction,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum KeyboardAction {
+    Status,
+    #[command(alias = "dismiss")]
+    Hide,
 }
 
 #[derive(Args, Debug)]
