@@ -2,6 +2,14 @@
 
 The current binaries are `mobipilot` and `mobipilot-daemon`; environment variables use `MOBIPILOT_*`. Old wrappers that point at `mobile-agent` binaries do not test this checkout.
 
+## New machine: install and run
+
+No wrapper is needed; wrappers were only local scaffolding.
+
+- Install: `scripts/install.sh` puts `mobipilot`, `mobipilot-daemon` and `mobipilot-mcp` in `~/.local/bin` (needs a published release; until one exists, build with the section below and put `target/release` on `PATH`). The CLI finds the daemon beside itself, so `MOBIPILOT_DAEMON_BIN` is unnecessary.
+- Run: `mobipilot devices`, then `mobipilot --device <UDID> snapshot -i`.
+- Parallel agents, one device each: always pass the exact `--device`; device sessions already isolate refs, claims and cancel. For crash isolation too, give each agent its own daemon: `export MOBIPILOT_SOCKET_DIR=/tmp/mp-<agent>` once in that agent's shell.
+
 ## Build and verify
 
 - Use `cargo ... -j2`, one build at a time on a shared host.
