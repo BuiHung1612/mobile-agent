@@ -32,7 +32,7 @@ Refs
 Selectors
   Where a ref goes, a selector works too: #login-submit (test id),
   text=Sign in (name or value contains it), text==Row 1 (the whole name
-  or value), role=switch, or bare text. A selector waits up to the timeout
+  or value), role=switch, role=textbox text=Email, or bare text. A selector waits up to the timeout
   for a match, in view or not; a match that is covered or out of view is
   refused at once, as its ref would be. Refs never wait.
 
@@ -41,7 +41,7 @@ Acting
   click @e4 --hold 800        long press
   fill @e2 agent              replace a field's text, then read it back; keys
                               it took wrong go in again whole; a warning says so
-  type @e2 ' smith'           add key events; without a ref, the focused field
+  type @e2 ' smith'           add key events; --delay 80 paces characters; without a ref, focused field
   press Enter | Back | Home   keys; join modifiers with +, as Control+a
   scroll down 600             move the content; -s @e7 scrolls inside @e7;
                               strokes keep off the keyboard and system bars;
@@ -78,7 +78,7 @@ Waiting
   wait --text Welcome         until an element shows it, then lists the screen
                               (--no-delta: alone); --gone waits for it to leave
   wait '#spinner' --state hidden   until it is off screen; also visible,
-                              enabled, attached or detached; wait 500: ms
+                              enabled, attached or detached; wait 500 / wait --ms 500 / sleep 500: ms
   click waits for its tap's first effect up to 1 s; wait --change gets one that
   may still be arriving or came already; wait --settle within 1 s of an action
   waits for its effect first, else says nothing changed within 1 s of it. Waits
@@ -105,7 +105,7 @@ Targets, sessions and batch
   --session NAME keeps target claims and refs apart. A target that another
   session holds is refused with target_claimed, unless you pass --force.
   close --keep frees the target, the app running. cancel ends your session's
-  command in flight (a wait). batch 'click @e3 --expect Cart' 'click @e9' runs
+  command in flight (a wait); --device limits its scope. batch 'click @e3 --expect Cart' 'click @e9' runs
   steps in order; --expect TEXT or --expect-gone TEXT checks the settled screen,
   else expectation_failed and the screen stop it; --bail stops at any failure.
 
