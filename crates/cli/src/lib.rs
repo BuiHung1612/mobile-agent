@@ -12,6 +12,7 @@ pub mod doctor;
 pub mod output;
 mod privacy;
 pub mod request;
+mod trace;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -228,6 +229,7 @@ fn doctor_command(settings: &Settings) -> i32 {
 /// What a command runs with once flags, environment and config are merged.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
+    pub trace: Option<std::path::PathBuf>,
     pub json: bool,
     pub session: String,
     pub platform: Option<String>,
@@ -246,6 +248,7 @@ pub(crate) fn default_session(device: Option<&str>) -> String {
 
 /// Runs one command against the daemon: its action and the reply.
 pub(crate) fn execute(command: &args::Command, settings: &Settings, cwd: &Path) -> (String, Reply) {
+    let started = std::time::Instant::now();
     let request = match request::request(command, settings, cwd, client::request_id()) {
         Ok(request) => request,
         Err(failure) => return (String::new(), Reply::failed(failure)),
@@ -254,7 +257,26 @@ pub(crate) fn execute(command: &args::Command, settings: &Settings, cwd: &Path) 
     let reply =
         client::call(&settings.endpoint, &request::line(&request)).unwrap_or_else(Reply::failed);
     let strict = matches!(command, args::Command::Wait(wait) if wait.strict);
-    (action, if strict { strictly(reply) } else { reply })
+    let mut reply = if strict { strictly(reply) } else { reply };
+    if let Some(path) = &settings.trace {
+        if let Err(error) = trace::append(
+            &cwd.join(path),
+            &action,
+            settings,
+            started.elapsed(),
+            &reply,
+        ) {
+            let note = format!(
+                "trace append failed: {error}; the command already ran, do not retry it merely to recover the trace"
+            );
+            reply.warning = Some(
+                reply
+                    .warning
+                    .map_or_else(|| note.clone(), |w| format!("{w}; {note}")),
+            );
+        }
+    }
+    (action, reply)
 }
 
 /// The reply of `wait --settle --strict` (pass-4-fixes, design D4): a
@@ -296,6 +318,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
     };
     let device = global.device.clone().or(config.device.clone());
     let settings = Settings {
+        trace: global.trace.clone(),
         json: global.json || config.json.unwrap_or(false),
         session: global
             .session

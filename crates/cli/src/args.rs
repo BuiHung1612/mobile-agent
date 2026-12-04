@@ -37,6 +37,9 @@ pub struct Cli {
 /// Flags every command takes.
 #[derive(Args, Debug, Clone, Default)]
 pub struct Global {
+    /// Append redacted daemon-request timings and outcomes as JSONL (never inputs or screen contents)
+    #[arg(long, global = true, value_name = "PATH")]
+    pub trace: Option<PathBuf>,
     /// Print one JSON object: {success, data, error}, plus code and warning when set
     #[arg(long, global = true, help_heading = "Global Options", env = "MOBIPILOT_JSON", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub json: bool,

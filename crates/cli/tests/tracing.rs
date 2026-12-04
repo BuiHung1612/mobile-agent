@@ -1,0 +1,48 @@
+mod support;
+use support::{APP, TestEnv};
+
+#[test]
+fn tracing_appends_outcomes_but_never_input_values_or_screen_contents() {
+    let env = TestEnv::start("android");
+    env.cli(&["open", APP]).ok();
+    let path = env.path().join("trace.jsonl");
+    env.cli(&[
+        "--trace",
+        path.to_str().unwrap(),
+        "fill",
+        "#login-password",
+        "NEVER_RECORD_THIS_SECRET",
+    ])
+    .ok();
+    env.cli(&[
+        "--trace",
+        path.to_str().unwrap(),
+        "--default-timeout",
+        "1",
+        "click",
+        "#missing",
+    ])
+    .failed();
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(!text.contains("NEVER_RECORD_THIS_SECRET"));
+    assert!(!text.contains("login-password"));
+    let records: Vec<serde_json::Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert!(
+        records
+            .iter()
+            .any(|r| r["command"] == "fill" && r["success"] == true)
+    );
+    assert!(
+        records
+            .iter()
+            .any(|r| r["command"] == "click" && r["success"] == false)
+    );
+    assert!(
+        records
+            .iter()
+            .all(|r| r["elapsed_ms"].as_f64().is_some_and(|ms| ms >= 0.0))
+    );
+}
