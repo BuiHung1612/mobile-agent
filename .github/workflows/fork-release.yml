@@ -100,7 +100,7 @@ jobs:
         run: |
           name="mobipilot-$TARGET"
           mkdir -p "dist/$name"
-          cp target/$TARGET/release/{mobipilot,mobipilot-daemon,mobipilot-mcp} THIRD-PARTY-NOTICES.md "dist/$name/"
+          cp "target/$TARGET/release"/{mobipilot,mobipilot-daemon,mobipilot-mcp} THIRD-PARTY-NOTICES.md "dist/$name/"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
       - name: Publish the release
