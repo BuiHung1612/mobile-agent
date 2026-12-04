@@ -1060,6 +1060,37 @@ impl Tree for SimulatorDriver {
     }
 }
 
+impl Web for SimulatorDriver {
+    fn page_text(&self, target: &str) -> Result<PageText> {
+        let udid = self.device(target)?.info()?.udid;
+        let output = std::process::Command::new("xcrun")
+            .args([
+                "simctl",
+                "spawn",
+                &udid,
+                "launchctl",
+                "getenv",
+                "RWI_LISTEN_SOCKET",
+            ])
+            .output()
+            .map_err(|error| Error::Io {
+                what: "asking the Simulator for its Web Inspector socket".into(),
+                reason: error.to_string(),
+            })?;
+        let socket = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        if socket.is_empty() {
+            return Err(Error::Io {
+                what: "finding the Simulator's Web Inspector".into(),
+                reason: "launchd names no RWI_LISTEN_SOCKET: the device is not booted".into(),
+            });
+        }
+        crate::web::read_page(std::path::Path::new(&socket), PAGE_WITHIN)
+    }
+}
+
+/// How long a read of the page in front may take.
+const PAGE_WITHIN: Duration = Duration::from_secs(10);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1262,34 +1293,3 @@ mod tests {
         )));
     }
 }
-
-impl Web for SimulatorDriver {
-    fn page_text(&self, target: &str) -> Result<PageText> {
-        let udid = self.device(target)?.info()?.udid;
-        let output = std::process::Command::new("xcrun")
-            .args([
-                "simctl",
-                "spawn",
-                &udid,
-                "launchctl",
-                "getenv",
-                "RWI_LISTEN_SOCKET",
-            ])
-            .output()
-            .map_err(|error| Error::Io {
-                what: "asking the Simulator for its Web Inspector socket".into(),
-                reason: error.to_string(),
-            })?;
-        let socket = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-        if socket.is_empty() {
-            return Err(Error::Io {
-                what: "finding the Simulator's Web Inspector".into(),
-                reason: "launchd names no RWI_LISTEN_SOCKET: the device is not booted".into(),
-            });
-        }
-        crate::web::read_page(std::path::Path::new(&socket), PAGE_WITHIN)
-    }
-}
-
-/// How long a read of the page in front may take.
-const PAGE_WITHIN: Duration = Duration::from_secs(10);
