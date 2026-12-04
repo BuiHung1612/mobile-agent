@@ -118,14 +118,32 @@ impl Aim {
             return Ok(Aim::Exact(text.to_owned()));
         }
         if let Some(name) = trimmed.strip_prefix("role=") {
+            let (name, text) = name
+                .split_once(' ')
+                .map_or((name, None), |(role, rest)| (role, Some(rest.trim())));
             let role = ROLES
                 .into_iter()
                 .find(|role| role.as_str() == name)
                 .ok_or_else(|| invalid("a role"))?;
-            return Ok(Aim::Select(Selector {
+            let mut selector = Selector {
                 role: Some(role),
                 ..Selector::default()
-            }));
+            };
+            if let Some(text) = text {
+                let (text, exact) = if let Some(text) = text.strip_prefix("text==") {
+                    (text, true)
+                } else if let Some(text) = text.strip_prefix("text=") {
+                    (text, false)
+                } else {
+                    return Err(invalid("a role followed by text=... or text==..."));
+                };
+                if text.is_empty() {
+                    return Err(invalid("a nonempty text"));
+                }
+                selector.text = Some(text.to_owned());
+                selector.exact = exact;
+            }
+            return Ok(Aim::Select(selector));
         }
         let text = trimmed.strip_prefix("text=").unwrap_or(trimmed);
         if text.is_empty() {
@@ -1199,6 +1217,25 @@ mod tests {
             Aim::parse("text=Row 1").unwrap(),
             Aim::Select(Selector::text("Row 1"))
         );
+    }
+
+    #[test]
+    fn a_role_can_be_narrowed_by_contained_or_exact_text() {
+        assert_eq!(
+            Aim::parse("role=textbox text=Email").unwrap(),
+            Aim::Select(Selector::text("Email").with_role(Role::Textbox))
+        );
+        assert_eq!(
+            Aim::parse("role=button text==Allow").unwrap(),
+            Aim::Select(Selector {
+                role: Some(Role::Button),
+                text: Some("Allow".into()),
+                exact: true,
+                ..Selector::default()
+            })
+        );
+        assert!(Aim::parse("role=button text=").is_err());
+        assert!(Aim::parse("role=button unknown=Allow").is_err());
     }
 
     #[test]
