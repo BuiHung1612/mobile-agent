@@ -256,8 +256,9 @@ pub(crate) fn execute(command: &args::Command, settings: &Settings, cwd: &Path) 
         Err(failure) => return (String::new(), Reply::failed(failure)),
     };
     let action = request.command.action().to_owned();
-    let reply =
-        client::call(&settings.endpoint, &request::line(&request)).unwrap_or_else(Reply::failed);
+    let reply = snapshot_retry(&action, || {
+        client::call(&settings.endpoint, &request::line(&request)).unwrap_or_else(Reply::failed)
+    });
     let strict = matches!(command, args::Command::Wait(wait) if wait.strict);
     let mut reply = if strict { strictly(reply) } else { reply };
     if let Some(path) = &settings.trace {
@@ -279,6 +280,26 @@ pub(crate) fn execute(command: &args::Command, settings: &Settings, cwd: &Path) 
         }
     }
     (action, reply)
+}
+
+fn snapshot_retry(action: &str, mut call: impl FnMut() -> Reply) -> Reply {
+    let reply = call();
+    let transient = matches!(
+        reply.code.as_deref(),
+        Some("no_foreground" | "foreground_changed" | "snapshot_failed" | "busy")
+    );
+    if reply.success || !matches!(action, "snapshot" | "diff_snapshot") || !transient {
+        return reply;
+    }
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    let mut retried = call();
+    let note = "retried one transient snapshot read after 150ms; no input was replayed";
+    retried.warning = Some(
+        retried
+            .warning
+            .map_or_else(|| note.to_owned(), |w| format!("{w}; {note}")),
+    );
+    retried
 }
 
 /// The reply of `wait --settle --strict` (pass-4-fixes, design D4): a
@@ -703,6 +724,42 @@ fn with_delta(mut reply: Reply, settings: &Settings, reread: bool, text: bool) -
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_known_transient_snapshot_reads_are_retried_once() {
+        use super::*;
+        for (action, code, expected_calls) in [
+            ("snapshot", "snapshot_failed", 2),
+            ("snapshot", "tree_read_failed", 1),
+            ("click", "snapshot_failed", 1),
+            ("snapshot", "cancelled", 1),
+        ] {
+            let mut calls = 0;
+            let reply = snapshot_retry(action, || {
+                calls += 1;
+                Reply::failed(Failure::new(code, "test read failure"))
+            });
+            assert_eq!(calls, expected_calls);
+            assert!(!reply.success);
+        }
+        let mut calls = 0;
+        let reply = snapshot_retry("snapshot", || {
+            calls += 1;
+            if calls == 1 {
+                Reply::failed(Failure::new("no_foreground", "app launching"))
+            } else {
+                Reply {
+                    success: true,
+                    data: Value::Null,
+                    error: None,
+                    code: None,
+                    warning: None,
+                }
+            }
+        });
+        assert!(reply.success);
+        assert_eq!(calls, 2);
+        assert!(reply.warning.unwrap().contains("no input was replayed"));
+    }
     use serde_json::json;
 
     use super::{keeps_field, screen_changed};
