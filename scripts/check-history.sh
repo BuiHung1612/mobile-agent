@@ -8,10 +8,10 @@
 #     the scripts that spell the patterns out (public-patterns.sh, and
 #     check-local-paths.sh before it) are left out of the patterns;
 #   - the same blobs, in any case, against the values of the private terms
-#     file when it is present (MOBILE_AGENT_PRIVATE_TERMS names it, or else it
+#     file when it is present (MOBIPILOT_PRIVATE_TERMS names it, or else it
 #     is the maintainer's copy outside the repository), LICENSE's copyright
 #     line, CODEOWNERS' owners and the owner in the repository's own name,
-#     <owner>/mobile-agent, aside, as scripts/check-public.sh does;
+#     <owner>/mobipilot, aside, as scripts/check-public.sh does;
 #   - every path a commit holds, and every commit message, against the
 #     patterns and the private terms;
 #   - every commit with gitleaks, when it is installed, with .gitleaks.toml.
@@ -50,8 +50,8 @@ terms=$(public_terms_file)
 shown=${terms/#"$HOME"/\$HOME}
 if [ -f "$terms" ]; then
   cp "$terms" "$scratch/terms"
-elif [ -n "${MOBILE_AGENT_PRIVATE_TERMS:-}" ]; then
-  echo "check-history: MOBILE_AGENT_PRIVATE_TERMS names $terms, which does not exist" >&2
+elif [ -n "${MOBIPILOT_PRIVATE_TERMS:-}" ]; then
+  echo "check-history: MOBIPILOT_PRIVATE_TERMS names $terms, which does not exist" >&2
   exit 2
 else
   echo "check-history: no private terms file at $shown; checking the patterns alone"
@@ -119,7 +119,7 @@ scan_text() {
           next if exempt($at, $text);
           # The name of this repository, its owner a term, the term nowhere else.
           my $rest = $lower;
-          $rest =~ s{(?<![a-z0-9-])\Q$_->[1]\E/mobile-agent(?![a-z0-9_-])}{}g for @terms;
+          $rest =~ s{(?<![a-z0-9-])\Q$_->[1]\E/mobipilot(?![a-z0-9_-])}{}g for @terms;
           next if index($rest, $term->[1]) < 0;
           print "${label}private term on line $term->[0] of $shown$suffix\n";
         }

@@ -1925,7 +1925,7 @@ pub(crate) mod tests {
         assert_eq!(error.code(), "not_found");
     }
 
-    const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
+    const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
 
     /// A bundle laid out as a signed device build of the SwiftUI fixture,
     /// removed when dropped.
@@ -2104,7 +2104,7 @@ pub(crate) mod tests {
         let error = core
             .launch(
                 PHONE,
-                "dev.mobileagent.placeholder.missing",
+                "dev.mobipilot.placeholder.missing",
                 &LaunchOptions::new(),
             )
             .expect_err("not installed");
@@ -2112,7 +2112,7 @@ pub(crate) mod tests {
         assert!(
             error
                 .to_string()
-                .contains("dev.mobileagent.placeholder.missing"),
+                .contains("dev.mobipilot.placeholder.missing"),
             "{error}"
         );
     }

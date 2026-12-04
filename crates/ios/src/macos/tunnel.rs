@@ -308,7 +308,7 @@ mod tests {
 
     impl RsdService for Unlisted {
         fn rsd_service_name() -> Cow<'static, str> {
-            Cow::Borrowed("dev.mobileagent.placeholder.unlisted")
+            Cow::Borrowed("dev.mobipilot.placeholder.unlisted")
         }
 
         async fn from_stream(_: Box<dyn ReadWrite>) -> std::result::Result<Unlisted, IdeviceError> {
@@ -414,7 +414,7 @@ mod tests {
             assert!(
                 error
                     .to_string()
-                    .contains("dev.mobileagent.placeholder.unlisted"),
+                    .contains("dev.mobipilot.placeholder.unlisted"),
                 "{error}"
             );
             assert_eq!(

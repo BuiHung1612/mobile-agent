@@ -64,10 +64,10 @@ fn tab_flow() -> Flow {
     }
 }
 
-/// `mobile-agent`, scripted, running the flow on the emulator.
+/// `mobipilot`, scripted, running the flow on the emulator.
 fn script() -> FakeScript {
     FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![Target::new("emulator-5554", TargetClass::AndroidEmulator)],
@@ -159,7 +159,7 @@ fn an_absent_tool_is_noted_as_skipped_and_the_tools_that_ran_are_still_compared(
         .iter()
         .map(|m| m.tool.as_str())
         .collect();
-    assert_eq!(measured, ["mobile-agent", "maestro", "agent-device"]);
+    assert_eq!(measured, ["mobipilot", "maestro", "agent-device"]);
     for m in &report.measurements {
         assert_eq!(m.subject, Subject::Flow("tab-list".into()));
         assert_eq!(m.stats.map(|s| s.n), Some(ITERATIONS), "{}", m.tool);
@@ -191,7 +191,7 @@ fn an_absent_tool_is_noted_as_skipped_and_the_tools_that_ran_are_still_compared(
             "Fixture",
             "Screen",
             "Subject",
-            "mobile-agent",
+            "mobipilot",
             "maestro",
             "agent-device"
         ]
@@ -219,14 +219,14 @@ fn an_absent_tool_is_noted_as_skipped_and_the_tools_that_ran_are_still_compared(
     );
     assert_eq!(
         fs::read_to_string(&yaml).unwrap(),
-        maestro::flow_yaml(&tab_flow(), "dev.mobileagent.fixture.expo")
+        maestro::flow_yaml(&tab_flow(), "dev.mobipilot.fixture.expo")
     );
     let steps = work.join("agent-device-tab-list-emulator-5554.json");
     assert_eq!(
         setup.log("agent-device").lines().next().unwrap(),
         format!(
             "batch --steps-file {} --on-error stop --json --platform android \
-             --serial emulator-5554 --session mobile-agent-bench",
+             --serial emulator-5554 --session mobipilot-bench",
             steps.display()
         )
     );
@@ -234,7 +234,7 @@ fn an_absent_tool_is_noted_as_skipped_and_the_tools_that_ran_are_still_compared(
         fs::read_to_string(&steps).unwrap(),
         agent_device::steps(
             &tab_flow(),
-            "dev.mobileagent.fixture.expo",
+            "dev.mobipilot.fixture.expo",
             bench::target::Platform::Android
         )
     );
@@ -259,7 +259,7 @@ fn every_baseline_is_skipped_when_none_is_installed() {
         assert_eq!(tool.status, ToolStatus::Skipped);
         assert_eq!(tool.note, Some(format!("{executable} not found on PATH")));
     }
-    assert!(report.measurements.iter().all(|m| m.tool == "mobile-agent"));
+    assert!(report.measurements.iter().all(|m| m.tool == "mobipilot"));
     assert!(report.to_markdown().contains(
         "Skipped: maestro (maestro not found on PATH); maestro-runner (maestro-runner not \
          found on PATH); agent-device (agent-device not found on PATH); webdriveragent \
@@ -334,7 +334,7 @@ fn a_run_through_the_binary_includes_the_installed_baselines() {
     let script_path = setup.dir.join("script.json");
     fs::write(&script_path, serde_json::to_string(&script()).unwrap()).unwrap();
     let out = setup.dir.join("report");
-    let output = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"))
+    let output = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
         .arg("run")
         .arg("--fake")
         .arg(&script_path)
@@ -375,7 +375,7 @@ fn a_run_through_the_binary_includes_the_installed_baselines() {
         .iter()
         .map(|m| m.tool.as_str())
         .collect();
-    assert_eq!(measured, ["mobile-agent", "maestro"]);
+    assert_eq!(measured, ["mobipilot", "maestro"]);
     assert!(
         out.join("flows/maestro-tab-list-emulator-5554.yaml")
             .is_file()
@@ -386,7 +386,7 @@ fn a_run_through_the_binary_includes_the_installed_baselines() {
 fn the_baselines_command_lists_each_tool_and_notes_absent_ones() {
     let setup = Setup::new("baselines-command");
     fake_tool(&setup.bin, "maestro", "2.10.0", MAESTRO_PASSES);
-    let output = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"))
+    let output = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
         .arg("baselines")
         .env("PATH", hermetic_path(&setup.bin))
         .output()
@@ -652,7 +652,7 @@ impl Host {
             "the guest runs none of agent-device's helpers".to_owned()
         });
         let mut listing =
-            "  PID NAME\n    1 init\n  462 zygote64\n25756 dev.mobileagent.fixture.expo".to_owned();
+            "  PID NAME\n    1 init\n  462 zygote64\n25756 dev.mobipilot.fixture.expo".to_owned();
         if helper {
             listing.push_str(&format!("\n30694 {IME_HELPER}"));
         }
@@ -865,7 +865,7 @@ impl Adapter for Watched {
     ) -> Result<(), AdapterError> {
         self.events
             .borrow_mut()
-            .push(format!("mobile-agent prepares {subject}"));
+            .push(format!("mobipilot prepares {subject}"));
         self.inner.prepare(target, scenario, subject)
     }
 
@@ -884,14 +884,14 @@ impl Adapter for Watched {
 }
 
 /// agent-device's `close` of the bench's session on `SIM-1`.
-const CLOSE_ON_SIM: &str = "close --json --platform ios --udid SIM-1 --session mobile-agent-bench";
+const CLOSE_ON_SIM: &str = "close --json --platform ios --udid SIM-1 --session mobipilot-bench";
 
 /// agent-device's `close` of the bench's session on `emulator-5554`.
 const CLOSE_ON_EMULATOR: &str =
-    "close --json --platform android --serial emulator-5554 --session mobile-agent-bench";
+    "close --json --platform android --serial emulator-5554 --session mobipilot-bench";
 
 /// A `close` that ended the bench's session.
-const CLOSED: &str = "echo '{\"success\":true,\"data\":{\"session\":\"mobile-agent-bench\"}}'";
+const CLOSED: &str = "echo '{\"success\":true,\"data\":{\"session\":\"mobipilot-bench\"}}'";
 
 /// A `close` that failed.
 const CLOSE_FAILS: &str = "echo '{\"success\":false,\"error\":{\"code\":\"COMMAND_FAILED\",\"message\":\"the session did not end\"}}'; exit 1";
@@ -901,7 +901,7 @@ const CLOSE_FAILS: &str = "echo '{\"success\":false,\"error\":{\"code\":\"COMMAN
 /// the target back for its process start: the frame of every hand-off test.
 fn watched(target: &Target, events: &Events) -> Harness {
     let fake = FakeAdapter::new(FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![target.clone()],
@@ -1037,10 +1037,10 @@ fn agent_device_s_daemon_runner_and_bridge_are_gone_before_the_next_tool_takes_t
         .iter()
         .find(|h| h.from == "agent-device")
         .unwrap();
-    assert_eq!(handoff.to.as_deref(), Some("mobile-agent"));
+    assert_eq!(handoff.to.as_deref(), Some("mobipilot"));
     assert_eq!(
         handoff.released.as_deref(),
-        Some("closed agent-device session mobile-agent-bench and stopped its daemon")
+        Some("closed agent-device session mobipilot-bench and stopped its daemon")
     );
     assert_eq!(handoff.error, None);
     // The hand-off listed the host's processes until the slowest of
@@ -1049,12 +1049,12 @@ fn agent_device_s_daemon_runner_and_bridge_are_gone_before_the_next_tool_takes_t
     assert_eq!(
         events,
         [
-            "mobile-agent prepares flow tab-list",
+            "mobipilot prepares flow tab-list",
             "ps lists 402, 404, 405",
             "ps lists 404, 405",
             "ps lists 404",
             "ps lists none of agent-device's processes",
-            "mobile-agent prepares cli-start",
+            "mobipilot prepares cli-start",
         ]
     );
 }
@@ -1084,7 +1084,7 @@ fn a_close_that_fails_on_the_simulator_still_stops_agent_device_s_daemon() {
     );
     assert_eq!(
         events.last().map(String::as_str),
-        Some("mobile-agent prepares cli-start")
+        Some("mobipilot prepares cli-start")
     );
     assert_eq!(
         events[events.len() - 2],
@@ -1123,11 +1123,11 @@ fn agent_device_s_daemon_and_helper_are_gone_before_the_next_tool_takes_the_emul
         .iter()
         .find(|h| h.from == "agent-device")
         .unwrap();
-    assert_eq!(handoff.to.as_deref(), Some("mobile-agent"));
+    assert_eq!(handoff.to.as_deref(), Some("mobipilot"));
     assert_eq!(
         handoff.released.as_deref(),
         Some(
-            "closed agent-device session mobile-agent-bench, stopped its daemon and \
+            "closed agent-device session mobipilot-bench, stopped its daemon and \
              force-stopped its input-method helper"
         )
     );
@@ -1139,11 +1139,11 @@ fn agent_device_s_daemon_and_helper_are_gone_before_the_next_tool_takes_the_emul
     assert_eq!(
         events,
         [
-            "mobile-agent prepares flow tab-list",
+            "mobipilot prepares flow tab-list",
             "the guest runs com.callstack.agentdevice.imehelper",
             "adb force-stops com.callstack.agentdevice.imehelper",
             "ps lists none of agent-device's processes",
-            "mobile-agent prepares cli-start",
+            "mobipilot prepares cli-start",
         ]
     );
 }
@@ -1182,7 +1182,7 @@ fn a_close_that_fails_on_the_emulator_still_stops_agent_device_s_daemon() {
         [
             "adb force-stops com.callstack.agentdevice.imehelper",
             "ps lists none of agent-device's processes",
-            "mobile-agent prepares cli-start"
+            "mobipilot prepares cli-start"
         ]
     );
 }
@@ -1197,22 +1197,22 @@ fn a_close_that_fails_on_the_emulator_still_stops_agent_device_s_daemon() {
 #[test]
 fn a_daemon_agent_device_s_stop_does_not_reach_is_ended_by_the_hand_off() {
     let simulator_events = [
-        "mobile-agent prepares flow tab-list",
+        "mobipilot prepares flow tab-list",
         "ps lists 402, 404, 405, 409",
         "the hand-off sends SIGTERM to 409",
         "ps lists 404, 405",
         "ps lists 404",
         "ps lists none of agent-device's processes",
-        "mobile-agent prepares cli-start",
+        "mobipilot prepares cli-start",
     ];
     let emulator_events = [
-        "mobile-agent prepares flow tab-list",
+        "mobipilot prepares flow tab-list",
         "the guest runs com.callstack.agentdevice.imehelper",
         "adb force-stops com.callstack.agentdevice.imehelper",
         "ps lists 409",
         "the hand-off sends SIGTERM to 409",
         "ps lists none of agent-device's processes",
-        "mobile-agent prepares cli-start",
+        "mobipilot prepares cli-start",
     ];
     for (target, expected) in [
         (simulator(), simulator_events.as_slice()),
@@ -1265,7 +1265,7 @@ fn team_signing() -> bench::baseline::IosSigning {
     bench::baseline::IosSigning {
         team: "TEAM123456".into(),
         identity: "Apple Development".into(),
-        profile: "mobile-agent development".into(),
+        profile: "mobipilot development".into(),
     }
 }
 
@@ -1385,8 +1385,8 @@ fn agent_device_runs_on_an_iphone_signed_for_the_team_and_its_release_ends_its_r
         .find(|m| m.tool == "agent-device")
         .unwrap();
     assert_eq!(agent_device.stats.map(|s| s.n), Some(2), "{agent_device:?}");
-    let signing = "signing team=TEAM123456 bundle=dev.mobileagent.agentdevice.runner \
-                   profile=mobile-agent development identity=Apple Development";
+    let signing = "signing team=TEAM123456 bundle=dev.mobipilot.agentdevice.runner \
+                   profile=mobipilot development identity=Apple Development";
     let batches: Vec<usize> = logged
         .iter()
         .enumerate()
@@ -1405,7 +1405,7 @@ fn agent_device_runs_on_an_iphone_signed_for_the_team_and_its_release_ends_its_r
     assert_eq!(
         commands[..2],
         [
-            "close --json --platform ios --udid PHONE-1 --session mobile-agent-bench",
+            "close --json --platform ios --udid PHONE-1 --session mobipilot-bench",
             "daemon stop --clean --json"
         ]
     );
@@ -1417,7 +1417,7 @@ fn agent_device_runs_on_an_iphone_signed_for_the_team_and_its_release_ends_its_r
     assert_eq!(
         handoff.released.as_deref(),
         Some(
-            "closed agent-device session mobile-agent-bench, stopped its daemon and ended \
+            "closed agent-device session mobipilot-bench, stopped its daemon and ended \
              its runner app on the iPhone"
         )
     );
@@ -1440,7 +1440,7 @@ fn agent_device_runs_on_an_iphone_signed_for_the_team_and_its_release_ends_its_r
             "the iPhone runs no runner",
             "ps lists none of agent-device's processes",
             "the iPhone runs no runner",
-            "mobile-agent prepares cli-start",
+            "mobipilot prepares cli-start",
         ]
     );
 }
@@ -1499,7 +1499,7 @@ fn maestro_is_skipped_on_an_iphone_and_the_tools_that_ran_are_compared() {
     let comparison = common::table(&report.to_markdown(), "Comparison");
     assert_eq!(
         comparison.header[4..],
-        ["mobile-agent", "agent-device"],
+        ["mobipilot", "agent-device"],
         "{comparison:?}"
     );
     assert!(report.to_markdown().contains(

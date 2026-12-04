@@ -61,7 +61,7 @@ fn status_names_a_fake_iphones_input_frames_and_runner() {
     assert_eq!(driver["input"], "dtuhidd", "{phone}");
     assert_eq!(driver["frames"], "screenshots", "{phone}");
     let agent = format!(
-        "mobile-agent-ios-runner {}",
+        "mobipilot-ios-runner {}",
         include_str!("../../../agent-ios/VERSION").trim()
     );
     assert_eq!(driver["runner"]["agent"], agent.as_str(), "{phone}");
@@ -79,14 +79,14 @@ fn status_names_a_fake_iphones_input_frames_and_runner() {
 }
 
 /// Spec `ios-device-driver`, "Table lists the device paths": a daemon that
-/// registers the `ios` driver, named alone in `MOBILE_AGENT_DRIVERS`, lists
+/// registers the `ios` driver, named alone in `MOBIPILOT_DRIVERS`, lists
 /// it in `doctor`, names the runner bundle its attach installs with the
 /// version it expects, and fills the compatibility table with the supported
 /// range and the device's call sites. Nothing asks a phone.
 #[cfg(target_os = "macos")]
 #[test]
 fn a_daemon_with_the_ios_driver_names_its_runner_bundle_and_the_device_rows() {
-    let daemon = Daemon::builder().env("MOBILE_AGENT_DRIVERS", "ios").start();
+    let daemon = Daemon::builder().env("MOBIPILOT_DRIVERS", "ios").start();
     let doctor = daemon.request(json!({"action": "doctor"}));
     assert_eq!(doctor["success"], true, "{doctor}");
     let data = &doctor["data"];
@@ -95,7 +95,7 @@ fn a_daemon_with_the_ios_driver_names_its_runner_bundle_and_the_device_rows() {
     assert!(
         runner["bundle"]
             .as_str()
-            .is_some_and(|bundle| bundle.ends_with("agent-ios/dist/MobileAgentRunner-Runner.app")),
+            .is_some_and(|bundle| bundle.ends_with("agent-ios/dist/MobipilotRunner-Runner.app")),
         "{doctor}"
     );
     assert_eq!(

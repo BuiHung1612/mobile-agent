@@ -121,7 +121,7 @@ fn parse_map(line: &str) -> Result<Request, Failure> {
     if !Command::ACTIONS.contains(&action.as_str()) {
         return Err(Failure::new(
             code::UNKNOWN_ACTION,
-            format!("unknown action {action:?}; run mobile-agent --help for the commands"),
+            format!("unknown action {action:?}; run mobipilot --help for the commands"),
         )
         .with_id(id));
     }

@@ -28,7 +28,7 @@ So about 400 ms of a 1.5 s `fill` is settle waiting, and 200 ms of the 400 is th
 
 ### Android
 
-1. **`UiAutomation.waitForIdle(idleTimeoutMillis, globalTimeoutMillis)`.** Public API, available to the agent's `app_process` shell identity. It returns once no accessibility event arrived for `idleTimeoutMillis`: it is the same quiet-window idea, implemented on accessibility events, not a quiescence probe. The agent already does that: `EventHub.waitIdle` in `agent-android/src/dev/mobileagent/agent/Events.kt`, quiet window by default 500 ms bound, with `idle_ms` logged per request. No gain.
+1. **`UiAutomation.waitForIdle(idleTimeoutMillis, globalTimeoutMillis)`.** Public API, available to the agent's `app_process` shell identity. It returns once no accessibility event arrived for `idleTimeoutMillis`: it is the same quiet-window idea, implemented on accessibility events, not a quiescence probe. The agent already does that: `EventHub.waitIdle` in `agent-android/src/dev/mobipilot/agent/Events.kt`, quiet window by default 500 ms bound, with `idle_ms` logged per request. No gain.
 2. **`Choreographer` frame callbacks / `FrameMetrics` / `dumpsys gfxinfo framestats`.** A frame timeline shows whether the app drew; `Choreographer.postFrameCallback` only works in the app's own process. From the host, `gfxinfo framestats` is a poll of the shell (50 to 100 ms per call, unverified), no cheaper than the frame stream the emulator and scrcpy paths already give. Not better than frame-change detection.
 3. **`MessageQueue.IdleHandler` / `Looper.getQueue().isIdle()`.** In-process only, same objection as CADisplayLink: needs code in the app.
 4. **`am`/`dumpsys activity` "idle" and `InputDispatcher` state.** `dumpsys input` reports whether the app consumed the last input event (ANR tracking); it is an input-latency signal, not UI quiescence.
@@ -42,7 +42,7 @@ Recommendation: **don't** build an XCTest or in-app quiescence probe. **Try with
 
 1. Count the quiet window from the last event instead of from a settle call's start where it is not already (the read-back hold in `fill` already covers the typed text; the settle that follows re-waits for changes the hold saw). The fill-speed change took this where safe.
 2. Allow `--quiet 100` for known-static screens, an agent decision, already possible with `wait --settle --quiet`.
-3. If a measurement later shows the Simulator reader can report "main run loop asleep since T", test it as a hint that shortens the window to 100 ms while it is asleep, behind `MOBILE_AGENT_SETTLE_HINT=1`, and compare lost-effect rates on the settle bench before any default.
+3. If a measurement later shows the Simulator reader can report "main run loop asleep since T", test it as a hint that shortens the window to 100 ms while it is asleep, behind `MOBIPILOT_SETTLE_HINT=1`, and compare lost-effect rates on the settle bench before any default.
 
 ## Risks and private-API caveats
 

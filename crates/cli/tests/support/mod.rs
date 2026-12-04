@@ -1,5 +1,5 @@
-//! Runs the `mobile-agent` binary against a daemon with fake targets on a
-//! private socket directory, with a clean environment: no `MOBILE_AGENT_*`
+//! Runs the `mobipilot` binary against a daemon with fake targets on a
+//! private socket directory, with a clean environment: no `MOBIPILOT_*`
 //! variables from the developer's shell, no device driver, so the host's
 //! Simulators and emulators stay out of every listing, and `HOME` and the
 //! working directory inside the test directory so no user or project
@@ -18,10 +18,10 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 /// The CLI binary under test.
-pub const CLI: &str = env!("CARGO_BIN_EXE_mobile-agent");
+pub const CLI: &str = env!("CARGO_BIN_EXE_mobipilot");
 
 /// The fixture app every fake target has installed.
-pub const APP: &str = "dev.mobileagent.fixture.expo";
+pub const APP: &str = "dev.mobipilot.fixture.expo";
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -39,20 +39,17 @@ pub fn daemon_bin() -> PathBuf {
                 "build",
                 "--quiet",
                 "-p",
-                "mobile-agent-daemon",
+                "mobipilot-daemon",
                 "--bin",
-                "mobile-agent-daemon",
+                "mobipilot-daemon",
             ])
             .current_dir(env!("CARGO_MANIFEST_DIR"));
         if dir.file_name().is_some_and(|name| name == "release") {
             cargo.arg("--release");
         }
         let status = cargo.status().expect("cargo runs");
-        assert!(
-            status.success(),
-            "cargo build -p mobile-agent-daemon failed"
-        );
-        dir.join("mobile-agent-daemon")
+        assert!(status.success(), "cargo build -p mobipilot-daemon failed");
+        dir.join("mobipilot-daemon")
     })
     .clone()
 }
@@ -201,9 +198,9 @@ impl TestEnv {
         let mut child = command
             .arg("--socket-dir")
             .arg(self.path())
-            .env("MOBILE_AGENT_FAKE_TARGETS", &self.fake)
-            .env("MOBILE_AGENT_DRIVERS", "none")
-            .env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "60000")
+            .env("MOBIPILOT_FAKE_TARGETS", &self.fake)
+            .env("MOBIPILOT_DRIVERS", "none")
+            .env("MOBIPILOT_IDLE_TIMEOUT_MS", "60000")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -231,18 +228,12 @@ impl TestEnv {
     pub fn vars(&self) -> Vec<(String, PathBuf)> {
         vec![
             ("HOME".into(), self.path().join("home")),
-            ("MOBILE_AGENT_SOCKET_DIR".into(), self.path().to_path_buf()),
-            ("MOBILE_AGENT_DAEMON_BIN".into(), daemon_bin()),
-            (
-                "MOBILE_AGENT_FAKE_TARGETS".into(),
-                PathBuf::from(&self.fake),
-            ),
-            ("MOBILE_AGENT_DRIVERS".into(), PathBuf::from("none")),
-            ("MOBILE_AGENT_NO_DELTA".into(), PathBuf::from("1")),
-            (
-                "MOBILE_AGENT_IDLE_TIMEOUT_MS".into(),
-                PathBuf::from("60000"),
-            ),
+            ("MOBIPILOT_SOCKET_DIR".into(), self.path().to_path_buf()),
+            ("MOBIPILOT_DAEMON_BIN".into(), daemon_bin()),
+            ("MOBIPILOT_FAKE_TARGETS".into(), PathBuf::from(&self.fake)),
+            ("MOBIPILOT_DRIVERS".into(), PathBuf::from("none")),
+            ("MOBIPILOT_NO_DELTA".into(), PathBuf::from("1")),
+            ("MOBIPILOT_IDLE_TIMEOUT_MS".into(), PathBuf::from("60000")),
         ]
     }
 
@@ -293,10 +284,10 @@ impl Drop for TestEnv {
     }
 }
 
-/// Removes the `MOBILE_AGENT_*` variables the developer's shell may carry.
+/// Removes the `MOBIPILOT_*` variables the developer's shell may carry.
 pub fn clean_env(command: &mut Command) {
     for (key, _) in std::env::vars_os() {
-        if key.to_string_lossy().starts_with("MOBILE_AGENT_") {
+        if key.to_string_lossy().starts_with("MOBIPILOT_") {
             command.env_remove(key);
         }
     }

@@ -25,8 +25,8 @@ A comparison of two refs SHALL build both on the same runner and run their suite
 - **THEN** the benchmark is listed as a regression with both values and the run fails
 
 ### Requirement: Harness comparison in CI by ratios
-On a runner the harness SHALL run a reduced plan, one fixture per platform with fewer iterations, on a Simulator and on an emulator, with the baseline tools installed at pinned versions, and SHALL judge mobile-agent by its ratios against each baseline within that run rather than by the absolute gates, which apply only on the maintainer's measured hosts; a baseline that cannot run on the runner SHALL be skipped with a note, as on a host.
+On a runner the harness SHALL run a reduced plan, one fixture per platform with fewer iterations, on a Simulator and on an emulator, with the baseline tools installed at pinned versions, and SHALL judge mobipilot by its ratios against each baseline within that run rather than by the absolute gates, which apply only on the maintainer's measured hosts; a baseline that cannot run on the runner SHALL be skipped with a note, as on a host.
 
 #### Scenario: Weekly comparison
 - **WHEN** the scheduled run completes on a Simulator and an emulator
-- **THEN** the summary lists, per flow and platform, mobile-agent's time and its ratio against each baseline that ran, and the artifact holds the full reports
+- **THEN** the summary lists, per flow and platform, mobipilot's time and its ratio against each baseline that ran, and the artifact holds the full reports

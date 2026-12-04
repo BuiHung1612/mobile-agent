@@ -1,8 +1,8 @@
-# mobile-agent-mcp
+# mobipilot-mcp
 
-`mobile-agent-mcp`, the Model Context Protocol server of spec `mcp-server`
+`mobipilot-mcp`, the Model Context Protocol server of spec `mcp-server`
 (design D1, D2): a stdio server an agent client starts, which gives a model
-what the `mobile-agent` CLI gives a shell, the same refs, replies, codes and
+what the `mobipilot` CLI gives a shell, the same refs, replies, codes and
 sessions, over the daemon in `crates/daemon`. It is a crate of its own, so
 that the SDK, `rmcp`, and its runtime are its dependencies alone and the
 CLI keeps its size and start time; it builds on the CLI's library for what
@@ -14,14 +14,14 @@ and `config.rs` (the settings file). Its tools' input schemas are the
 request structs of `crates/wire`, with the `schema` feature on.
 
 ```sh
-cargo build --release -p mobile-agent-mcp -p mobile-agent-daemon    # mobile-agent-mcp and mobile-agent-daemon, side by side
+cargo build --release -p mobipilot-mcp -p mobipilot-daemon    # mobipilot-mcp and mobipilot-daemon, side by side
 ```
 
 ## Layout
 
 ```
 src/
-  main.rs       the mobile-agent-mcp binary: the command line, the daemon's endpoint, the runtime,
+  main.rs       the mobipilot-mcp binary: the command line, the daemon's endpoint, the runtime,
                 serving stdio, the ways out and the release on each
   server.rs     rmcp's handler: the server's info and card, tools/list and tools/call, each call
                 one request on the daemon's socket, selected against the progress tick, the
@@ -57,21 +57,21 @@ benches/
 
 The client starts the binary and speaks MCP on its standard input and
 output: a path to it, a build's or a release tarball's, or, from npm,
-`npx` with the package that holds it, `@mobileagent/cli`, whose launcher
+`npx` with the package that holds it, `@mobipilot/cli`, whose launcher
 runs the binary of the host's platform package (the README's Install and
 Agent surfaces, which give each client's entry). The package has three
-commands, so `npx` takes it with `--package`; `npx mobile-agent-mcp` alone
+commands, so `npx` takes it with `--package`; `npx mobipilot-mcp` alone
 would fetch an unrelated package of that name:
 
 ```sh
-claude mcp add --transport stdio mobile-agent -- npx -y --package=@mobileagent/cli@alpha mobile-agent-mcp
+claude mcp add --transport stdio mobipilot -- npx -y --package=@mobipilot/cli@alpha mobipilot-mcp
 ```
 
 ```json
-{"mcpServers": {"mobile-agent": {"command": "npx", "args": ["-y", "--package=@mobileagent/cli@alpha", "mobile-agent-mcp"]}}}
+{"mcpServers": {"mobipilot": {"command": "npx", "args": ["-y", "--package=@mobipilot/cli@alpha", "mobipilot-mcp"]}}}
 ```
 
-Its flags follow `mobile-agent-mcp` in the arguments. The launcher passes
+Its flags follow `mobipilot-mcp` in the arguments. The launcher passes
 the standard streams through, forwards SIGINT, SIGTERM and SIGHUP to the
 server and exits with its status, so the ways out of Sessions and exit
 are the same, and the daemon the server starts is the one beside the
@@ -96,15 +96,15 @@ either opening names the server, its version and the instructions card.
 
 | Variable | Default |
 |---|---|
-| `MOBILE_AGENT_SOCKET_DIR` | the CLI's: `$XDG_RUNTIME_DIR/mobile-agent`, else `~/.mobile-agent`, else `mobile-agent` in the temporary directory |
-| `MOBILE_AGENT_DAEMON_BIN` | `mobile-agent-daemon` beside this executable, else on `PATH` |
-| `MOBILE_AGENT_IDLE_TIMEOUT_MS` | for a daemon the server starts, the settings file's `idleTimeout`, else the daemon's 1 h |
-| `MOBILE_AGENT_EMULATOR_CONTROLLER` | for a daemon the server starts, the settings file's `emulatorController`, else `auto` |
-| `MOBILE_AGENT_CONFIG` | the settings file, as the CLI reads it: this file alone when given, else `~/.mobile-agent/config.json` overlaid by `./mobile-agent.json`; a file that cannot be read is said on standard error and the server goes on without it |
+| `MOBIPILOT_SOCKET_DIR` | the CLI's: `$XDG_RUNTIME_DIR/mobipilot`, else `~/.mobipilot`, else `mobipilot` in the temporary directory |
+| `MOBIPILOT_DAEMON_BIN` | `mobipilot-daemon` beside this executable, else on `PATH` |
+| `MOBIPILOT_IDLE_TIMEOUT_MS` | for a daemon the server starts, the settings file's `idleTimeout`, else the daemon's 1 h |
+| `MOBIPILOT_EMULATOR_CONTROLLER` | for a daemon the server starts, the settings file's `emulatorController`, else `auto` |
+| `MOBIPILOT_CONFIG` | the settings file, as the CLI reads it: this file alone when given, else `~/.mobipilot/config.json` overlaid by `./mobipilot.json`; a file that cannot be read is said on standard error and the server goes on without it |
 
 The first call starts the daemon when none of this build serves, as the
 CLI's first command does, with the server's environment, so
-`MOBILE_AGENT_DRIVERS` and the fake targets' variables reach it. The
+`MOBIPILOT_DRIVERS` and the fake targets' variables reach it. The
 server checks the daemon's version on that first call and again only
 after a call that finds no daemon listening, which starts one the same
 way (`cli::client::call_checked`, design D3 of `profiling`): the calls
@@ -419,7 +419,7 @@ default deadline and opened when the model passed a timeout of 40 s
 (`reports/12.4-android-pass.md`).
 
 `help`, a read-only tool with no arguments of its own, answers with the
-CLI's agent guide (`mobile-agent help agent`, the CLI library's
+CLI's agent guide (`mobipilot help agent`, the CLI library's
 `AGENT_GUIDE`) after a table of 32 lines that maps each command the guide
 uses to its tool and arguments (`snapshot -i` is `snapshot`, whose
 `interactive` and `delta` are the defaults; `click @e3` is `click` with

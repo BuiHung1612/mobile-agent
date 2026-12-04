@@ -747,8 +747,8 @@ const READ_BACK_MAX: Duration = Duration::from_secs(1);
 /// read-back reads a field that does not show the text: [`READ_BACK_MAX`],
 /// and for keys the time they took on top, since an app that takes keys
 /// more slowly than they go in shows the last of them later the longer they
-/// took, as on the site's recording run `type mobileagent.dev` read
-/// "mobileagent.de" back once in five on a loaded host, where the keys go
+/// took, as on the site's recording run `type mobipilot.dev` read
+/// "mobipilot.de" back once in five on a loaded host, where the keys go
 /// one after the other and take longer the more the host is loaded
 /// (pass-4-fixes, design D3).
 fn read_bound(took: Duration, method: Option<TextMethod>) -> Duration {
@@ -3171,7 +3171,7 @@ mod tests {
     use crate::wire::Request;
 
     /// The fake fixture app.
-    const FIXTURE: &str = "dev.mobileagent.fixture.expo";
+    const FIXTURE: &str = "dev.mobipilot.fixture.expo";
 
     /// A fake target of `platform` whose fields take text as `typing` says
     /// and show each change `latency` after its cause, with the fixture app
@@ -3973,7 +3973,7 @@ mod tests {
 
     /// The placeholder app: one screen with the shapes the production-app
     /// smoke test met (`crate::fake`).
-    const PLACEHOLDER: &str = "dev.mobileagent.placeholder";
+    const PLACEHOLDER: &str = "dev.mobipilot.placeholder";
 
     /// Every input a target was sent, with when it was sent.
     type Sent = Arc<Mutex<Vec<(Instant, Input)>>>;
@@ -5837,7 +5837,7 @@ mod tests {
     }
 
     /// Design D3 of pass-4-fixes: on the site's recording run `type
-    /// mobileagent.dev` read the field back as "mobileagent.de" once in
+    /// mobipilot.dev` read the field back as "mobipilot.de" once in
     /// five, on a loaded host, while the video showed the whole text in it
     /// by the command's end: the last key landed after the read-back's
     /// bound, a second after the keys went in. On a fake Simulator whose
@@ -5851,12 +5851,12 @@ mod tests {
     fn type_and_fill_read_back_the_whole_text_when_the_last_key_lands_after_the_first_read() {
         let mut target = login(Typing::Late);
         click_on(&mut target, "#login-username").unwrap();
-        let typed = type_into(&mut target, None, "mobileagent.dev/docs/cli").unwrap();
+        let typed = type_into(&mut target, None, "mobipilot.dev/docs/cli").unwrap();
         let data = &typed.data;
         assert_eq!(data["verified"], "text", "{data}: {:?}", typed.warning);
-        assert_eq!(data["text"], "mobileagent.dev/docs/cli", "{data}");
+        assert_eq!(data["text"], "mobipilot.dev/docs/cli", "{data}");
         assert_eq!(typed.warning, None, "{data}");
-        let filled = fill_in(&mut target, "#login-username", "mobileagent.dev/docs/api").unwrap();
+        let filled = fill_in(&mut target, "#login-username", "mobipilot.dev/docs/api").unwrap();
         let data = &filled.data;
         assert_eq!(data["verified"], "text", "{data}: {:?}", filled.warning);
         assert_eq!(data["method"], "keys", "{data}");
@@ -5864,7 +5864,7 @@ mod tests {
         assert_eq!(filled.warning, None, "{data}");
         assert_eq!(
             held(&mut target, "#login-username"),
-            "mobileagent.dev/docs/api"
+            "mobipilot.dev/docs/api"
         );
     }
 

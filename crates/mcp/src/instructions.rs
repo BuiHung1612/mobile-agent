@@ -3,7 +3,7 @@
 //! `server/discover`: its first paragraph stands alone within the 512
 //! characters Codex keeps of it, and the whole stays under the 4,096
 //! Claude Code keeps, so the long guide is the `help` tool's: the CLI's
-//! agent guide (`mobile-agent help agent`), preceded by a table that maps
+//! agent guide (`mobipilot help agent`), preceded by a table that maps
 //! the guide's commands to the tools and their arguments, so that a model
 //! reads one guide for both surfaces.
 
@@ -12,7 +12,7 @@ use std::time::Duration;
 use crate::tools::{MARGIN, Profile};
 
 /// The card's first paragraph, which stands alone.
-const HEAD: &str = "Drives Android devices, emulators, iOS Simulators and iPhones through the mobile-agent daemon. Call snapshot for the screen's elements, each with a ref such as @e3, then act by ref or selector with click, fill, type, press, swipe and scroll: every reply verifies what the action did, and a failure names its code and what to do next. The help tool holds the full guide.";
+const HEAD: &str = "Drives Android devices, emulators, iOS Simulators and iPhones through the mobipilot daemon. Call snapshot for the screen's elements, each with a ref such as @e3, then act by ref or selector with click, fill, type, press, swipe and scroll: every reply verifies what the action did, and a failure names its code and what to do next. The help tool holds the full guide.";
 
 /// The card's paragraphs after the first.
 const BODY: &str = "Selectors and refs: a ref names one element while it stays on screen, or the twin an app rebuilt in its place, which the reply names, as (@e4 now @e9), and fails with stale_ref once it is gone, naming a dialog of system UI in front to dismiss first, so snapshot again before acting on older refs; a selector is an id (#login), text=Name or text==Exact name, or role=switch, and waits up to the call's timeout for a match. snapshot lists the interactive elements as a delta by default: a session's first call is the whole listing, later ones what changed, or unchanged (revision N); full: true gives the whole listing again, interactive: false every element with the texts and system bars. A plain text, such as a status line, has no ref and is in neither the interactive listing nor a change wait's delta taken in it: read it with get {what: \"text\", selector: \"#status\"}, wait for it with text, or list it with interactive: false.
@@ -25,7 +25,7 @@ Screenshots: screenshot answers with the JPEG inline, its long edge at most 1000
 
 /// The table before the guide: each command the guide uses, and the tool
 /// call it is through this server.
-const TABLE: &str = "The guide below is the mobile-agent CLI's; through this server each of its commands is a tool call, with these arguments:
+const TABLE: &str = "The guide below is the mobipilot CLI's; through this server each of its commands is a tool call, with these arguments:
   snapshot -i                      snapshot (interactive and delta are the defaults)
   snapshot                         snapshot {interactive: false}
   snapshot -d 2                    snapshot {maxDepth: 2}

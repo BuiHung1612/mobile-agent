@@ -429,7 +429,7 @@ pub(crate) mod tests {
         }
     }
 
-    pub const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
+    pub const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
 
     pub const TREE: &str = r#"{"t":2,"f":[0,0,375,667],"l":"FixtureSwiftUI","c":[
         {"t":4,"f":[0,0,375,667],"c":[

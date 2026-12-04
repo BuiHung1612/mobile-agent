@@ -172,7 +172,7 @@ fn a_window_that_slides_is_a_tree_change_even_when_its_nodes_keep_their_bounds()
     let screen = form();
     let keyboard = |top: u32| {
         json!({"add_window": {
-            "id": 9, "kind": "input_method", "layer": 1, "package": "dev.mobileagent.placeholder",
+            "id": 9, "kind": "input_method", "layer": 1, "package": "dev.mobipilot.placeholder",
             "bounds": [0, top, 402, 874], "events": false,
             "root": {"class": "XCUIElementTypeKeyboard", "bounds": [0, 583, 402, 816]}
         }})

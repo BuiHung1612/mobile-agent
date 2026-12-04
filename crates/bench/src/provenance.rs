@@ -723,7 +723,7 @@ mod tests {
             tools: Vec::new(),
         };
         let mut iphone = Target::new("IPHONE-1", TargetClass::IosDevice);
-        iphone.runner = Some("mobile-agent-ios-runner 0.2.0".into());
+        iphone.runner = Some("mobipilot-ios-runner 0.2.0".into());
         iphone.input_path = Some("dtuhidd".into());
         iphone.frame_path = Some("screenshots".into());
         iphone.auto_lock_off = Some(true);
@@ -753,7 +753,7 @@ mod tests {
         );
 
         let mut other = iphone;
-        other.runner = Some("mobile-agent-ios-runner 0.3.0".into());
+        other.runner = Some("mobipilot-ios-runner 0.3.0".into());
         other.input_path = Some("runner".into());
         other.frame_path = None;
         other.auto_lock_off = None;

@@ -1,6 +1,6 @@
 //! Settings files, read as agent-browser reads its own: `--config` or
-//! `MOBILE_AGENT_CONFIG` alone when given, else `~/.mobile-agent/config.json`
-//! overlaid by `./mobile-agent.json`. Environment variables override the
+//! `MOBIPILOT_CONFIG` alone when given, else `~/.mobipilot/config.json`
+//! overlaid by `./mobipilot.json`. Environment variables override the
 //! files and flags override both. Keys are camelCase; unknown keys are
 //! ignored.
 
@@ -86,11 +86,7 @@ fn read(path: &Path) -> Result<Option<Config>, String> {
 fn user_file() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .filter(|home| !home.is_empty())
-        .map(|home| {
-            PathBuf::from(home)
-                .join(".mobile-agent")
-                .join("config.json")
-        })
+        .map(|home| PathBuf::from(home).join(".mobipilot").join("config.json"))
 }
 
 /// Loads the settings: `explicit` alone when given, which must exist; else
@@ -103,7 +99,7 @@ pub fn load(explicit: Option<&Path>) -> Result<Config, String> {
         Some(path) => read(&path)?.unwrap_or_default(),
         None => Config::default(),
     };
-    let project = read(Path::new("mobile-agent.json"))?.unwrap_or_default();
+    let project = read(Path::new("mobipilot.json"))?.unwrap_or_default();
     Ok(user.overlay(project))
 }
 
@@ -135,7 +131,7 @@ mod tests {
 
     #[test]
     fn an_explicit_file_must_exist() {
-        let missing = Path::new("/definitely/not/here/mobile-agent.json");
+        let missing = Path::new("/definitely/not/here/mobipilot.json");
         assert!(load(Some(missing)).unwrap_err().contains("not found"));
     }
 }

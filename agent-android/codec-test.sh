@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Golden cross-check of the agent's CBOR codec (src/dev/mobileagent/agent/codec)
+# Golden cross-check of the agent's CBOR codec (src/dev/mobipilot/agent/codec)
 # against crates/protocol, and checks of the agent's code that calls no platform
 # API, without Gradle:
 #
@@ -17,7 +17,7 @@
 #      for byte, and every Rust frame must decode and encode back to itself.
 #      With --write-golden it also writes the Kotlin frames to
 #      crates/protocol/golden/kotlin, which
-#      `cargo test -p mobile-agent-protocol` decodes.
+#      `cargo test -p mobipilot-protocol` decodes.
 #      It then runs each check of unit-test/, such as KeyboardAreaTestKt.
 #   4. Unless --host-only, the jar and the golden frames are pushed to a fresh
 #      directory under /data/local/tmp on the only connected device, or the one
@@ -41,11 +41,11 @@ min_api=26
 jvm_target=17
 out="$here/out/codec-test"
 jar="$out/codec-test.jar"
-main_class=dev.mobileagent.agent.codec.CodecGoldenTestKt
+main_class=dev.mobipilot.agent.codec.CodecGoldenTestKt
 # Agent sources the checks of unit-test/ cover; each calls no platform API, so it runs on the host JVM.
-platform_free=("$here/src/dev/mobileagent/agent/KeyboardArea.kt" "$here/src/dev/mobileagent/agent/Stacking.kt" "$here/src/dev/mobileagent/agent/Levels.kt")
+platform_free=("$here/src/dev/mobipilot/agent/KeyboardArea.kt" "$here/src/dev/mobipilot/agent/Stacking.kt" "$here/src/dev/mobipilot/agent/Levels.kt")
 # The checks of unit-test/, one main class each, run on the host JVM.
-unit_classes=(dev.mobileagent.agent.KeyboardAreaTestKt dev.mobileagent.agent.StackingTestKt dev.mobileagent.agent.LevelsTestKt)
+unit_classes=(dev.mobipilot.agent.KeyboardAreaTestKt dev.mobipilot.agent.StackingTestKt dev.mobipilot.agent.LevelsTestKt)
 # Enforced on the device, so a hung run fails instead of stalling the script.
 device_timeout_s=120
 
@@ -100,7 +100,7 @@ mkdir -p "$out/dex"
 sources=()
 while IFS= read -r -d '' file; do
   sources+=("$file")
-done < <(find "$here/src/dev/mobileagent/agent/codec" "$here/codec-test" "$here/unit-test" -name '*.kt' -print0 2>/dev/null)
+done < <(find "$here/src/dev/mobipilot/agent/codec" "$here/codec-test" "$here/unit-test" -name '*.kt' -print0 2>/dev/null)
 ((${#sources[@]} > 0)) || die "no Kotlin sources found"
 for file in "${platform_free[@]}"; do
   [[ -f $file ]] || die "no $file"
@@ -157,7 +157,7 @@ serial="$(adb get-serialno)"
 grep -qx shell_v2 <<<"$(adb features)" ||
   die "$serial lacks the adb shell v2 protocol, so exit statuses cannot be checked"
 
-remote="/data/local/tmp/mobile-agent-codec-test-$$-$RANDOM"
+remote="/data/local/tmp/mobipilot-codec-test-$$-$RANDOM"
 cleanup() {
   adb shell rm -rf "$remote" >/dev/null 2>&1 || true
 }

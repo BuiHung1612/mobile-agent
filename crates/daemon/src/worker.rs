@@ -617,7 +617,7 @@ mod tests {
         };
         target
             .apps
-            .launch("dev.mobileagent.fixture.expo", &anim, Instant::now())
+            .launch("dev.mobipilot.fixture.expo", &anim, Instant::now())
             .unwrap();
         target.mirror.note_window_change();
         target
@@ -687,7 +687,7 @@ mod tests {
         target
             .apps
             .launch(
-                "dev.mobileagent.fixture.expo",
+                "dev.mobipilot.fixture.expo",
                 &Launch::default(),
                 Instant::now(),
             )
@@ -860,7 +860,7 @@ mod tests {
         };
         target
             .apps
-            .launch("dev.mobileagent.fixture.expo", &anim, Instant::now())
+            .launch("dev.mobipilot.fixture.expo", &anim, Instant::now())
             .unwrap();
         target.mirror.note_window_change();
         target

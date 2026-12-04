@@ -357,7 +357,7 @@ fn a_daemon_that_leaves_the_controller_unused_says_so() {
     );
     let hint = hint.unwrap_or_default();
     assert!(
-        hint.contains("MOBILE_AGENT_EMULATOR_CONTROLLER") && hint.contains("shutdown"),
+        hint.contains("MOBIPILOT_EMULATOR_CONTROLLER") && hint.contains("shutdown"),
         "{hint}"
     );
     // Without an emulator the setting still shows.
@@ -426,10 +426,7 @@ fn drivers_are_named_and_a_daemon_without_one_warns() {
         Ok(json!({"pid": 1, "version": "v", "drivers": [], "compatibility": {"rows": []}}));
     let (status, _, hint) = none.check("drivers");
     assert_eq!(status, Status::Warn);
-    assert!(
-        hint.unwrap_or_default()
-            .contains("MOBILE_AGENT_FAKE_TARGETS")
-    );
+    assert!(hint.unwrap_or_default().contains("MOBIPILOT_FAKE_TARGETS"));
 }
 
 #[test]
@@ -473,7 +470,7 @@ const ANDROID_CHECKS: [&str; 3] = ["android-sdk", "adb-server", "emulator-contro
 /// The checks of the physical iPhone driver.
 const IOS_CHECKS: [&str; 3] = ["ios-signing", "ios-runner", "ios-devices"];
 
-/// Task 10.24: doctor reads the run's `MOBILE_AGENT_DRIVERS` as the daemon
+/// Task 10.24: doctor reads the run's `MOBIPILOT_DRIVERS` as the daemon
 /// does, comma-separated names in any case, or `none`, and asks the host
 /// nothing for a driver it leaves out, whose checks it skips as not
 /// consulted; unset or blank, it leaves none of the default drivers out.
@@ -494,7 +491,7 @@ fn the_run_s_drivers_choose_which_checks_ask_the_host() {
     ] {
         let mut host = Host::healthy();
         if let Some(value) = drivers {
-            host.env.insert("MOBILE_AGENT_DRIVERS", value.to_owned());
+            host.env.insert("MOBIPILOT_DRIVERS", value.to_owned());
         }
         let report = run_checks(&host);
         for (names, named) in [
@@ -524,7 +521,7 @@ fn the_run_s_drivers_choose_which_checks_ask_the_host() {
                 let says = if unset {
                     "names ios"
                 } else {
-                    "MOBILE_AGENT_DRIVERS="
+                    "MOBIPILOT_DRIVERS="
                 };
                 assert!(check.message.contains(says), "{drivers:?}: {check:?}");
             }
@@ -551,13 +548,13 @@ fn the_run_s_drivers_choose_which_checks_ask_the_host() {
 }
 
 /// The healthy host with a daemon that registers the physical iPhone
-/// driver alone, as `MOBILE_AGENT_DRIVERS=ios` makes it, its runner bundle
+/// driver alone, as `MOBIPILOT_DRIVERS=ios` makes it, its runner bundle
 /// built and the team's identity in the keychain.
 fn iphone_host() -> Host {
     let mut host = Host::healthy();
-    host.env.insert("MOBILE_AGENT_DRIVERS", "ios".to_owned());
+    host.env.insert("MOBIPILOT_DRIVERS", "ios".to_owned());
     host.env
-        .insert("MOBILE_AGENT_IOS_TEAM", "TEAMPLACE1".to_owned());
+        .insert("MOBIPILOT_IOS_TEAM", "TEAMPLACE1".to_owned());
     host.daemon = Ok(json!({
         "pid": 42,
         "version": "0.1.0+abc",
@@ -566,7 +563,7 @@ fn iphone_host() -> Host {
             {"subject": "iOS 26.6.2, Xcode 27.0", "feature": "physical iPhones: iOS 17.4 up to but not including 27", "status": "supported", "note": null},
             {"subject": "iOS 26.6.2 (iPhone SE 3rd generation), Xcode 27.0", "feature": "ListDevices (usbmuxd)", "status": "validated", "note": null}
         ]},
-        "iosRunner": {"bundle": RUNNER, "version": "0.2.0", "variable": "MOBILE_AGENT_IOS_RUNNER_APP"}
+        "iosRunner": {"bundle": RUNNER, "version": "0.2.0", "variable": "MOBIPILOT_IOS_RUNNER_APP"}
     }));
     host.files.push(PathBuf::from(RUNNER).join("Info.plist"));
     host.command(
@@ -587,9 +584,9 @@ fn iphone_host() -> Host {
 }
 
 /// Where the scripted daemon says its runner bundle is.
-const RUNNER: &str = "/placeholder/agent-ios/dist/MobileAgentRunner-Runner.app";
+const RUNNER: &str = "/placeholder/agent-ios/dist/MobipilotRunner-Runner.app";
 
-/// Task 5.1: the signing check reads `MOBILE_AGENT_IOS_TEAM` and the
+/// Task 5.1: the signing check reads `MOBIPILOT_IOS_TEAM` and the
 /// keychain's valid Apple Development identities, naming neither the team
 /// nor the identity, and warns with the step when either is missing; which
 /// team an identity belongs to each phone's readiness tells.
@@ -599,7 +596,7 @@ fn the_signing_check_reads_the_team_and_the_development_identities() {
     let (status, message, _) = host.check("ios-signing");
     assert_eq!(status, Status::Ok, "{message}");
     assert!(
-        message.contains("MOBILE_AGENT_IOS_TEAM")
+        message.contains("MOBIPILOT_IOS_TEAM")
             && message.contains("1 valid Apple Development identity"),
         "{message}"
     );
@@ -609,13 +606,13 @@ fn the_signing_check_reads_the_team_and_the_development_identities() {
     );
 
     let mut no_team = iphone_host();
-    no_team.env.remove("MOBILE_AGENT_IOS_TEAM");
+    no_team.env.remove("MOBIPILOT_IOS_TEAM");
     let (status, message, hint) = no_team.check("ios-signing");
     assert_eq!(status, Status::Warn, "{message}");
-    assert!(message.contains("MOBILE_AGENT_IOS_TEAM"), "{message}");
+    assert!(message.contains("MOBIPILOT_IOS_TEAM"), "{message}");
     let hint = hint.unwrap_or_default();
     assert!(
-        hint.contains("MOBILE_AGENT_IOS_TEAM") && hint.contains("Xcode"),
+        hint.contains("MOBIPILOT_IOS_TEAM") && hint.contains("Xcode"),
         "{hint}"
     );
 
@@ -865,7 +862,7 @@ esac",
     }
 
     /// Runs the CLI with `args` against the fakes, with `drivers` as the
-    /// run's `MOBILE_AGENT_DRIVERS`.
+    /// run's `MOBIPILOT_DRIVERS`.
     fn cli(&self, env: &TestEnv, args: &[&str], drivers: &str) -> Run {
         let path = self.bin.to_string_lossy().into_owned();
         let sdk = self.sdk.to_string_lossy().into_owned();
@@ -877,7 +874,7 @@ esac",
                 ("ANDROID_HOME", sdk.as_str()),
                 ("ANDROID_SDK_ROOT", sdk.as_str()),
                 ("ANDROID_ADB_SERVER_PORT", port.as_str()),
-                ("MOBILE_AGENT_DRIVERS", drivers),
+                ("MOBIPILOT_DRIVERS", drivers),
             ],
         )
     }
@@ -914,10 +911,10 @@ fn check_of<'a>(reply: &'a Value, name: &str) -> &'a Value {
 }
 
 /// Asserts that both outputs skip each of `names` as not consulted, naming
-/// the run's `MOBILE_AGENT_DRIVERS`.
+/// the run's `MOBIPILOT_DRIVERS`.
 #[track_caller]
 fn assert_not_consulted(text: &str, reply: &Value, names: [&str; 3], drivers: &str) {
-    let variable = format!("MOBILE_AGENT_DRIVERS={drivers}");
+    let variable = format!("MOBIPILOT_DRIVERS={drivers}");
     for name in names {
         let line = line_of(text, name);
         assert!(

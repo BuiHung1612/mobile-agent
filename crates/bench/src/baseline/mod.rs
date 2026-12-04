@@ -1,4 +1,4 @@
-//! Baseline tools the harness compares `mobile-agent` with on the same flows:
+//! Baseline tools the harness compares `mobipilot` with on the same flows:
 //! Maestro, maestro-runner and agent-device, and on a physical iPhone
 //! WebDriverAgent through Appium's XCUITest driver ([`wda`]). Each adapter
 //! runs a flow through the tool's own CLI in the shape the tool's
@@ -34,7 +34,7 @@ use crate::provenance::Probe;
 use crate::target::{Platform, Target, TargetClass};
 
 /// The agent-device session every flow runs in.
-pub const SESSION: &str = "mobile-agent-bench";
+pub const SESSION: &str = "mobipilot-bench";
 
 /// A baseline tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,10 +63,10 @@ impl BaselineTool {
 }
 
 /// The team's signing for the runners the baseline tools build for a
-/// physical iPhone: the team `MOBILE_AGENT_IOS_TEAM` names, and the identity
-/// and profile `MOBILE_AGENT_IOS_IDENTITY` and `MOBILE_AGENT_IOS_PROFILE`
-/// name, `Apple Development` and `mobile-agent development` by default, as
-/// for `mobile-agent`'s runner and the fixtures' device builds.
+/// physical iPhone: the team `MOBIPILOT_IOS_TEAM` names, and the identity
+/// and profile `MOBIPILOT_IOS_IDENTITY` and `MOBIPILOT_IOS_PROFILE`
+/// name, `Apple Development` and `mobipilot development` by default, as
+/// for `mobipilot`'s runner and the fixtures' device builds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IosSigning {
     pub team: String,
@@ -79,11 +79,11 @@ impl IosSigning {
     pub fn from_vars(var: impl Fn(&str) -> Option<String>) -> Option<Self> {
         let named = |name: &str| var(name).filter(|value| !value.is_empty());
         Some(IosSigning {
-            team: named("MOBILE_AGENT_IOS_TEAM")?,
-            identity: named("MOBILE_AGENT_IOS_IDENTITY")
+            team: named("MOBIPILOT_IOS_TEAM")?,
+            identity: named("MOBIPILOT_IOS_IDENTITY")
                 .unwrap_or_else(|| "Apple Development".to_owned()),
-            profile: named("MOBILE_AGENT_IOS_PROFILE")
-                .unwrap_or_else(|| "mobile-agent development".to_owned()),
+            profile: named("MOBIPILOT_IOS_PROFILE")
+                .unwrap_or_else(|| "mobipilot development".to_owned()),
         })
     }
 
@@ -106,14 +106,14 @@ pub struct BaselineConfig {
     /// Deadline for `--version`; Maestro starts a JVM to answer it.
     pub version_timeout: Duration,
     /// The classes of the run's targets; empty when not known, as when
-    /// `mobile-agent-bench baselines` lists the tools. A tool that runs on
+    /// `mobipilot-bench baselines` lists the tools. A tool that runs on
     /// none of them is skipped with the reason.
     pub targets: Vec<TargetClass>,
     /// The team's signing for runners built for a physical iPhone, if the
     /// environment names a team.
     pub ios_signing: Option<IosSigning>,
     /// The program, with its first arguments, that starts WebDriverAgent on
-    /// a physical iPhone ([`wda`]): `mobile-agent-bench wda-session`.
+    /// a physical iPhone ([`wda`]): `mobipilot-bench wda-session`.
     pub wda_helper: Vec<OsString>,
     /// The port Appium serves on for WebDriverAgent ([`wda::APPIUM_PORT`]).
     pub appium_port: u16,
@@ -762,7 +762,7 @@ mod tests {
 
     fn scratch(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("mobile-agent-bench-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("mobipilot-bench-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -901,18 +901,18 @@ mod tests {
             }
         };
         assert_eq!(
-            IosSigning::from_vars(vars(&[("MOBILE_AGENT_IOS_TEAM", "TEAM123456")])),
+            IosSigning::from_vars(vars(&[("MOBIPILOT_IOS_TEAM", "TEAM123456")])),
             Some(IosSigning {
                 team: "TEAM123456".into(),
                 identity: "Apple Development".into(),
-                profile: "mobile-agent development".into(),
+                profile: "mobipilot development".into(),
             })
         );
         assert_eq!(
             IosSigning::from_vars(vars(&[
-                ("MOBILE_AGENT_IOS_TEAM", "TEAM123456"),
-                ("MOBILE_AGENT_IOS_IDENTITY", "Apple Development: someone"),
-                ("MOBILE_AGENT_IOS_PROFILE", "another profile"),
+                ("MOBIPILOT_IOS_TEAM", "TEAM123456"),
+                ("MOBIPILOT_IOS_IDENTITY", "Apple Development: someone"),
+                ("MOBIPILOT_IOS_PROFILE", "another profile"),
             ])),
             Some(IosSigning {
                 team: "TEAM123456".into(),
@@ -922,7 +922,7 @@ mod tests {
         );
         assert_eq!(IosSigning::from_vars(vars(&[])), None);
         assert_eq!(
-            IosSigning::from_vars(vars(&[("MOBILE_AGENT_IOS_TEAM", "")])),
+            IosSigning::from_vars(vars(&[("MOBIPILOT_IOS_TEAM", "")])),
             None
         );
     }

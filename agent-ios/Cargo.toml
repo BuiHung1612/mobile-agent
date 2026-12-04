@@ -1,5 +1,5 @@
 [package]
-name = "mobile-agent-ios-runner"
+name = "mobipilot-ios-runner"
 description = "The iOS runner's agent: the device protocol served from inside an XCTest bundle on a physical iPhone"
 version.workspace = true
 edition.workspace = true
@@ -26,6 +26,6 @@ bench = false
 # (`simulator_reader::elements`); the shim hands XCTest's snapshot over as JSON.
 [dependencies]
 libc = "0.2"
-mobile-agent-protocol = { version = "0.1.0-alpha.1", path = "../crates/protocol" }
-mobile-agent-simulator-reader = { version = "0.1.0-alpha.1", path = "../crates/simulator/reader" }
+mobipilot-protocol = { version = "0.1.0-alpha.1", path = "../crates/protocol" }
+mobipilot-simulator-reader = { version = "0.1.0-alpha.1", path = "../crates/simulator/reader" }
 serde_json = "1.0.151"

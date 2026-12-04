@@ -53,7 +53,7 @@ fn fake_under_test(target: &Target, end_state: Option<(&str, EndState)>) -> Fake
         })
         .collect();
     FakeAdapter::new(FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![target.clone()],
@@ -86,8 +86,8 @@ fn every_adapter_reads_the_golden(platform: Platform, fake: &str, target: Target
     assert_eq!(
         names,
         [
-            "mobile-agent",
-            "mobile-agent",
+            "mobipilot",
+            "mobipilot",
             "maestro",
             "maestro-runner",
             "agent-device"
@@ -260,7 +260,7 @@ fn a_tool_whose_end_state_differs_from_the_golden_is_not_timed() {
         let list = find(&report, tool, "list-scroll");
         assert_eq!(list.stats.map(|s| s.n), Some(ITERATIONS), "{tool}");
     }
-    let under_test = find(&report, "mobile-agent", "login");
+    let under_test = find(&report, "mobipilot", "login");
     assert_eq!(under_test.stats.map(|s| s.n), Some(ITERATIONS));
     let md = report.to_markdown();
     assert!(
@@ -309,12 +309,12 @@ fn a_tool_that_does_not_time_a_flow_is_not_handed_the_target_for_it() {
     let baselines = ["maestro", "maestro-runner", "agent-device"];
     let mut order = Vec::new();
     for _ in 0..3 {
-        order.push("mobile-agent");
+        order.push("mobipilot");
         order.extend(baselines);
     }
-    order.push("mobile-agent");
+    order.push("mobipilot");
     for _ in 0..2 {
-        order.push("mobile-agent");
+        order.push("mobipilot");
         order.extend(baselines);
     }
     let mut expected: Vec<(&str, Option<&str>)> = order
@@ -346,13 +346,13 @@ fn the_tool_under_test_is_held_to_the_golden_too() {
             retries: 0,
         },
     );
-    let list = find(&report, "mobile-agent", "list-scroll");
+    let list = find(&report, "mobipilot", "list-scroll");
     assert_eq!(
         list.error.as_deref(),
         Some("the end state differs from the golden: detail-200 is absent")
     );
     assert_eq!(list.stats, None);
-    let login = find(&report, "mobile-agent", "login");
+    let login = find(&report, "mobipilot", "login");
     assert_eq!(login.end_state, Some(golden("login")));
     assert_eq!(login.stats.map(|s| s.n), Some(ITERATIONS));
 }
@@ -368,7 +368,7 @@ fn a_flow_without_a_golden_is_timed_unchecked() {
         golden: EndState::default(),
     };
     let fake = FakeAdapter::new(FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![emulator()],
@@ -421,7 +421,7 @@ fn the_large_screen_records_the_node_count_each_tool_returned() {
     // root, agent-device the application and the window.
     assert_eq!(end_screen("big-screen").len(), 507);
     for (tool, nodes) in [
-        ("mobile-agent", 546),
+        ("mobipilot", 546),
         ("maestro", 509),
         ("maestro-runner", 508),
         ("agent-device", 509),

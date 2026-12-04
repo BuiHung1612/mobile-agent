@@ -58,7 +58,7 @@ fn cache_dir() -> PathBuf {
         .map(|home| PathBuf::from(home).join("Library/Caches"))
         .filter(|caches| caches.is_dir())
         .unwrap_or_else(std::env::temp_dir)
-        .join("dev.mobileagent.simulator")
+        .join("dev.mobipilot.simulator")
 }
 
 /// FNV-1a, to name the cached reader after its content.
@@ -101,7 +101,7 @@ fn install() -> std::result::Result<PathBuf, String> {
 fn socket_path() -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let name = format!(
-        "mobile-agent-reader-{}-{}.sock",
+        "mobipilot-reader-{}-{}.sock",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     );

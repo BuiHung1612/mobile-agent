@@ -49,7 +49,7 @@ use crate::services;
 const DISPLAY: &str = "com.apple.coredevice.displayservice";
 
 /// The fake runner's executable, as S10's runner names it.
-pub(crate) const RUNNER_EXECUTABLE: &str = "MobileAgentRunner-Runner";
+pub(crate) const RUNNER_EXECUTABLE: &str = "MobipilotRunner-Runner";
 
 /// The port the fake RSD answers on.
 const RSD_PORT: u16 = 58783;

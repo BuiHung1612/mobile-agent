@@ -36,7 +36,7 @@ const USBMUXD_TIMEOUT: Duration = Duration::from_secs(5);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The label lockdown and usbmuxd see the driver's connections under.
-pub(crate) const LABEL: &str = "mobile-agent";
+pub(crate) const LABEL: &str = "mobipilot";
 
 /// How long a lockdown session or an installation proxy lookup gets.
 const LINK_TIMEOUT: Duration = Duration::from_secs(10);

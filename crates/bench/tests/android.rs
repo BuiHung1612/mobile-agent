@@ -1,5 +1,5 @@
 //! Task 10.10: the harness measures an Android emulator as it is, with nothing
-//! between the bench and `mobile-agent`. It opens the Android fixtures'
+//! between the bench and `mobipilot`. It opens the Android fixtures'
 //! screens through the launch option they read, records whether the
 //! emulator's controller answered, and lists tap to frame change as not
 //! measured on a target that gives no frames. The tests drive the CLI adapter
@@ -48,10 +48,10 @@ fn a_screen_opens_through_the_launch_option_its_platform_s_fixtures_read() {
         let subject = Subject::Primitive(Primitive::TapDispatch);
         let scenario = plan::scenario(Primitive::TapDispatch, Fixture::Expo);
         adapter.prepare(&target, &scenario, &subject).unwrap();
-        let log = fs::read_to_string(dir.join("mobile-agent.log")).unwrap();
+        let log = fs::read_to_string(dir.join("mobipilot.log")).unwrap();
         let open = format!(
-            "--json --session mobile-agent-bench --device {} open --relaunch --env {option} -- \
-             dev.mobileagent.fixture.expo",
+            "--json --session mobipilot-bench --device {} open --relaunch --env {option} -- \
+             dev.mobipilot.fixture.expo",
             target.id
         );
         assert!(
@@ -74,12 +74,12 @@ const NO_CONTROLLER: &str = "emulator control endpoint unavailable for emulator-
 /// through the agent and no frame stream.
 fn status(socket: &Path, controller: bool) -> String {
     let driver = if controller {
-        json!({"agent": "mobile-agent-android 0.2.0", "input": "emulator controller",
+        json!({"agent": "mobipilot-android 0.2.0", "input": "emulator controller",
                "frames": "emulator controller", "screenshots": "agent", "keys": "agent",
                "endpoint": "http://127.0.0.1:8554", "keyboard": false, "warning": null,
                "framesReceived": 67, "controllerError": null, "frameError": null})
     } else {
-        json!({"agent": "mobile-agent-android 0.2.0", "input": "agent", "frames": null,
+        json!({"agent": "mobipilot-android 0.2.0", "input": "agent", "frames": null,
                "screenshots": "agent", "keys": "agent", "endpoint": null, "keyboard": null,
                "warning": NO_CONTROLLER, "framesReceived": 0, "controllerError": null,
                "frameError": null})
@@ -88,8 +88,8 @@ fn status(socket: &Path, controller: bool) -> String {
         "daemon": {"pid": 4242, "version": "0.2.0", "socket": socket},
         "targets": [{"id": "emulator-5554", "platform": "android", "class": "android-emulator",
                      "name": "Pixel 9", "state": "device", "attached": true,
-                     "frameSource": controller, "app": "dev.mobileagent.fixture.expo",
-                     "claimedBy": "mobile-agent-bench", "driver": driver}],
+                     "frameSource": controller, "app": "dev.mobipilot.fixture.expo",
+                     "claimedBy": "mobipilot-bench", "driver": driver}],
         "sessions": []
     }})
     .to_string()
@@ -171,7 +171,7 @@ fn a_tap_on_an_emulator_whose_controller_is_off_has_no_frame_change_and_is_not_m
         .unwrap_or_else(|| panic!("tap-to-frame-change was not listed as not measured: {frame}"));
     assert!(
         reason.starts_with(
-            "emulator-5554 gives mobile-agent no frames, so a tap on it has no frame change to time"
+            "emulator-5554 gives mobipilot no frames, so a tap on it has no frame change to time"
         ) && reason.contains("-grpc 8554"),
         "{reason}"
     );
@@ -195,7 +195,7 @@ fn a_tap_on_an_emulator_whose_controller_is_off_has_no_frame_change_and_is_not_m
     assert_eq!(targets_row(&md), ("off".to_owned(), "no".to_owned()));
     assert!(
         md.contains(&format!(
-            "- mobile-agent on emulator-5554, tap-to-frame-change: {reason}"
+            "- mobipilot on emulator-5554, tap-to-frame-change: {reason}"
         )),
         "{md}"
     );
@@ -241,7 +241,7 @@ fn the_report_records_that_the_emulator_s_controller_answered() {
 /// `emulator`, a target in the report's JSON shape.
 fn fake_run(emulator: Value) -> Report {
     let script = json!({
-        "tool": "mobile-agent",
+        "tool": "mobipilot",
         "version": "0.2.0",
         "targets": [emulator],
         "series": [{"target": "emulator-5554", "fixture": "compose", "screen": "list",

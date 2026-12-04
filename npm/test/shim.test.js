@@ -1,6 +1,6 @@
 'use strict';
 // Task 3.4 of `alpha-release` (design D7): the launcher behind the commands
-// of @mobileagent/cli. It picks the platform package for Node's platform and
+// of @mobipilot/cli. It picks the platform package for Node's platform and
 // architecture, finds the binary in it and runs it with the arguments and
 // the standard streams, and exits with its status; with no platform package
 // for the host it prints one line that names the supported platforms. The
@@ -19,7 +19,7 @@ const { test } = require('node:test');
 const CLI = path.join(__dirname, '..', 'cli');
 const shim = require(path.join(CLI, 'shim.js'));
 
-const COMMANDS = ['mobile-agent', 'mobile-agent-daemon', 'mobile-agent-mcp'];
+const COMMANDS = ['mobipilot', 'mobipilot-daemon', 'mobipilot-mcp'];
 const SUPPORTED = ['darwin-arm64', 'linux-x64', 'linux-arm64'];
 const HOST = `${process.platform}-${process.arch}`;
 
@@ -42,18 +42,18 @@ case "$1" in
 esac
 `;
 
-/** A temporary directory with node_modules holding @mobileagent/cli as npm
+/** A temporary directory with node_modules holding @mobipilot/cli as npm
  * installs it and a fake platform package for each of `platforms`. */
 function install(platforms) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobileagent-shim-'));
-  const scope = path.join(root, 'node_modules', '@mobileagent');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobipilot-shim-'));
+  const scope = path.join(root, 'node_modules', '@mobipilot');
   fs.cpSync(CLI, path.join(scope, 'cli'), { recursive: true });
   for (const platform of platforms) {
     const dir = path.join(scope, `cli-${platform}`);
     fs.mkdirSync(path.join(dir, 'bin'), { recursive: true });
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: `@mobileagent/cli-${platform}`, version: '0.0.0-test' }),
+      JSON.stringify({ name: `@mobipilot/cli-${platform}`, version: '0.0.0-test' }),
     );
     for (const command of COMMANDS) {
       fs.writeFileSync(path.join(dir, 'bin', command), FAKE, { mode: 0o755 });
@@ -68,9 +68,9 @@ function launcher(scope, command) {
 }
 
 test('each supported platform and architecture names its platform package', () => {
-  assert.equal(shim.platformPackage('darwin', 'arm64'), '@mobileagent/cli-darwin-arm64');
-  assert.equal(shim.platformPackage('linux', 'x64'), '@mobileagent/cli-linux-x64');
-  assert.equal(shim.platformPackage('linux', 'arm64'), '@mobileagent/cli-linux-arm64');
+  assert.equal(shim.platformPackage('darwin', 'arm64'), '@mobipilot/cli-darwin-arm64');
+  assert.equal(shim.platformPackage('linux', 'x64'), '@mobipilot/cli-linux-x64');
+  assert.equal(shim.platformPackage('linux', 'arm64'), '@mobipilot/cli-linux-arm64');
   for (const [platform, arch] of [
     ['darwin', 'x64'],
     ['win32', 'x64'],
@@ -107,11 +107,11 @@ test('an unsupported platform or a missing platform package is one line naming t
   ];
   for (const [platform, arch] of cases) {
     assert.throws(
-      () => shim.binaryPath('mobile-agent-mcp', { platform, arch, from }),
+      () => shim.binaryPath('mobipilot-mcp', { platform, arch, from }),
       (error) => {
         assert.ok(error instanceof shim.Unavailable, error.stack);
         assert.ok(!error.message.includes('\n'), error.message);
-        assert.ok(error.message.startsWith('mobile-agent-mcp: '), error.message);
+        assert.ok(error.message.startsWith('mobipilot-mcp: '), error.message);
         assert.ok(error.message.includes(`${platform}-${arch}`), error.message);
         for (const supported of SUPPORTED) {
           assert.ok(error.message.includes(supported), error.message);
@@ -125,7 +125,7 @@ test('an unsupported platform or a missing platform package is one line naming t
 
 test('with no platform package installed, a command prints the line and exits 1', () => {
   const { scope } = install([]);
-  const run = spawnSync(process.execPath, [launcher(scope, 'mobile-agent'), '--version'], {
+  const run = spawnSync(process.execPath, [launcher(scope, 'mobipilot'), '--version'], {
     encoding: 'utf8',
   });
   assert.equal(run.status, 1, run.stderr);
@@ -156,7 +156,7 @@ test('each command runs its binary from the platform package with the arguments,
     );
     assert.deepEqual(args, ['exit', '3', 'two words', '--flag']);
   }
-  const echoed = spawnSync(process.execPath, [launcher(scope, 'mobile-agent-mcp'), 'stdin'], {
+  const echoed = spawnSync(process.execPath, [launcher(scope, 'mobipilot-mcp'), 'stdin'], {
     encoding: 'utf8',
     input: 'a line on standard input\n',
   });
@@ -166,7 +166,7 @@ test('each command runs its binary from the platform package with the arguments,
 
 test('a binary killed by a signal ends the command by the same signal', onHost, () => {
   const { scope } = install([HOST]);
-  const run = spawnSync(process.execPath, [launcher(scope, 'mobile-agent'), 'signal'], {
+  const run = spawnSync(process.execPath, [launcher(scope, 'mobipilot'), 'signal'], {
     encoding: 'utf8',
   });
   // Killed by it, or, if the signal came back to a launcher still running, 128 plus its number.
@@ -178,7 +178,7 @@ test('a binary killed by a signal ends the command by the same signal', onHost, 
 
 test('SIGTERM sent to the command reaches the binary, whose status the command exits with', onHost, async () => {
   const { scope } = install([HOST]);
-  const child = spawn(process.execPath, [launcher(scope, 'mobile-agent-mcp'), 'trap'], {
+  const child = spawn(process.execPath, [launcher(scope, 'mobipilot-mcp'), 'trap'], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stdout = '';

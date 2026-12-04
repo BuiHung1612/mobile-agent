@@ -1,6 +1,6 @@
 # Agent surfaces: state of the art
 
-Research note that opens the change adding agent surfaces beside the `mobile-agent` CLI, ahead of its proposal. The maintainer ranked three surfaces after the CLI: an MCP stdio server with profiles, a CDP-subset endpoint that CDP-native tools could attach to, and a `device` provider contributed to agent-browser. The maintainer has since decided that the tool stays standalone: its own MCP server over the daemon, mirroring agent-browser's tool names where the concepts match so that prompts and skills transfer, with the provider route kept as a documented option. `docs/overview.md`, section 7, already lists what an MCP edge needs from this codebase, and `docs/research/protocol.md` read agent-browser's daemon protocol at `d01253d`; neither is restated here. Every claim was read on 2026-10-16 from the sources at the end, pinned where they are versioned: the specification, Claude Code's documentation, schemars and Playwright through Context7; Cursor's, Codex's and Claude Desktop's documentation on the vendors' sites; the repositories at the commits named; the issues on GitHub. Four things were measured for this note on the project's measurement host (Apple M1 Max) with throwaway probes that were not kept: the size of an rmcp server, the tool lists of agent-browser 0.37.1 and Maestro 2.10.0 (the versions installed there), and the daemon's snapshot replies on a fake target, built from `ea056bb`.
+Research note that opens the change adding agent surfaces beside the `mobipilot` CLI, ahead of its proposal. The maintainer ranked three surfaces after the CLI: an MCP stdio server with profiles, a CDP-subset endpoint that CDP-native tools could attach to, and a `device` provider contributed to agent-browser. The maintainer has since decided that the tool stays standalone: its own MCP server over the daemon, mirroring agent-browser's tool names where the concepts match so that prompts and skills transfer, with the provider route kept as a documented option. `docs/overview.md`, section 7, already lists what an MCP edge needs from this codebase, and `docs/research/protocol.md` read agent-browser's daemon protocol at `d01253d`; neither is restated here. Every claim was read on 2026-10-16 from the sources at the end, pinned where they are versioned: the specification, Claude Code's documentation, schemars and Playwright through Context7; Cursor's, Codex's and Claude Desktop's documentation on the vendors' sites; the repositories at the commits named; the issues on GitHub. Four things were measured for this note on the project's measurement host (Apple M1 Max) with throwaway probes that were not kept: the size of an rmcp server, the tool lists of agent-browser 0.37.1 and Maestro 2.10.0 (the versions installed there), and the daemon's snapshot replies on a fake target, built from `ea056bb`.
 
 Out of scope: building any surface, authorization and remote deployment over HTTP, the decision-model hook and Android video streaming.
 
@@ -26,7 +26,7 @@ The changelog lists nine major changes since 2025-11-25. Protocol-level sessions
 
 ### What it offers a device server
 
-| Feature | What the revision says | For mobile-agent |
+| Feature | What the revision says | For mobipilot |
 |---|---|---|
 | Tools | `name` (1 to 128 of `A-Z a-z 0-9 _ - .`, unique per server), `title`, `description`, `inputSchema` (an object schema, 2020-12 unless `$schema` says otherwise), optional `outputSchema` | one tool per action or verb, a tool list fixed per process |
 | Results | `content` of text, image, audio, resource links and embedded resources; `structuredContent`, conforming to `outputSchema`, which "SHOULD also" appear as serialized JSON in a text block; `isError: true` for execution errors, which clients SHOULD show the model, against JSON-RPC errors for requests that cannot run | the envelope's `code` and message as an execution error |
@@ -145,7 +145,7 @@ No CDP-native tool would drive a native app through a subset: agent-browser need
 ## Decisions for the proposal
 
 1. **SDK.** rmcp, dual-era, Tier 1, about 2.9 MB and 22 new crates, three breaking majors this year; or a hand-written loop over serde_json, as agent-browser and agent-device keep, 0.54 MB, with both eras, `server/discover`, progress and cancellation to write and follow.
-2. **Where it runs.** `mobile-agent mcp`, adding tokio and the SDK to a 1.64 MB CLI that links clap and serde_json alone, or a binary of its own beside it.
+2. **Where it runs.** `mobipilot mcp`, adding tokio and the SDK to a 1.64 MB CLI that links clap and serde_json alone, or a binary of its own beside it.
 3. **Types and schemas.** A shared crate of request and reply types with serde and schemars, which also changes how the handlers read their 42 parameters; or schemas written by hand for 18 actions.
 4. **Names.** agent-browser's stems and argument names (`selector`, `depth`, interactive by default) or the daemon's (`target`, `maxDepth`), and the prefix.
 5. **Results.** The listing as text without the refs map; `structuredContent` with an `outputSchema` or not, given that Codex then shows only that JSON and drops images.

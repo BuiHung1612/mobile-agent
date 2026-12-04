@@ -1,4 +1,4 @@
-//! `mobile-agent-bench micro`, the runner of the host microbenchmarks (design
+//! `mobipilot-bench micro`, the runner of the host microbenchmarks (design
 //! D15): it refuses a busy host or waits for a quiet one ([`guard`]), runs
 //! every suite through `cargo bench` with criterion's files written under a
 //! fresh `CRITERION_HOME`, reads each benchmark's median, interval, sample

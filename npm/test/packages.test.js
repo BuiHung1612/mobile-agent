@@ -1,6 +1,6 @@
 'use strict';
 // Task 3.4 of `alpha-release` (design D7): the manifests of the four npm
-// packages. @mobileagent/cli holds the launcher and its three commands, with
+// packages. @mobipilot/cli holds the launcher and its three commands, with
 // no dependency but the three platform packages, optional and at its own
 // version; each platform package holds one target's binaries, for npm to
 // install where its os, cpu and libc match. None has a script, so nothing
@@ -16,7 +16,7 @@ const { test } = require('node:test');
 
 const NPM = path.join(__dirname, '..');
 const ROOT = path.join(NPM, '..');
-const COMMANDS = ['mobile-agent', 'mobile-agent-daemon', 'mobile-agent-mcp'];
+const COMMANDS = ['mobipilot', 'mobipilot-daemon', 'mobipilot-mcp'];
 // Each platform package, its os, cpu and libc, and the release's target whose tarball fills it.
 const PLATFORMS = [
   ['darwin-arm64', 'darwin', 'arm64', undefined, 'aarch64-apple-darwin'],
@@ -52,10 +52,10 @@ test('the npm directory holds the four packages and their tests alone', () => {
   assert.deepEqual(dirs, ['cli', 'cli-darwin-arm64', 'cli-linux-arm64', 'cli-linux-x64', 'test']);
 });
 
-test('@mobileagent/cli runs its three commands through the launcher and installs nothing but a platform package', () => {
+test('@mobipilot/cli runs its three commands through the launcher and installs nothing but a platform package', () => {
   const version = workspaceVersion();
   const cli = manifest('cli');
-  assert.equal(cli.name, '@mobileagent/cli');
+  assert.equal(cli.name, '@mobipilot/cli');
   assert.equal(cli.version, version);
   assert.equal(cli.license, 'MIT');
   assert.deepEqual(cli.repository, repository('cli'));
@@ -68,7 +68,7 @@ test('@mobileagent/cli runs its three commands through the launcher and installs
   assert.deepEqual(cli.engines, { node: '>=22' });
   assert.deepEqual(
     cli.optionalDependencies,
-    Object.fromEntries(PLATFORMS.map(([platform]) => [`@mobileagent/cli-${platform}`, version])),
+    Object.fromEntries(PLATFORMS.map(([platform]) => [`@mobipilot/cli-${platform}`, version])),
   );
   for (const field of ['dependencies', 'peerDependencies', 'devDependencies', 'bundleDependencies', 'main', 'type']) {
     assert.equal(cli[field], undefined, field);
@@ -88,7 +88,7 @@ test('each platform package holds one target binaries for npm to install where i
   for (const [platform, os, cpu, libc, target] of PLATFORMS) {
     const dir = `cli-${platform}`;
     const pkg = manifest(dir);
-    assert.equal(pkg.name, `@mobileagent/cli-${platform}`);
+    assert.equal(pkg.name, `@mobipilot/cli-${platform}`);
     assert.equal(pkg.version, version, dir);
     assert.equal(pkg.license, 'MIT', dir);
     assert.deepEqual(pkg.repository, repository(dir));

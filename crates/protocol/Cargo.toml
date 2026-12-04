@@ -1,6 +1,6 @@
 [package]
-name = "mobile-agent-protocol"
-description = "The wire protocol between the mobile-agent daemon and every device agent: the message schema, the framing and the handshake"
+name = "mobipilot-protocol"
+description = "The wire protocol between the mobipilot daemon and every device agent: the message schema, the framing and the handshake"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,7 +23,7 @@ minicbor = { version = "2.3.0", features = ["std", "derive"] }
 [dev-dependencies]
 criterion = { version = "0.8.2", default-features = false }
 
-# The microbenchmarks of the codec and the framing (benches/codec.rs), run by mobile-agent-bench micro; criterion's own harness is off.
+# The microbenchmarks of the codec and the framing (benches/codec.rs), run by mobipilot-bench micro; criterion's own harness is off.
 [[bench]]
 name = "codec"
 harness = false

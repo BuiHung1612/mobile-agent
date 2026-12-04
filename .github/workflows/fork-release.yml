@@ -1,0 +1,118 @@
+name: Fork release
+
+# Builds the three binaries once, in CI, for a Mac with Apple silicon and
+# attaches them to a GitHub release, so that a machine installs them with
+# scripts/install.sh instead of compiling Rust. Runs on a pushed v* tag, or on
+# a dispatch naming one. The upstream release.yml (npm, crates.io, attestations
+# on the xcode-27 image) is left untouched; it needs infrastructure a fork
+# does not have.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The tag to build and release, such as v0.1.0-alpha.1 (created on the dispatched commit if missing)"
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  jar:
+    name: Android agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+        with:
+          version: 2026.9.7
+          cache: false
+          mise_toml: |
+            [tools]
+            java = "temurin-21"
+            kotlin = { version = "2.4.20", asset_pattern = "kotlin-compiler-*.zip", bin_path = "kotlinc/bin" }
+      - run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;37.0.0"
+          agent-android/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-android-jar
+          path: agent-android/dist/mobipilot-android.jar
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    name: Build aarch64-apple-darwin
+    needs: jar
+    # Xcode 26 builds the Simulator reader; the driver accepts Xcode 26 up to 28.
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: write # creates the release
+    env:
+      TARGET: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - run: brew install jpeg-turbo # linked statically by crates/simulator, see .cargo/config.toml
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent-android-jar
+          path: ${{ runner.temp }}/jar
+      - name: Build
+        env:
+          MOBIPILOT_RELEASE: ${{ env.TAG }}
+          MOBIPILOT_JAR: ${{ runner.temp }}/jar/mobipilot-android.jar
+          MOBIPILOT_EMULATOR_PROTO: ${{ github.workspace }}/crates/android/proto/emulator_controller.proto
+        run: cargo build --release --locked --target "$TARGET" -p mobipilot -p mobipilot-daemon -p mobipilot-mcp
+      - name: Check
+        run: |
+          dir="target/$TARGET/release"
+          "$dir/mobipilot" --version
+          if otool -L "$dir/mobipilot-daemon" | grep -q /opt/homebrew; then
+            echo "::error::the daemon links a library from Homebrew"; exit 1
+          fi
+      - name: Pack
+        run: |
+          name="mobipilot-$TARGET"
+          mkdir -p "dist/$name"
+          cp target/$TARGET/release/{mobipilot,mobipilot-daemon,mobipilot-mcp} THIRD-PARTY-NOTICES.md "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          flags=(--target "$SHA" --generate-notes)
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.tar.gz dist/*.sha256 --clobber
+          else
+            gh release create "$TAG" dist/*.tar.gz dist/*.sha256 "${flags[@]}"
+          fi

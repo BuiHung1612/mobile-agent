@@ -1,7 +1,7 @@
 {
-  "name": "@mobileagent/cli-darwin-arm64",
+  "name": "@mobipilot/cli-darwin-arm64",
   "version": "0.1.0-alpha.1",
-  "description": "The mobile-agent, mobile-agent-daemon and mobile-agent-mcp binaries for macOS on Apple silicon (aarch64-apple-darwin), from the release's attested tarball, which @mobileagent/cli installs on such a host. Experimental, pre-release.",
+  "description": "The mobipilot, mobipilot-daemon and mobipilot-mcp binaries for macOS on Apple silicon (aarch64-apple-darwin), from the release's attested tarball, which @mobipilot/cli installs on such a host. Experimental, pre-release.",
   "homepage": "https://github.com/gesposito/mobile-agent#readme",
   "license": "MIT",
   "repository": {
@@ -16,9 +16,9 @@
     "arm64"
   ],
   "files": [
-    "bin/mobile-agent",
-    "bin/mobile-agent-daemon",
-    "bin/mobile-agent-mcp",
+    "bin/mobipilot",
+    "bin/mobipilot-daemon",
+    "bin/mobipilot-mcp",
     "THIRD-PARTY-NOTICES.md"
   ],
   "preferUnplugged": true

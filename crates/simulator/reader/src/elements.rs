@@ -1335,7 +1335,7 @@ mod tests {
     fn owner() -> Owner {
         Owner {
             pid: 4242,
-            bundle_id: Some("dev.mobileagent.fixture.swiftui".into()),
+            bundle_id: Some("dev.mobipilot.fixture.swiftui".into()),
             name: "FixtureSwiftUI".into(),
             system: false,
         }
@@ -2236,7 +2236,7 @@ mod tests {
             window
                 .package
                 .map(|i| snapshot.strings[i as usize].as_str()),
-            Some("dev.mobileagent.fixture.swiftui")
+            Some("dev.mobipilot.fixture.swiftui")
         );
         assert_eq!(window.title.as_deref(), Some("FixtureSwiftUI"));
         assert_eq!(window.bounds, Bounds::new(0, 0, 1206, 2622));

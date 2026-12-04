@@ -9,10 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "dev.mobileagent.fixture.expo"
+      "bundleIdentifier": "dev.mobipilot.fixture.expo"
     },
     "android": {
-      "package": "dev.mobileagent.fixture.expo",
+      "package": "dev.mobipilot.fixture.expo",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

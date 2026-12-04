@@ -1,5 +1,5 @@
 //! Measurements for the report, not checks: run with
-//! `MOBILE_AGENT_ANDROID_SERIAL=<serial> cargo test --test measure -- --ignored --nocapture --test-threads 1`.
+//! `MOBIPILOT_ANDROID_SERIAL=<serial> cargo test --test measure -- --ignored --nocapture --test-threads 1`.
 
 use std::time::{Duration, Instant};
 

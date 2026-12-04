@@ -261,7 +261,7 @@ fn a_cancelled_call_ends_the_daemon_s_wait_so_the_next_call_runs_at_once() {
 /// reply carries no warning of the cancel.
 #[test]
 fn a_call_the_daemon_has_not_answered_past_the_bound_is_cancelled_by_the_server() {
-    let env = TestEnv::start_with("android", &[("MOBILE_AGENT_FAKE_ACTIVATION_MS", "9000")]);
+    let env = TestEnv::start_with("android", &[("MOBIPILOT_FAKE_ACTIVATION_MS", "9000")]);
     let mut client = Raw::spawn_with(&env, &["--call-timeout", "3"]);
     let started = Instant::now();
     let result = client.call("click", json!({"selector": "#launcher-fixture"}));

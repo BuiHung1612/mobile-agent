@@ -5,7 +5,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Environment variable naming the device the integration tests drive.
-pub const SERIAL_VAR: &str = "MOBILE_AGENT_ANDROID_SERIAL";
+pub const SERIAL_VAR: &str = "MOBIPILOT_ANDROID_SERIAL";
 
 /// The serial under test, or `None` after printing why `test` is skipped.
 pub fn serial_or_skip(test: &str) -> Option<String> {
@@ -22,7 +22,7 @@ pub fn serial_or_skip(test: &str) -> Option<String> {
 /// bounds, the milliseconds measured on a quiet developer Mac: `off` on a
 /// shared runner, whose load and coalesced timers they were not set for, as
 /// `.github/workflows/device-tests.yml` sets it; unset or `on` elsewhere.
-pub const HOST_GATES_VAR: &str = "MOBILE_AGENT_HOST_GATES";
+pub const HOST_GATES_VAR: &str = "MOBIPILOT_HOST_GATES";
 
 /// Whether the tests judge their wall-clock bounds on this host.
 pub fn host_gates() -> bool {
@@ -51,7 +51,7 @@ pub fn under(what: &str, took: std::time::Duration, bound: std::time::Duration) 
 pub fn unique_name(tag: &str) -> String {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     format!(
-        "mobile-agent-it-{tag}-{}-{}",
+        "mobipilot-it-{tag}-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     )
@@ -88,7 +88,7 @@ pub fn device_lock() -> std::sync::MutexGuard<'static, ()> {
     DEVICE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The agent jar `agent-android/build.sh` wrote, or `$MOBILE_AGENT_JAR`.
+/// The agent jar `agent-android/build.sh` wrote, or `$MOBIPILOT_JAR`.
 pub fn agent_jar() -> android::agent::AgentJar {
     android::agent::AgentJar::locate().unwrap_or_else(|e| panic!("{e}"))
 }
@@ -128,12 +128,12 @@ pub fn dex_of(jar: &[u8]) -> Vec<u8> {
     panic!("no classes.dex in the jar");
 }
 
-/// The current agent with every `mobile-agent-android <current>` string
+/// The current agent with every `mobipilot-android <current>` string
 /// replaced by `version` (same length), as a bare dex, which `app_process`
 /// loads like a jar. The dex checksum is recomputed, as ART verifies it.
 pub fn agent_reporting(version: &str) -> android::agent::AgentJar {
-    let current = format!("mobile-agent-android {}", android::agent::AGENT_VERSION);
-    let other = format!("mobile-agent-android {version}");
+    let current = format!("mobipilot-android {}", android::agent::AGENT_VERSION);
+    let other = format!("mobipilot-android {version}");
     assert_eq!(
         current.len(),
         other.len(),
@@ -292,7 +292,7 @@ pub fn retry_when_disturbed(
 }
 
 /// The Compose fixture's package (`fixtures/compose`).
-pub const COMPOSE: &str = "dev.mobileagent.fixture.compose";
+pub const COMPOSE: &str = "dev.mobipilot.fixture.compose";
 
 /// The activity in front, as the activity manager names it.
 pub fn foreground(device: &android::adb::Device) -> String {

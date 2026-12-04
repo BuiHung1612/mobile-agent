@@ -1,6 +1,6 @@
 // The Objective-C side of the runner bundle (design D20).
 //
-// - MobileAgentRunnerTests, an XCTestCase whose one test starts the Rust agent
+// - MobipilotRunnerTests, an XCTestCase whose one test starts the Rust agent
 //   (agent_ios_start, in the agent's static library, which build.sh links into
 //   this bundle) and spins the main run loop forever, the shape of
 //   WebDriverAgent's UITestingUITests.
@@ -224,7 +224,7 @@ char *ma_foreground(void) {
           if ([sys respondsToSelector:@selector(processIdentifier)]) system = @([sys processIdentifier]);
         }
       } @catch (NSException *e) {
-        NSLog(@"mobile-agent runner: the active applications: %@", ma_exception(e));
+        NSLog(@"mobipilot runner: the active applications: %@", ma_exception(e));
       }
     });
     return ma_strdup(ma_json(@{@"active" : active, @"system" : system}) ?: @"{}");
@@ -669,10 +669,10 @@ int ma_screenshot(unsigned char **out, size_t *len, char **err) {
 // ---------------------------------------------------------------------------
 // The test.
 
-@interface MobileAgentRunnerTests : XCTestCase
+@interface MobipilotRunnerTests : XCTestCase
 @end
 
-@implementation MobileAgentRunnerTests
+@implementation MobipilotRunnerTests
 
 + (void)setUp {
   // As WebDriverAgent's +setUp: queries stay in this process, and XCTest takes
@@ -691,10 +691,10 @@ int ma_screenshot(unsigned char **out, size_t *len, char **err) {
 // Never ends: starts the agent's listener and spins the main run loop, on
 // which the agent's calls that XCTest wants on the main thread run.
 - (void)testRunner {
-  NSLog(@"mobile-agent runner: idle waits replaced: %@", [gReplaced componentsJoinedByString:@", "]);
+  NSLog(@"mobipilot runner: idle waits replaced: %@", [gReplaced componentsJoinedByString:@", "]);
   ma_screen_scale();
   int status = agent_ios_start(kAgentPort);
-  NSLog(@"mobile-agent runner: the agent started with status %d on port %u", status, kAgentPort);
+  NSLog(@"mobipilot runner: the agent started with status %d on port %u", status, kAgentPort);
   while (YES) {
     @autoreleasepool {
       [[NSRunLoop mainRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantFuture]];

@@ -77,7 +77,7 @@ fn off_and_a_missing_jar_give_no_jar() {
 fn the_jar_goes_by_its_size() {
     assert_eq!(
         remote_jar(733_706),
-        "/data/local/tmp/mobile-agent-scrcpy-733706.jar"
+        "/data/local/tmp/mobipilot-scrcpy-733706.jar"
     );
 }
 

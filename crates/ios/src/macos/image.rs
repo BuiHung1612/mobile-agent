@@ -197,7 +197,7 @@ pub(crate) fn ddi_files(manifest: &Dictionary, product_type: &str) -> Option<(St
 
 /// Writes one line about the mount to standard error, the daemon's log.
 fn log(label: &str, line: &str) {
-    let _ = writeln!(std::io::stderr(), "mobile-agent ios {label}: {line}");
+    let _ = writeln!(std::io::stderr(), "mobipilot ios {label}: {line}");
 }
 
 /// The real mounter: the image mounter through lockdown, the selected

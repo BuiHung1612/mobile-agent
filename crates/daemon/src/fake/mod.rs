@@ -1,12 +1,12 @@
-//! The fake driver: targets that `MOBILE_AGENT_FAKE_TARGETS` (or the
+//! The fake driver: targets that `MOBIPILOT_FAKE_TARGETS` (or the
 //! daemon's `--fake` flag) names, each a fake device on the mirror's
 //! scripted [`mirror::testing::FakeTarget`], run in real time. Every test of
 //! the daemon and the CLI, and the CLI overhead measurement, runs on them.
 //!
 //! A fake device shows a launcher (a heading and the buttons Fixture and
 //! Settings), the fixture app of `fixtures/CONTRACT.md` under the ids
-//! `dev.mobileagent.fixture.expo` and the platform's native fixture, a
-//! settings app, and the placeholder app `dev.mobileagent.placeholder`, one
+//! `dev.mobipilot.fixture.expo` and the platform's native fixture, a
+//! settings app, and the placeholder app `dev.mobipilot.placeholder`, one
 //! screen with the shapes a React Native app showed in the production-app
 //! smoke test of 2026-10-09 under placeholder names. Taps, text, keys and swipes change it
 //! as the real apps change; screenshots return placeholder bytes, not an
@@ -23,29 +23,29 @@
 //! lost session left on the phone first, [`FakeDriver::with_lost_runner`]
 //! loses the first one's connection, its restart failing, and
 //! [`FakeDriver::stall_runner`] stalls the runner serving. A latency
-//! (`MOBILE_AGENT_FAKE_LATENCY_MS`) delays every change,
+//! (`MOBIPILOT_FAKE_LATENCY_MS`) delays every change,
 //! so that the time from a tap to its effects can be measured, and a frame
-//! delay (`MOBILE_AGENT_FAKE_FRAME_DELAY_MS`) starts the frame stream after
+//! delay (`MOBIPILOT_FAKE_FRAME_DELAY_MS`) starts the frame stream after
 //! the attach, as an emulator's starts once its subscription is up. A
 //! read cost ([`FakeDriver::with_read_cost`]) makes each read of the tree
 //! take that long, as a Simulator's reader and the Android agent take to
 //! answer, so that a read a command makes shows in its time, and
 //! [`FakeDriver::tree_reads`] counts the reads, so that a test can tell how
 //! many a command made. A
-//! splash (`MOBILE_AGENT_FAKE_SPLASH_MS`) shows a fixture app's launch
+//! splash (`MOBIPILOT_FAKE_SPLASH_MS`) shows a fixture app's launch
 //! splash for that long when its process starts, an activation
-//! (`MOBILE_AGENT_FAKE_ACTIVATION_MS`) holds input until the input session
+//! (`MOBIPILOT_FAKE_ACTIVATION_MS`) holds input until the input session
 //! has been active that long, as a Simulator's dtuhidd session does, and a
-//! stop (`MOBILE_AGENT_FAKE_STOP_MS`) makes detaching a target take that
+//! stop (`MOBIPILOT_FAKE_STOP_MS`) makes detaching a target take that
 //! long, as stopping the Android agent does. A fling
-//! (`MOBILE_AGENT_FAKE_FLING`) makes the fixture's list glide on after a
+//! (`MOBIPILOT_FAKE_FLING`) makes the fixture's list glide on after a
 //! stroke whose finger lifts moving, as far and as long as the platform's
 //! fling carries it, a tap on the list while it glides stopping it and
 //! reaching nothing under it; without it, and after a stroke whose finger
 //! comes to rest, the list moves as far as the finger, or as far as
 //! [`FakeDriver::with_carry`] says, as iOS 27.0's lists went on after a
 //! stroke whose finger came to rest (pass-4-fixes, design D10). A typing mode
-//! (`MOBILE_AGENT_FAKE_TYPING`) says how the fixture's fields take text
+//! (`MOBIPILOT_FAKE_TYPING`) says how the fixture's fields take text
 //! whose method the target may choose, as `fill` sends it, which they
 //! otherwise take whole, as the Android agent sets it (see [`Typing`]). With
 //! [`FakeDriver::with_home_returns`] the launcher takes the front back from
@@ -184,8 +184,8 @@ pub enum Typing {
     /// apart, the field showing every key but the last once they went in
     /// and the last as long after them as they took to type: an app slower
     /// than the keys, the case the read-back's bound is built for, as the
-    /// site's recording run read "mobileagent.de" back after `type
-    /// mobileagent.dev` on a loaded host (pass-4-fixes, design D3).
+    /// site's recording run read "mobipilot.de" back after `type
+    /// mobipilot.dev` on a loaded host (pass-4-fixes, design D3).
     Late,
 }
 

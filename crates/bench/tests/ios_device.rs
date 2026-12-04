@@ -1,5 +1,5 @@
 //! Task 6.2: the harness's `ios-device` class. A physical iPhone is a target
-//! `mobile-agent devices` lists in the `ios-device` class. Its run takes the
+//! `mobipilot devices` lists in the `ios-device` class. Its run takes the
 //! iOS fixtures, installs their device builds through CoreDevice when `run
 //! --ios-app` names them, measures tap to frame change from the frames the
 //! phone gives, and records the runner, the input and frame paths, the
@@ -29,7 +29,7 @@ const IPHONE: &str = "FAKE-IOS-DEVICE-7";
 /// The runner the fake iPhone's status names: the one `agent-ios` builds.
 fn runner() -> String {
     format!(
-        "mobile-agent-ios-runner {}",
+        "mobipilot-ios-runner {}",
         include_str!("../../../agent-ios/VERSION").trim()
     )
 }
@@ -58,8 +58,8 @@ if [ "$1 $2 $3 $4" != "devicectl device install app" ]; then
 fi
 for bundle; do :; done
 case "$bundle" in
-  *FixtureSwiftUI.app) id=dev.mobileagent.fixture.swiftui ;;
-  *FixtureExpo.app) id=dev.mobileagent.fixture.expo ;;
+  *FixtureSwiftUI.app) id=dev.mobipilot.fixture.swiftui ;;
+  *FixtureExpo.app) id=dev.mobipilot.fixture.expo ;;
   *) id=dev.example.other ;;
 esac
 if [ -e "$dir/install-fails" ]; then
@@ -82,10 +82,10 @@ fn bundle(dir: &Path, name: &str) -> PathBuf {
     path
 }
 
-/// `mobile-agent-bench run <args>` in `devices`' environment with `bin`
+/// `mobipilot-bench run <args>` in `devices`' environment with `bin`
 /// first on `PATH`.
 fn bench_run(devices: &FakeDevices, bin: &Path, args: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"));
     for (key, value) in devices.env() {
         match value {
             Some(value) => command.env(key, value),
@@ -124,7 +124,7 @@ fn a_run_on_an_iphone_installs_the_fixture_and_records_the_phone_s_provenance() 
     fake_xcrun(&bin);
     let app = bundle(&dir, "FixtureSwiftUI.app");
     let out = dir.join("report");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let ios_app = format!("swiftui={}", app.display());
     let output = bench_run(
         &devices,
@@ -287,7 +287,7 @@ fn a_build_that_does_not_install_refuses_the_run_before_anything_is_measured() {
     fs::write(bin.join("install-fails"), "").unwrap();
     let app = bundle(&dir, "FixtureSwiftUI.app");
     let out = dir.join("report");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let ios_app = format!("swiftui={}", app.display());
     let output = bench_run(
         &devices,
@@ -328,7 +328,7 @@ fn a_bundle_of_another_app_refuses_the_run() {
     let bin = dir.join("bin");
     fake_xcrun(&bin);
     let app = bundle(&dir, "FixtureExpo.app");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let ios_app = format!("swiftui={}", app.display());
     let output = bench_run(
         &devices,
@@ -349,8 +349,8 @@ fn a_bundle_of_another_app_refuses_the_run() {
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert!(
         stderr.contains(
-            "installed dev.mobileagent.fixture.expo, not the swiftui fixture's \
-             dev.mobileagent.fixture.swiftui"
+            "installed dev.mobipilot.fixture.expo, not the swiftui fixture's \
+             dev.mobipilot.fixture.swiftui"
         ),
         "{stderr}"
     );
@@ -366,7 +366,7 @@ fn ios_app_takes_an_iphone_fixture_and_a_bundle_and_a_run_with_an_iphone() {
     let bin = dir.join("bin");
     fake_xcrun(&bin);
     let app = bundle(&dir, "FixtureSwiftUI.app");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let refused = |target: &str, ios_app: &str| {
         let output = bench_run(
             &devices,

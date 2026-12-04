@@ -213,12 +213,12 @@ fn an_inspector_that_lists_nothing_is_no_page() {
     );
 }
 
-/// Against the Simulator a developer has booted: `MOBILE_AGENT_WEB_SOCKET`
+/// Against the Simulator a developer has booted: `MOBIPILOT_WEB_SOCKET`
 /// names its `RWI_LISTEN_SOCKET` and Safari shows a page.
 #[test]
-#[ignore = "needs a booted Simulator with Safari open; set MOBILE_AGENT_WEB_SOCKET"]
+#[ignore = "needs a booted Simulator with Safari open; set MOBIPILOT_WEB_SOCKET"]
 fn a_booted_simulators_safari_is_read() {
-    let socket = std::env::var("MOBILE_AGENT_WEB_SOCKET").expect("MOBILE_AGENT_WEB_SOCKET");
+    let socket = std::env::var("MOBIPILOT_WEB_SOCKET").expect("MOBIPILOT_WEB_SOCKET");
     let text = read_page(Path::new(&socket), Duration::from_secs(10)).expect("a page");
     assert!(!text.url.is_empty(), "{text:?}");
     eprintln!("{} | {} | {} chars", text.url, text.title, text.text.len());

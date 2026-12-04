@@ -117,7 +117,7 @@ pub fn agent_device_snapshot(screen: &[Shown]) -> String {
     }
     let reply = json!({"success": true, "data": {
         "nodes": nodes, "truncated": false,
-        "appName": "FixtureExpo", "appBundleId": "dev.mobileagent.fixture.expo"
+        "appName": "FixtureExpo", "appBundleId": "dev.mobipilot.fixture.expo"
     }});
     serde_json::to_string_pretty(&reply).unwrap()
 }

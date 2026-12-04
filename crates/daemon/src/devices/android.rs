@@ -72,22 +72,22 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(2);
 /// The agent jar `build.rs` built with `agent-android/build.sh` and this
 /// daemon embeds; empty when the build was told to skip it
 /// (`SKIP_AGENT_BUILD=1`).
-pub(crate) static EMBEDDED_JAR: &[u8] = include_bytes!(env!("MOBILE_AGENT_EMBEDDED_JAR"));
+pub(crate) static EMBEDDED_JAR: &[u8] = include_bytes!(env!("MOBIPILOT_EMBEDDED_JAR"));
 
 /// The build of [`EMBEDDED_JAR`], as `AgentJar::build` names it, recorded
 /// by `build.rs`.
-pub(crate) const EMBEDDED_BUILD: &str = env!("MOBILE_AGENT_EMBEDDED_JAR_BUILD");
+pub(crate) const EMBEDDED_BUILD: &str = env!("MOBIPILOT_EMBEDDED_JAR_BUILD");
 
 /// Where the agent jar a daemon deploys comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum JarSource {
-    /// The file `MOBILE_AGENT_JAR` names, for development.
+    /// The file `MOBIPILOT_JAR` names, for development.
     File(PathBuf),
     /// The jar built into this daemon.
     Embedded,
 }
 
-/// Where the jar comes from, given `MOBILE_AGENT_JAR`'s value.
+/// Where the jar comes from, given `MOBIPILOT_JAR`'s value.
 pub(crate) fn jar_source(variable: Option<&std::ffi::OsStr>) -> JarSource {
     match variable.filter(|value| !value.is_empty()) {
         Some(path) => JarSource::File(PathBuf::from(path)),
@@ -105,7 +105,7 @@ pub(crate) fn agent_jar(source: &JarSource) -> Result<AgentJar, DriverError> {
         JarSource::Embedded if EMBEDDED_JAR.is_empty() => Err(DriverError::new(
             AGENT_FAILED,
             "this daemon was built with SKIP_AGENT_BUILD=1 and embeds no Android agent; set \
-             MOBILE_AGENT_JAR to a jar agent-android/build.sh wrote, or rebuild the daemon \
+             MOBIPILOT_JAR to a jar agent-android/build.sh wrote, or rebuild the daemon \
              without SKIP_AGENT_BUILD",
         )),
         JarSource::Embedded => Ok(AgentJar::from_bytes(EMBEDDED_JAR, AGENT_VERSION)),
@@ -161,7 +161,7 @@ impl AndroidDevices {
                 let dir = self.state_dir.join(RECORDS);
                 Records::in_dir(&dir).unwrap_or_else(|failure| {
                     eprintln!(
-                        "mobile-agent-daemon: cannot keep the Android agent records in {}: {failure}; they last as long as this daemon",
+                        "mobipilot-daemon: cannot keep the Android agent records in {}: {failure}; they last as long as this daemon",
                         dir.display()
                     );
                     Records::in_memory()
@@ -285,7 +285,7 @@ pub(crate) fn report_controller(
     if setting == EmulatorController::Off {
         report.lines.push(
             "emulator controller: off, so taps, swipes and frames take the agent's path, as on a \
-             device (--emulator-controller or MOBILE_AGENT_EMULATOR_CONTROLLER)"
+             device (--emulator-controller or MOBIPILOT_EMULATOR_CONTROLLER)"
                 .to_owned(),
         );
     }
@@ -324,7 +324,7 @@ impl Drop for StopAgent {
     fn drop(&mut self) {
         if let Err(failure) = self.0.stop(STOP_TIMEOUT) {
             eprintln!(
-                "mobile-agent-daemon: stopping the agent on {}: {failure}",
+                "mobipilot-daemon: stopping the agent on {}: {failure}",
                 self.0.agent().serial
             );
         }
@@ -1013,10 +1013,10 @@ mod tests {
     #[test]
     fn the_launcher_activity_is_what_resolve_activity_names() {
         let resolved = "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false\n\
-                        dev.mobileagent.fixture.compose/.MainActivity\n";
+                        dev.mobipilot.fixture.compose/.MainActivity\n";
         assert_eq!(
             launcher_activity(resolved).as_deref(),
-            Some("dev.mobileagent.fixture.compose/.MainActivity")
+            Some("dev.mobipilot.fixture.compose/.MainActivity")
         );
         assert_eq!(launcher_activity("No activity found\n"), None);
         assert_eq!(launcher_activity(""), None);
@@ -1026,7 +1026,7 @@ mod tests {
     /// string extra `initial_tab`, which `--env initial_tab=big` passes.
     #[test]
     fn a_launch_passes_its_environment_as_quoted_string_extras() {
-        let component = "dev.mobileagent.fixture.compose/.MainActivity";
+        let component = "dev.mobipilot.fixture.compose/.MainActivity";
         let launch = Launch {
             relaunch: false,
             env: vec![("initial_tab".into(), "big".into())],
@@ -1034,7 +1034,7 @@ mod tests {
         assert_eq!(
             start_command(component, &launch),
             "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
-             -n 'dev.mobileagent.fixture.compose/.MainActivity' --es 'initial_tab' 'big'"
+             -n 'dev.mobipilot.fixture.compose/.MainActivity' --es 'initial_tab' 'big'"
         );
         let relaunch = Launch {
             relaunch: true,
@@ -1065,10 +1065,10 @@ mod tests {
     fn status(paths: Paths) -> Status {
         Status {
             serial: "emulator-5554".into(),
-            agent: "mobile-agent-android 0.1.0".into(),
+            agent: "mobipilot-android 0.1.0".into(),
             protocol: 1,
             pid: 812,
-            socket: "mobile-agent-0.1.0-p1-00ff".into(),
+            socket: "mobipilot-0.1.0-p1-00ff".into(),
             reused: false,
             paths,
             inputs: (3, 1),
@@ -1099,9 +1099,9 @@ mod tests {
         assert_eq!(data["screenshots"], "agent", "{data}");
         assert_eq!(data["keys"], "agent", "{data}");
         assert_eq!(data["endpoint"], "http://127.0.0.1:8554", "{data}");
-        assert_eq!(data["agent"], "mobile-agent-android 0.1.0", "{data}");
+        assert_eq!(data["agent"], "mobipilot-android 0.1.0", "{data}");
         assert_eq!(data["pid"], 812, "{data}");
-        assert_eq!(data["socket"], "mobile-agent-0.1.0-p1-00ff", "{data}");
+        assert_eq!(data["socket"], "mobipilot-0.1.0-p1-00ff", "{data}");
         assert_eq!(data["reused"], false, "{data}");
         assert_eq!(data["inputs"]["controller"], 3, "{data}");
         assert_eq!(data["framesReceived"], 40, "{data}");
@@ -1195,7 +1195,7 @@ mod tests {
     }
 
     /// Task 8.11: an installed daemon needs neither the source tree nor
-    /// `MOBILE_AGENT_JAR`: the jar `agent-android/build.sh` builds is in the
+    /// `MOBIPILOT_JAR`: the jar `agent-android/build.sh` builds is in the
     /// binary, with its digest.
     #[test]
     fn the_daemon_embeds_the_agent_jar_with_its_digest() {
@@ -1217,7 +1217,7 @@ mod tests {
     }
 
     #[test]
-    fn the_jar_comes_from_mobile_agent_jar_else_from_the_binary() {
+    fn the_jar_comes_from_mobipilot_jar_else_from_the_binary() {
         use std::ffi::OsStr;
         assert_eq!(jar_source(None), JarSource::Embedded);
         assert_eq!(jar_source(Some(OsStr::new(""))), JarSource::Embedded);
@@ -1233,18 +1233,18 @@ mod tests {
         );
     }
 
-    /// Task 8.11, on the device `MOBILE_AGENT_ANDROID_SERIAL` names: an
+    /// Task 8.11, on the device `MOBIPILOT_ANDROID_SERIAL` names: an
     /// agent whose session cannot start is stopped and forgotten, not left
     /// to its idle exit.
     #[test]
     fn an_agent_whose_session_cannot_start_is_stopped() {
-        let Some(serial) = std::env::var("MOBILE_AGENT_ANDROID_SERIAL")
+        let Some(serial) = std::env::var("MOBIPILOT_ANDROID_SERIAL")
             .ok()
             .filter(|s| !s.trim().is_empty())
         else {
             eprintln!(
                 "skipped an_agent_whose_session_cannot_start_is_stopped: set \
-                 MOBILE_AGENT_ANDROID_SERIAL to run it on a device"
+                 MOBIPILOT_ANDROID_SERIAL to run it on a device"
             );
             return;
         };

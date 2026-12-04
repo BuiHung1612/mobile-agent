@@ -1,9 +1,9 @@
 //! Where the daemon keeps its socket and sidecar files, and the version it
 //! records in them.
 //!
-//! The directory is `MOBILE_AGENT_SOCKET_DIR` when set, else
-//! `$XDG_RUNTIME_DIR/mobile-agent`, else `~/.mobile-agent`, else
-//! `mobile-agent` under the temporary directory, the order agent-browser
+//! The directory is `MOBIPILOT_SOCKET_DIR` when set, else
+//! `$XDG_RUNTIME_DIR/mobipilot`, else `~/.mobipilot`, else
+//! `mobipilot` under the temporary directory, the order agent-browser
 //! resolves its own in. It holds the socket, the pid and version files, a
 //! lock that serializes daemon startups, and the log of a daemon the CLI
 //! started.
@@ -28,16 +28,16 @@ pub fn default_dir() -> PathBuf {
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
     };
-    if let Some(dir) = var("MOBILE_AGENT_SOCKET_DIR") {
+    if let Some(dir) = var("MOBIPILOT_SOCKET_DIR") {
         return dir;
     }
     if let Some(runtime) = var("XDG_RUNTIME_DIR") {
-        return runtime.join("mobile-agent");
+        return runtime.join("mobipilot");
     }
     if let Some(home) = var("HOME") {
-        return home.join(".mobile-agent");
+        return home.join(".mobipilot");
     }
-    std::env::temp_dir().join("mobile-agent")
+    std::env::temp_dir().join("mobipilot")
 }
 
 /// The files of one socket directory.
@@ -81,7 +81,7 @@ impl Paths {
         let len = socket.as_os_str().len();
         if len > MAX_SOCKET_PATH {
             return Err(format!(
-                "the socket path {} is {len} bytes, more than the {MAX_SOCKET_PATH} a Unix socket address holds; set MOBILE_AGENT_SOCKET_DIR to a shorter directory",
+                "the socket path {} is {len} bytes, more than the {MAX_SOCKET_PATH} a Unix socket address holds; set MOBIPILOT_SOCKET_DIR to a shorter directory",
                 socket.display()
             ));
         }
@@ -131,7 +131,7 @@ mod tests {
         assert!(fits.check_socket_len().is_ok());
         let long = Paths::new(format!("/tmp/{}", "d".repeat(103 - 5 - SOCKET_FILE.len())));
         let error = long.check_socket_len().expect_err("104 bytes do not fit");
-        assert!(error.contains("MOBILE_AGENT_SOCKET_DIR"), "{error}");
+        assert!(error.contains("MOBIPILOT_SOCKET_DIR"), "{error}");
     }
 
     #[test]

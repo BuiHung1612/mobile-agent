@@ -99,13 +99,13 @@ fn link_runs_in_a_batch_and_app_names_the_handler() {
             "--json",
             "batch",
             "--bail",
-            "link fixture://list --app dev.mobileagent.fixture.compose",
+            "link fixture://list --app dev.mobipilot.fixture.compose",
         ])
         .ok();
     let results = run.json();
     assert_eq!(results[0]["success"], true, "{results}");
     assert_eq!(
-        results[0]["result"]["app"], "dev.mobileagent.fixture.compose",
+        results[0]["result"]["app"], "dev.mobipilot.fixture.compose",
         "{results}"
     );
 }

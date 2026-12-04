@@ -1,12 +1,12 @@
 //! Builds the in-guest reader (`reader/`, package
-//! `mobile-agent-simulator-reader`, binary `simulator-reader`) for
+//! `mobipilot-simulator-reader`, binary `simulator-reader`) for
 //! `aarch64-apple-ios-sim`, so the crate can embed it: the driver writes it
 //! to the host's cache and spawns it into each booted Simulator (design D6).
 //! Nothing is built on the machine that runs the driver.
 //!
 //! The reader is built by a nested cargo in release mode, in a target
 //! directory of its own under the outer one, so an unchanged reader costs a
-//! fingerprint check. `MOBILE_AGENT_READER` names a prebuilt reader to embed
+//! fingerprint check. `MOBIPILOT_READER` names a prebuilt reader to embed
 //! instead. Without the `reader` feature, or when the host cannot build it
 //! (not macOS, the target's standard library missing, or no `reader/` in the
 //! crate's directory, as in its package from crates.io, which leaves out the
@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const TARGET: &str = "aarch64-apple-ios-sim";
-const PACKAGE: &str = "mobile-agent-simulator-reader";
+const PACKAGE: &str = "mobipilot-simulator-reader";
 const BINARY: &str = "simulator-reader";
 
 fn main() {
@@ -36,7 +36,7 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed={path}");
     }
-    println!("cargo:rerun-if-env-changed=MOBILE_AGENT_READER");
+    println!("cargo:rerun-if-env-changed=MOBIPILOT_READER");
 
     let macos = env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos");
     let wanted = env::var_os("CARGO_FEATURE_READER").is_some();
@@ -44,7 +44,7 @@ fn main() {
         Err("it was built without the `reader` feature".to_owned())
     } else if !macos {
         Err("the Simulator driver runs only on macOS".to_owned())
-    } else if let Some(prebuilt) = env::var_os("MOBILE_AGENT_READER") {
+    } else if let Some(prebuilt) = env::var_os("MOBIPILOT_READER") {
         Ok(PathBuf::from(prebuilt))
     } else {
         build(&manifest_dir, &out_dir)
@@ -84,7 +84,7 @@ fn build(manifest_dir: &Path, out_dir: &Path) -> Result<PathBuf, String> {
         return Err(format!(
             "the reader's sources, reader/, are not in the crate's directory, as in its package \
              from crates.io; build from a checkout of the repository, or set \
-             MOBILE_AGENT_READER to a {BINARY} built there for {TARGET}"
+             MOBIPILOT_READER to a {BINARY} built there for {TARGET}"
         ));
     }
     let rustc = env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());

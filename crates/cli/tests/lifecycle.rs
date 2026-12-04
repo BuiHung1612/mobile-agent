@@ -153,7 +153,7 @@ fn the_emulator_controller_setting_reaches_the_daemon_the_cli_starts() {
     let status = variable
         .cli_env(
             &["--json", "status"],
-            &[("MOBILE_AGENT_EMULATOR_CONTROLLER", "off")],
+            &[("MOBIPILOT_EMULATOR_CONTROLLER", "off")],
         )
         .ok()
         .json();
@@ -161,7 +161,7 @@ fn the_emulator_controller_setting_reaches_the_daemon_the_cli_starts() {
 
     let settings = TestEnv::new("android");
     std::fs::write(
-        settings.path().join("mobile-agent.json"),
+        settings.path().join("mobipilot.json"),
         r#"{"emulatorController": "off"}"#,
     )
     .expect("the settings file is written");
@@ -175,7 +175,7 @@ fn the_emulator_controller_setting_reaches_the_daemon_the_cli_starts() {
 
 /// A fake target that takes 600 ms to stop, as stopping the Android agent
 /// takes its time: the environment of the command that starts the daemon.
-const SLOW_STOP: [(&str, &str); 1] = [("MOBILE_AGENT_FAKE_STOP_MS", "600")];
+const SLOW_STOP: [(&str, &str); 1] = [("MOBIPILOT_FAKE_STOP_MS", "600")];
 
 /// Task 8.16: `shutdown` returns once the daemon has stopped its targets
 /// and removed its socket and sidecar files, so it takes as long as the

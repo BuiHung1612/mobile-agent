@@ -33,9 +33,9 @@ impl Fixture {
     /// fixture does not exist.
     pub fn app_id(self, platform: Platform) -> Option<&'static str> {
         match (self, platform) {
-            (Fixture::SwiftUi, Platform::Ios) => Some("dev.mobileagent.fixture.swiftui"),
-            (Fixture::Expo, _) => Some("dev.mobileagent.fixture.expo"),
-            (Fixture::Compose, Platform::Android) => Some("dev.mobileagent.fixture.compose"),
+            (Fixture::SwiftUi, Platform::Ios) => Some("dev.mobipilot.fixture.swiftui"),
+            (Fixture::Expo, _) => Some("dev.mobipilot.fixture.expo"),
+            (Fixture::Compose, Platform::Android) => Some("dev.mobipilot.fixture.compose"),
             _ => None,
         }
     }
@@ -74,7 +74,7 @@ impl Screen {
     }
 
     /// The `KEY=VALUE` launch option that opens a fixture on this screen on
-    /// `platform`, as `mobile-agent open --env` passes it: the environment
+    /// `platform`, as `mobipilot open --env` passes it: the environment
     /// variable `FIXTURE_INITIAL_TAB` on iOS, and on Android the launch
     /// intent's string extra `initial_tab`, which is what `--env` becomes there
     /// (`fixtures/CONTRACT.md`, Launch options).
@@ -101,7 +101,7 @@ mod tests {
     fn app_ids_follow_the_fixture_readmes() {
         assert_eq!(
             Fixture::SwiftUi.app_id(Platform::Ios),
-            Some("dev.mobileagent.fixture.swiftui")
+            Some("dev.mobipilot.fixture.swiftui")
         );
         assert_eq!(Fixture::SwiftUi.app_id(Platform::Android), None);
         assert_eq!(
@@ -110,7 +110,7 @@ mod tests {
         );
         assert_eq!(
             Fixture::Compose.app_id(Platform::Android),
-            Some("dev.mobileagent.fixture.compose")
+            Some("dev.mobipilot.fixture.compose")
         );
         assert_eq!(Fixture::Compose.app_id(Platform::Ios), None);
     }

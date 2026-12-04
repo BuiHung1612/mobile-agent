@@ -281,7 +281,7 @@ fn the_last_step_of_a_batch_answers_with_the_screen_s_delta() {
     on_login(&env);
     let run = env.cli_env(
         &["batch", "click '#tab-list'", "click '#tab-login'"],
-        &[("MOBILE_AGENT_NO_DELTA", "0")],
+        &[("MOBIPILOT_NO_DELTA", "0")],
     );
     let out = run.ok().stdout;
     let (first, last) = out.split_once("\n\n").expect("two results");

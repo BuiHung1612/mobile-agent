@@ -22,11 +22,11 @@ D11 gets the verdict; D5's cost of an unchanged delta and of the full listing is
 - `schemars` 1.2.3, tokio 1.53.3 (`rt`, `macros`, `io-std`, `io-util`, `net`, `sync`, `time`; the current-thread runtime), serde 1.0.229, serde_json 1.0.154 and base64 0.23.1.
 - The server's binary is 3,859,824 bytes; the research note's probe, three tools with no daemon behind them, was 3,429,776.
 
-**The repository.** The worktree of `mcp-server` at `ff772f4` (the change's proposal on `main`), built with `cargo build --release -p daemon -p cli` in 1 min 18 s from a clean target directory: `mobile-agent` 1,641,712 bytes, `mobile-agent-daemon` 15,492,592 bytes with the Android agent embedded.
+**The repository.** The worktree of `mcp-server` at `ff772f4` (the change's proposal on `main`), built with `cargo build --release -p daemon -p cli` in 1 min 18 s from a clean target directory: `mobipilot` 1,641,712 bytes, `mobipilot-daemon` 15,492,592 bytes with the Android agent embedded.
 
 **Clients.** Claude Code 2.1.301 and Codex (`codex-cli`) 0.162.1, each run once with a configuration given on its command line, neither added to the client's own configuration.
 
-**The daemon and the screen.** One daemon on a private socket directory under the temporary directory, `mobile-agent-daemon --socket-dir <dir> --fake android --drivers none --idle-timeout 2h`: the fake emulator `emulator-5554` alone, no device driver registered, no device or emulator touched. Before its calls, each server's session was brought to the fixture app's Big tab as `crates/daemon/benches/daemon.rs` brings it there, through the CLI: `open dev.mobileagent.fixture.expo` with `--force` (taking the claim from the session before), `click #tab-big`, `wait --settle`; the session's first interactive snapshot then issued its refs. The tab lists 505 elements: 500 cells and the five tab buttons.
+**The daemon and the screen.** One daemon on a private socket directory under the temporary directory, `mobipilot-daemon --socket-dir <dir> --fake android --drivers none --idle-timeout 2h`: the fake emulator `emulator-5554` alone, no device driver registered, no device or emulator touched. Before its calls, each server's session was brought to the fixture app's Big tab as `crates/daemon/benches/daemon.rs` brings it there, through the CLI: `open dev.mobipilot.fixture.expo` with `--force` (taking the claim from the session before), `click #tab-big`, `wait --settle`; the session's first interactive snapshot then issued its refs. The tab lists 505 elements: 500 cells and the five tab buttons.
 
 **The server.** `s13-mcp-server`, one file of 513 lines over rmcp's `#[tool_router]` and `#[tool_handler]`, with the router kept in a field; it starts no daemon and mints its session at start, `mcp-<pid>`. Each tool call is one request on `daemon.sock`, the line the CLI sends for the same command, keys in the CLI's order and an id as the CLI makes them; `S13_CONNECTION` chooses a connection per request, as the CLI opens them, or one kept open and opened again when the daemon has closed it (it closes a connection idle for 60 s).
 
@@ -59,8 +59,8 @@ The final run, reported here, ran `s13-client all` from 13:58 to 14:05 with the 
 ```sh
 cd spikes/s13-mcp-server                          # in the private copy
 cargo build --release
-mobile-agent-daemon --socket-dir "$DIR" --fake android --drivers none --idle-timeout 2h &
-export MOBILE_AGENT_SOCKET_DIR="$DIR" S13_CLI=<repo>/target/release/mobile-agent
+mobipilot-daemon --socket-dir "$DIR" --fake android --drivers none --idle-timeout 2h &
+export MOBIPILOT_SOCKET_DIR="$DIR" S13_CLI=<repo>/target/release/mobipilot
 target/release/s13-client all     # eras, checks, sizes, bench, startup, then results/tables.md
 ```
 

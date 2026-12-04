@@ -1,7 +1,7 @@
 //! Integration tests for path selection (task 5.5): the emulator fast path
 //! with its controller, and the fallback to the agent without it.
 //!
-//! They run only when `MOBILE_AGENT_ANDROID_SERIAL` names an emulator started
+//! They run only when `MOBIPILOT_ANDROID_SERIAL` names an emulator started
 //! with `-grpc <port> -grpc-use-token` and with the Compose fixture
 //! installed, one at a time, and need the agent jar. An emulator without its
 //! controller is stood for by an endpoint on a closed port. Each test starts

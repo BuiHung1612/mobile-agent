@@ -98,10 +98,7 @@ impl Dtuhid {
             device: device.clone(),
             symbols,
             gate: Gate::new(),
-            queue: DispatchQueue::new(
-                "dev.mobileagent.simulator.dtuhid",
-                DispatchQueueAttr::SERIAL,
-            ),
+            queue: DispatchQueue::new("dev.mobipilot.simulator.dtuhid", DispatchQueueAttr::SERIAL),
             connection: Mutex::new(None),
             attempt: AtomicU32::new(0),
             connections: AtomicU32::new(0),

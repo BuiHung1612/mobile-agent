@@ -421,7 +421,7 @@ mod tests {
     use crate::macos::fake::{Arg, FakeDevice, ns_error_archive, serve_dvt};
 
     const WAIT: Duration = Duration::from_millis(500);
-    const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
+    const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
 
     fn runtime() -> tokio::runtime::Runtime {
         tokio::runtime::Builder::new_multi_thread()
@@ -638,7 +638,7 @@ mod tests {
             let control = channel(&device, PROCESS_CONTROL).await;
             let reply = control
                 .call(
-                    launch("dev.mobileagent.placeholder.missing", &LaunchOptions::new()),
+                    launch("dev.mobipilot.placeholder.missing", &LaunchOptions::new()),
                     WAIT,
                 )
                 .await
@@ -647,7 +647,7 @@ mod tests {
             for part in [
                 "FBSOpenApplicationServiceErrorDomain",
                 "4",
-                "dev.mobileagent.placeholder.missing",
+                "dev.mobipilot.placeholder.missing",
             ] {
                 assert!(reason.contains(part), "{part:?} is missing from: {reason}");
             }

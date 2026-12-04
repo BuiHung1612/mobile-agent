@@ -257,10 +257,10 @@ mod tests {
     fn status(paths: Paths) -> Status {
         Status {
             serial: "emulator-5554".into(),
-            agent: "mobile-agent-android 0.1.0".into(),
+            agent: "mobipilot-android 0.1.0".into(),
             protocol: 1,
             pid: 812,
-            socket: "mobile-agent-0.1.0-p1-00ff".into(),
+            socket: "mobipilot-0.1.0-p1-00ff".into(),
             reused: false,
             paths,
             inputs: (0, 0),
@@ -378,7 +378,7 @@ mod tests {
         reused.reused = true;
         let first = reused.lines().remove(0);
         assert!(
-            first.starts_with("emulator-5554: mobile-agent-android 0.1.0"),
+            first.starts_with("emulator-5554: mobipilot-android 0.1.0"),
             "{first}"
         );
         assert!(first.contains("protocol 1"), "{first}");

@@ -795,7 +795,7 @@ pub(super) fn screenshot(
                 })
                 .collect();
             let extension = if shot.format == "png" { "png" } else { "jpg" };
-            Some(std::env::temp_dir().join(format!("mobile-agent-{name}-{stamp}.{extension}")))
+            Some(std::env::temp_dir().join(format!("mobipilot-{name}-{stamp}.{extension}")))
         }
     };
     if let Some(path) = &path {

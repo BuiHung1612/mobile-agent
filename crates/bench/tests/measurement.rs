@@ -61,7 +61,7 @@ fn script() -> FakeScript {
     );
     emulator_warm.nodes = Some(573);
     FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![
@@ -271,7 +271,7 @@ fn provenance_is_recorded_in_both_outputs() {
     let sim = targets.iter().find(|t| t["id"] == "SIM-1").unwrap();
     assert_eq!(sim["model"], "iPhone 17");
     assert_eq!(sim["os"], "iOS 26.5");
-    assert_eq!(p["tools"][0]["name"], "mobile-agent");
+    assert_eq!(p["tools"][0]["name"], "mobipilot");
     assert_eq!(p["tools"][0]["version"], "0.1.0");
     assert_eq!(p["tools"][0]["status"], "available");
 
@@ -308,7 +308,7 @@ fn provenance_is_recorded_in_both_outputs() {
         "4111278080"
     );
     let tools = common::table(&md, "Tools");
-    let tool_row = tools.rows.iter().find(|r| r[0] == "mobile-agent").unwrap();
+    let tool_row = tools.rows.iter().find(|r| r[0] == "mobipilot").unwrap();
     assert_eq!(tools.cell(tool_row, "Version"), "0.1.0");
     assert_eq!(tools.cell(tool_row, "Status"), "available");
 }
@@ -417,7 +417,7 @@ fn the_comparison_table_spans_tools_and_targets() {
             "Fixture",
             "Screen",
             "Subject",
-            "mobile-agent",
+            "mobipilot",
             "other-tool"
         ]
     );

@@ -22,7 +22,7 @@ use crate::target::Target;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Role {
-    /// The tool the gates judge: `mobile-agent`, or the fake standing in for it.
+    /// The tool the gates judge: `mobipilot`, or the fake standing in for it.
     UnderTest,
     /// A tool measured for comparison only.
     Baseline,
@@ -48,7 +48,7 @@ pub enum Clock {
 }
 
 /// What a snapshot cost the tool on its own side, as its reply says:
-/// `mobile-agent`'s `readMs`, the daemon's time to answer, device reads
+/// `mobipilot`'s `readMs`, the daemon's time to answer, device reads
 /// included, and `servedFromReplica`, whether it answered from its replica
 /// without reading the device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,7 +144,7 @@ pub struct Scenario {
 
 /// A tool the harness drives. One adapter instance serves a whole run.
 pub trait Adapter {
-    /// The tool's name in reports, such as `mobile-agent` or `maestro`.
+    /// The tool's name in reports, such as `mobipilot` or `maestro`.
     fn name(&self) -> &str;
 
     fn role(&self) -> Role;

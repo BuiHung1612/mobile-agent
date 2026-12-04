@@ -332,7 +332,7 @@ pub struct CompatibilityRow {
 
 /// Whether taps, swipes and frames on an Android emulator go through the
 /// emulator's gRPC controller: `--emulator-controller` or
-/// `MOBILE_AGENT_EMULATOR_CONTROLLER`.
+/// `MOBIPILOT_EMULATOR_CONTROLLER`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EmulatorController {
     /// Through the controller whenever the emulator serves it and it
@@ -370,7 +370,7 @@ impl EmulatorController {
 /// Which drivers a daemon registers, and where they keep what outlives it.
 #[derive(Clone, Copy, Debug)]
 pub struct Registration<'a> {
-    /// Fake targets, as `MOBILE_AGENT_FAKE_TARGETS` lists them.
+    /// Fake targets, as `MOBIPILOT_FAKE_TARGETS` lists them.
     pub fake: Option<&'a str>,
     /// How long fake targets take to show a change.
     pub fake_latency: Duration,
@@ -388,7 +388,7 @@ pub struct Registration<'a> {
     /// How fake targets' fields take text whose method the target may
     /// choose.
     pub fake_typing: Typing,
-    /// Device drivers by name, as `MOBILE_AGENT_DRIVERS` lists them; see
+    /// Device drivers by name, as `MOBIPILOT_DRIVERS` lists them; see
     /// [`device_drivers`].
     pub drivers: Option<&'a str>,
     /// The daemon's own directory, where drivers keep state for the next

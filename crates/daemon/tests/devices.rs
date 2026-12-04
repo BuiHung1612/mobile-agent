@@ -1,19 +1,19 @@
 //! The device drivers end to end (task 8.8): a daemon started without fake
 //! targets registers the Simulator and Android drivers, or those
-//! `MOBILE_AGENT_DRIVERS` names, and the `mobile-agent` CLI drives the
+//! `MOBIPILOT_DRIVERS` names, and the `mobipilot` CLI drives the
 //! reference fixtures through them on a booted Simulator, a running emulator
 //! and an iPhone attached over USB (physical-ios, task 5.1 to 5.3).
 //!
-//! The Simulator tests run only when `MOBILE_AGENT_SIM_UDID` names a booted
+//! The Simulator tests run only when `MOBIPILOT_SIM_UDID` names a booted
 //! Simulator with the SwiftUI and Expo fixtures installed, the Android tests
-//! only when `MOBILE_AGENT_ANDROID_SERIAL` names an emulator or device with
+//! only when `MOBIPILOT_ANDROID_SERIAL` names an emulator or device with
 //! the Compose fixture installed and the agent jar built
 //! (`agent-android/build.sh`), and the iPhone test only when
-//! `MOBILE_AGENT_IOS_UDID` names a ready iPhone with the SwiftUI fixture
-//! installed, `MOBILE_AGENT_IOS_TEAM` the team its runner is signed for and
+//! `MOBIPILOT_IOS_UDID` names a ready iPhone with the SwiftUI fixture
+//! installed, `MOBIPILOT_IOS_TEAM` the team its runner is signed for and
 //! the runner bundle built (`agent-ios/build.sh`); without them each test
 //! prints why it skipped and passes. For a run on the Simulator alone,
-//! `MOBILE_AGENT_DRIVERS=simulator` starts the daemons without the Android
+//! `MOBIPILOT_DRIVERS=simulator` starts the daemons without the Android
 //! driver. The tests take the devices one at a time, each with a daemon of
 //! its own on a private socket directory, and print what they measured.
 //! The Simulator is left with the Expo fixture on its Login tab and the
@@ -31,13 +31,13 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use support::{Daemon, TempDir};
 
-const SIM_VAR: &str = "MOBILE_AGENT_SIM_UDID";
-const SERIAL_VAR: &str = "MOBILE_AGENT_ANDROID_SERIAL";
-const IOS_VAR: &str = "MOBILE_AGENT_IOS_UDID";
+const SIM_VAR: &str = "MOBIPILOT_SIM_UDID";
+const SERIAL_VAR: &str = "MOBIPILOT_ANDROID_SERIAL";
+const IOS_VAR: &str = "MOBIPILOT_IOS_UDID";
 
-const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
-const EXPO: &str = "dev.mobileagent.fixture.expo";
-const COMPOSE: &str = "dev.mobileagent.fixture.compose";
+const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
+const EXPO: &str = "dev.mobipilot.fixture.expo";
+const COMPOSE: &str = "dev.mobipilot.fixture.compose";
 
 /// The fixtures' Big tab holds exactly this many cells (`fixtures/CONTRACT.md`).
 const CELLS: usize = 500;
@@ -65,7 +65,7 @@ fn gate(var: &str, test: &str) -> Option<String> {
 /// bounds, the milliseconds measured on a quiet developer Mac: `off` on a
 /// shared runner, whose load and coalesced timers they were not set for, as
 /// `.github/workflows/device-tests.yml` sets it; unset or `on` elsewhere.
-const HOST_GATES_VAR: &str = "MOBILE_AGENT_HOST_GATES";
+const HOST_GATES_VAR: &str = "MOBIPILOT_HOST_GATES";
 
 /// Asserts that what `what` took, in milliseconds, is under `bound` where the
 /// host holds the tests' wall-clock bounds; elsewhere prints it beside the
@@ -83,7 +83,7 @@ fn under_ms(what: &str, took: f64, bound: f64) {
     }
 }
 
-/// The `mobile-agent` binary, built beside the daemon under test.
+/// The `mobipilot` binary, built beside the daemon under test.
 fn cli_bin() -> PathBuf {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
     BIN.get_or_init(|| {
@@ -92,21 +92,14 @@ fn cli_bin() -> PathBuf {
             .expect("the daemon lives in a directory");
         let mut cargo = Command::new(env!("CARGO"));
         cargo
-            .args([
-                "build",
-                "--quiet",
-                "-p",
-                "mobile-agent",
-                "--bin",
-                "mobile-agent",
-            ])
+            .args(["build", "--quiet", "-p", "mobipilot", "--bin", "mobipilot"])
             .current_dir(env!("CARGO_MANIFEST_DIR"));
         if dir.file_name().is_some_and(|name| name == "release") {
             cargo.arg("--release");
         }
         let status = cargo.status().expect("cargo runs");
-        assert!(status.success(), "cargo build -p mobile-agent failed");
-        dir.join("mobile-agent")
+        assert!(status.success(), "cargo build -p mobipilot failed");
+        dir.join("mobipilot")
     })
     .clone()
 }
@@ -156,15 +149,15 @@ impl Env {
 
     /// A daemon with `vars` in its environment as well.
     fn start_with(vars: &[(&str, &str)]) -> Env {
-        let mut builder = Daemon::builder().env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "300000");
+        let mut builder = Daemon::builder().env("MOBIPILOT_IDLE_TIMEOUT_MS", "300000");
         for (key, value) in vars {
             builder = builder.env(key, value);
         }
         // The test's environment reaches the daemon without its
-        // MOBILE_AGENT_ variables but the drivers the run names; the agent
+        // MOBIPILOT_ variables but the drivers the run names; the agent
         // jar's location is one more to keep.
-        if let Ok(jar) = std::env::var("MOBILE_AGENT_JAR") {
-            builder = builder.env("MOBILE_AGENT_JAR", &jar);
+        if let Ok(jar) = std::env::var("MOBIPILOT_JAR") {
+            builder = builder.env("MOBIPILOT_JAR", &jar);
         }
         let env = Env {
             daemon: builder.start(),
@@ -176,16 +169,16 @@ impl Env {
     }
 
     /// A daemon run from a copy of the binary outside the source tree, as an
-    /// installed daemon runs, with no `MOBILE_AGENT_JAR`.
+    /// installed daemon runs, with no `MOBIPILOT_JAR`.
     fn start_installed() -> Env {
         let home = TempDir::new();
         let bin = home.path().join("bin");
         std::fs::create_dir_all(&bin).expect("a bin directory");
-        let binary = bin.join("mobile-agent-daemon");
+        let binary = bin.join("mobipilot-daemon");
         std::fs::copy(support::BIN, &binary).expect("the daemon is copied");
         let daemon = Daemon::builder()
             .binary(&binary)
-            .env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "300000")
+            .env("MOBIPILOT_IDLE_TIMEOUT_MS", "300000")
             .start();
         cli_bin();
         Env {
@@ -207,8 +200,8 @@ impl Env {
         command
             .args(args)
             .env("HOME", self.home.path())
-            .env("MOBILE_AGENT_SOCKET_DIR", &self.daemon.dir)
-            .env("MOBILE_AGENT_DAEMON_BIN", &self.binary)
+            .env("MOBIPILOT_SOCKET_DIR", &self.daemon.dir)
+            .env("MOBIPILOT_DAEMON_BIN", &self.binary)
             .envs(vars.iter().copied())
             .current_dir(self.home.path())
             .stdin(Stdio::null());
@@ -701,7 +694,7 @@ fn the_swiftui_fixture_is_driven_through_the_cli_on_a_simulator() {
     );
 
     let daemon = env.daemon.pid();
-    let readers = format!("mobile-agent-reader-{daemon}-");
+    let readers = format!("mobipilot-reader-{daemon}-");
     assert!(
         !host_processes(&readers).is_empty(),
         "the reader runs while the daemon is attached"
@@ -768,7 +761,7 @@ fn the_compose_fixture_is_driven_through_the_cli_on_an_emulator() {
     let _fixture = ComposeStopped::new(&device);
     let dir = TempDir::new();
     // An installed daemon: its own copy of the binary and the agent built
-    // into it, neither the source tree nor MOBILE_AGENT_JAR (task 8.11).
+    // into it, neither the source tree nor MOBIPILOT_JAR (task 8.11).
     let mut env = Env::start_installed();
     let mut measured = big_then_login(
         &env,
@@ -1056,8 +1049,8 @@ fn the_swiftui_fixture_is_driven_through_the_cli_on_an_iphone() {
     let dir = TempDir::new();
     // The daemon's and the CLI's environments: the driver alone, the team,
     // and the runner bundle when the run names one.
-    let mut vars = vec![("MOBILE_AGENT_DRIVERS".to_owned(), "ios".to_owned())];
-    for key in ["MOBILE_AGENT_IOS_TEAM", "MOBILE_AGENT_IOS_RUNNER_APP"] {
+    let mut vars = vec![("MOBIPILOT_DRIVERS".to_owned(), "ios".to_owned())];
+    for key in ["MOBIPILOT_IOS_TEAM", "MOBIPILOT_IOS_RUNNER_APP"] {
         if let Ok(value) = std::env::var(key) {
             vars.push((key.to_owned(), value));
         }
@@ -1196,7 +1189,7 @@ fn the_swiftui_fixture_is_driven_through_the_cli_on_an_iphone() {
     assert!(
         driver["runner"]["agent"]
             .as_str()
-            .is_some_and(|agent| agent.starts_with("mobile-agent-ios-runner ")),
+            .is_some_and(|agent| agent.starts_with("mobipilot-ios-runner ")),
         "{driver}"
     );
 
@@ -1244,7 +1237,7 @@ fn require_installed(device: &android::adb::Device, package: &str) {
 }
 
 /// The daemon's switch that leaves emulators' controllers unused (task
-/// 10.12), `MOBILE_AGENT_EMULATOR_CONTROLLER=off`, on an emulator that
+/// 10.12), `MOBIPILOT_EMULATOR_CONTROLLER=off`, on an emulator that
 /// serves its controller: `status` names the agent's paths, no frame comes
 /// from the controller, and a click goes through the agent.
 #[test]
@@ -1264,7 +1257,7 @@ fn the_controller_switch_leaves_a_served_controller_unused() {
     let device = android_device(&serial);
     android_quiet(&device);
     let _fixture = ComposeStopped::new(&device);
-    let mut env = Env::start_with(&[("MOBILE_AGENT_EMULATOR_CONTROLLER", "off")]);
+    let mut env = Env::start_with(&[("MOBIPILOT_EMULATOR_CONTROLLER", "off")]);
     let opened = env.on(&serial, &["open", COMPOSE]).data();
     assert_eq!(opened["settled"], true, "{opened}");
     let login = listing(&env.on(&serial, &["snapshot", "-i"]).data());
@@ -1321,7 +1314,7 @@ fn open_on_the_agent_path_waits_for_the_expo_screen_to_come_to_rest() {
     require_installed(&device, EXPO);
     require_installed(&device, COMPOSE);
     let _fixtures = Stopped::new(&device, &[EXPO, COMPOSE]);
-    let mut env = Env::start_with(&[("MOBILE_AGENT_EMULATOR_CONTROLLER", "off")]);
+    let mut env = Env::start_with(&[("MOBIPILOT_EMULATOR_CONTROLLER", "off")]);
     let box_of = |id: &str| {
         let data = env.on(&serial, &["get", "box", &format!("#{id}")]).data();
         (number(&data, "x"), number(&data, "y"))
@@ -1399,11 +1392,11 @@ fn the_bench_s_list_scroll_flow_opens_the_last_row_on_the_agent_path() {
     android_quiet(&device);
     require_installed(&device, EXPO);
     let _fixture = Stopped::new(&device, &[EXPO]);
-    let agent_path = [("MOBILE_AGENT_EMULATOR_CONTROLLER", "off")];
+    let agent_path = [("MOBIPILOT_EMULATOR_CONTROLLER", "off")];
     let mut env = Env::start_with(&agent_path);
     // The bench's session and command lines.
     let bench = |env: &Env, args: &[&str]| {
-        let mut all = vec!["--session", "mobile-agent-bench"];
+        let mut all = vec!["--session", "mobipilot-bench"];
         all.extend_from_slice(args);
         env.on(&serial, &all)
     };
@@ -1515,7 +1508,7 @@ fn scroll_until_stops_only_once_the_row_is_mostly_in_view_on_an_emulator() {
     let whole = |bounds: [f64; 4]| (bounds[3] - bounds[1] - EXPO_ROW).abs() < 0.5;
     let paths: [(&str, &[(&str, &str)]); 2] = [
         ("controller", &[]),
-        ("agent", &[("MOBILE_AGENT_EMULATOR_CONTROLLER", "off")]),
+        ("agent", &[("MOBIPILOT_EMULATOR_CONTROLLER", "off")]),
     ];
     for (path, vars) in paths {
         let mut env = Env::start_with(vars);

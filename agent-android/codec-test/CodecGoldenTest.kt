@@ -1,4 +1,4 @@
-package dev.mobileagent.agent.codec
+package dev.mobipilot.agent.codec
 
 import java.io.File
 import kotlin.system.exitProcess

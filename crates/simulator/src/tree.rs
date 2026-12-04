@@ -600,7 +600,7 @@ mod tests {
     fn fixture_owner() -> Owner {
         Owner {
             pid: 4242,
-            bundle_id: Some("dev.mobileagent.fixture.swiftui".into()),
+            bundle_id: Some("dev.mobipilot.fixture.swiftui".into()),
             name: "FixtureSwiftUI".into(),
             system: false,
         }
@@ -621,7 +621,7 @@ mod tests {
             read.foreground,
             Foreground {
                 pid: 4242,
-                bundle_id: Some("dev.mobileagent.fixture.swiftui".into()),
+                bundle_id: Some("dev.mobipilot.fixture.swiftui".into()),
                 name: "FixtureSwiftUI".into(),
                 system: false,
             }

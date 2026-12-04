@@ -1,5 +1,5 @@
 [package]
-name = "mobile-agent-wire"
+name = "mobipilot-wire"
 description = "The daemon's requests and replies as types: the envelope, one struct of parameters per action, one struct of reply data per action, and their JSON schemas behind the schema feature"
 version.workspace = true
 edition.workspace = true
@@ -28,4 +28,4 @@ schema = ["dep:schemars"]
 
 # The crate's own tests check the schemas, so they build it with the feature.
 [dev-dependencies]
-mobile-agent-wire = { path = ".", features = ["schema"] }
+mobipilot-wire = { path = ".", features = ["schema"] }

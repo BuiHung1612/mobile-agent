@@ -1,8 +1,8 @@
 //! The microbenchmark of the server's call path (design D3 of `profiling`,
-//! spike S15's hot spot 4), run by `mobile-agent-bench micro`: a
+//! spike S15's hot spot 4), run by `mobipilot-bench micro`: a
 //! `tools/call` of `snapshot`, interactive and the whole listing rather than
 //! a delta, in the session holding a fake emulator at the fixture's Big tab,
-//! its 500 cells and five tabs, through `mobile-agent-mcp` over its standard
+//! its 500 cells and five tabs, through `mobipilot-mcp` over its standard
 //! input and output, from the request line written to the response line
 //! read; and beside it the line the server sends the daemon for that call,
 //! straight on the daemon's socket on a connection of its own, from the

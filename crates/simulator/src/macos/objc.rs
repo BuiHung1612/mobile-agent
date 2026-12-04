@@ -157,7 +157,7 @@ pub mod fault {
         }
     }
 
-    /// Raises `MobileAgentInjectedFault` when the target the thread serves
+    /// Raises `MobipilotInjectedFault` when the target the thread serves
     /// is armed, disarming it.
     pub fn raise_if_armed(call: &str) {
         let Some(udid) = SERVING.with(|serving| serving.borrow().clone()) else {
@@ -169,7 +169,7 @@ pub mod fault {
         };
         armed.remove(index);
         drop(armed);
-        let name = NSString::from_str("MobileAgentInjectedFault");
+        let name = NSString::from_str("MobipilotInjectedFault");
         let reason = NSString::from_str(&format!("injected into {call}"));
         let class = super::class(c"NSException").expect("Foundation is loaded");
         // SAFETY: `+exceptionWithName:reason:userInfo:` takes two strings and
@@ -285,7 +285,7 @@ pub fn completion_queue() -> &'static DispatchQueue {
     static QUEUE: OnceLock<DispatchRetained<DispatchQueue>> = OnceLock::new();
     QUEUE.get_or_init(|| {
         DispatchQueue::new(
-            "dev.mobileagent.simulator.completion",
+            "dev.mobipilot.simulator.completion",
             DispatchQueueAttr::SERIAL,
         )
     })

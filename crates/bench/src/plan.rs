@@ -172,7 +172,7 @@ pub fn select(
                     .map(|target| format!("{} ({})", target.id, target.class))
                     .collect();
                 format!(
-                    "no connected target is {id}; mobile-agent devices lists {}",
+                    "no connected target is {id}; mobipilot devices lists {}",
                     joined(&listed)
                 )
             })?;
@@ -284,14 +284,14 @@ mod tests {
         let error = select(&connected(), &ids(&["emulator-5556"]), &[]).unwrap_err();
         assert_eq!(
             error,
-            "no connected target is emulator-5556; mobile-agent devices lists emulator-5554 \
+            "no connected target is emulator-5556; mobipilot devices lists emulator-5554 \
              (android-emulator), SIM-1 (simulator), R58M123 (android-device) and IPHONE-1 \
              (ios-device)"
         );
         let error = select(&[], &ids(&["SIM-1"]), &[]).unwrap_err();
         assert_eq!(
             error,
-            "no connected target is SIM-1; mobile-agent devices lists none"
+            "no connected target is SIM-1; mobipilot devices lists none"
         );
         assert!(select(&connected(), &[], &[]).is_err());
     }

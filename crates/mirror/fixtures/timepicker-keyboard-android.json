@@ -4,7 +4,7 @@
   "scale": 2.625,
   "windows": [
     {
-      "id": 1, "kind": "application", "layer": 0, "package": "dev.mobileagent.placeholder", "title": "Placeholder",
+      "id": 1, "kind": "application", "layer": 0, "package": "dev.mobipilot.placeholder", "title": "Placeholder",
       "bounds": [0, 0, 411.43, 914.29], "flags": ["active", "focused"], "events": true,
       "root": {"class": "android.widget.FrameLayout", "bounds": [24, 330.67, 387.43, 610.67], "children": [
         {"class": "android.widget.LinearLayout", "id": "placeholder-content", "bounds": [24, 330.67, 387.43, 610.67], "children": [

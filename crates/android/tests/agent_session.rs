@@ -1,6 +1,6 @@
 //! Integration tests for the agent session behind the mirror (task 5.3).
 //!
-//! They run only when `MOBILE_AGENT_ANDROID_SERIAL` names a device with the
+//! They run only when `MOBIPILOT_ANDROID_SERIAL` names a device with the
 //! Compose fixture installed (`fixtures/compose`), one at a time, and need
 //! the agent jar. Each starts the fixture, attaches, and stops its agent at
 //! the end (or kills it by pid when it fails first); the controller test

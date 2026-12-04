@@ -88,12 +88,12 @@ fn take(value: &mut String, text: &str, entry: Entry, typing: Typing) {
 }
 
 /// The fixture app the launcher's Fixture button opens.
-pub(crate) const FIXTURE: &str = "dev.mobileagent.fixture.expo";
+pub(crate) const FIXTURE: &str = "dev.mobipilot.fixture.expo";
 
 /// The placeholder app: one screen with the shapes a React Native app
 /// showed in the production-app smoke test of 2026-10-09, under placeholder names (see
 /// [`placeholder_content`]).
-pub(crate) const PLACEHOLDER: &str = "dev.mobileagent.placeholder";
+pub(crate) const PLACEHOLDER: &str = "dev.mobipilot.placeholder";
 
 /// How many boxes the placeholder app's code field shows, one character
 /// each.
@@ -1002,8 +1002,8 @@ impl Device {
     pub fn installed(&self) -> Vec<&'static str> {
         let mut apps = vec![FIXTURE];
         apps.push(match self.kit.platform {
-            Platform::Android => "dev.mobileagent.fixture.compose",
-            Platform::Ios => "dev.mobileagent.fixture.swiftui",
+            Platform::Android => "dev.mobipilot.fixture.compose",
+            Platform::Ios => "dev.mobipilot.fixture.swiftui",
         });
         apps.push(self.settings_id());
         apps.push(PLACEHOLDER);
@@ -1671,8 +1671,8 @@ fn key_fixture(fixture: &mut Fixture, key: Key) {
 /// The title a fixture app's window reports.
 fn fixture_title(app: &str) -> &'static str {
     match app {
-        "dev.mobileagent.fixture.compose" => "FixtureCompose",
-        "dev.mobileagent.fixture.swiftui" => "FixtureSwiftUI",
+        "dev.mobipilot.fixture.compose" => "FixtureCompose",
+        "dev.mobipilot.fixture.swiftui" => "FixtureSwiftUI",
         _ => "FixtureExpo",
     }
 }

@@ -34,7 +34,7 @@ pub const VERSION_FILE: &str = "daemon.version";
 /// Where a daemon the CLI starts writes its error output.
 pub const LOG_FILE: &str = "daemon.log";
 /// The daemon executable's name.
-pub const DAEMON: &str = "mobile-agent-daemon";
+pub const DAEMON: &str = "mobipilot-daemon";
 
 /// How long a starting daemon gets to serve.
 const STARTUP: Duration = Duration::from_secs(10);
@@ -49,9 +49,9 @@ const READ_MARGIN: Duration = Duration::from_secs(10);
 /// waits this long for its reply.
 const MAX_TIMEOUT: Duration = Duration::from_secs(600);
 
-/// The socket directory: the flag or `MOBILE_AGENT_SOCKET_DIR`, else
-/// `$XDG_RUNTIME_DIR/mobile-agent`, else `~/.mobile-agent`, else
-/// `mobile-agent` in the temporary directory, as the daemon resolves it.
+/// The socket directory: the flag or `MOBIPILOT_SOCKET_DIR`, else
+/// `$XDG_RUNTIME_DIR/mobipilot`, else `~/.mobipilot`, else
+/// `mobipilot` in the temporary directory, as the daemon resolves it.
 pub fn socket_dir(flag: Option<&Path>) -> PathBuf {
     if let Some(dir) = flag.filter(|dir| !dir.as_os_str().is_empty()) {
         return dir.to_path_buf();
@@ -62,12 +62,12 @@ pub fn socket_dir(flag: Option<&Path>) -> PathBuf {
             .map(PathBuf::from)
     };
     if let Some(runtime) = var("XDG_RUNTIME_DIR") {
-        return runtime.join("mobile-agent");
+        return runtime.join("mobipilot");
     }
     if let Some(home) = var("HOME") {
-        return home.join(".mobile-agent");
+        return home.join(".mobipilot");
     }
-    std::env::temp_dir().join("mobile-agent")
+    std::env::temp_dir().join("mobipilot")
 }
 
 /// A failure before or instead of a daemon reply.
@@ -237,7 +237,7 @@ pub fn check_socket(socket: &Path) -> Result<(), Failure> {
         return Err(Failure::new(
             DAEMON_UNAVAILABLE,
             format!(
-                "the socket path {} is {len} bytes, more than the {MAX_SOCKET_PATH} a Unix socket address holds; set MOBILE_AGENT_SOCKET_DIR to a shorter directory",
+                "the socket path {} is {len} bytes, more than the {MAX_SOCKET_PATH} a Unix socket address holds; set MOBIPILOT_SOCKET_DIR to a shorter directory",
                 socket.display()
             ),
         ));
@@ -314,7 +314,7 @@ impl Endpoint {
     }
 }
 
-/// The daemon executable: the one given, else `mobile-agent-daemon`
+/// The daemon executable: the one given, else `mobipilot-daemon`
 /// beside this executable, else on `PATH`.
 pub fn daemon_executable(given: Option<&Path>) -> Result<PathBuf, Failure> {
     if let Some(path) = given {
@@ -337,7 +337,7 @@ pub fn daemon_executable(given: Option<&Path>) -> Result<PathBuf, Failure> {
     Err(Failure::new(
         DAEMON_UNAVAILABLE,
         format!(
-            "cannot find {DAEMON} beside mobile-agent or on PATH; install it with cargo install mobile-agent-daemon, build it with cargo build -p mobile-agent-daemon in a checkout, or set MOBILE_AGENT_DAEMON_BIN"
+            "cannot find {DAEMON} beside mobipilot or on PATH; install it with cargo install mobipilot-daemon, build it with cargo build -p mobipilot-daemon in a checkout, or set MOBIPILOT_DAEMON_BIN"
         ),
     ))
 }

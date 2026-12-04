@@ -1,5 +1,5 @@
-//! `mobile-agent-mcp`: the Model Context Protocol server over the
-//! mobile-agent daemon (the `mcp-server` change). It serves MCP on its
+//! `mobipilot-mcp`: the Model Context Protocol server over the
+//! mobipilot daemon (the `mcp-server` change). It serves MCP on its
 //! standard input and output in both protocol eras, the 2025 revisions'
 //! `initialize` and the 2026-07-28 revision's `server/discover`, with one
 //! tool per daemon action an agent drives, each call one request on the
@@ -42,7 +42,7 @@ const RELEASE: Duration = Duration::from_secs(5);
 #[command(
     name = NAME,
     version,
-    about = "The Model Context Protocol server over the mobile-agent daemon: MCP on standard input and output, one tool per action an agent drives, in a session of its own",
+    about = "The Model Context Protocol server over the mobipilot daemon: MCP on standard input and output, one tool per action an agent drives, in a session of its own",
     disable_help_subcommand = true
 )]
 struct Args {
@@ -60,27 +60,27 @@ struct Args {
 }
 
 /// The daemon's endpoint as the CLI resolves it: the socket directory from
-/// `MOBILE_AGENT_SOCKET_DIR`, else the CLI's default; the daemon executable
-/// from `MOBILE_AGENT_DAEMON_BIN`, else the one beside this executable or
+/// `MOBIPILOT_SOCKET_DIR`, else the CLI's default; the daemon executable
+/// from `MOBIPILOT_DAEMON_BIN`, else the one beside this executable or
 /// on `PATH`; and for a daemon the server starts, the idle timeout and the
-/// emulator controller from `MOBILE_AGENT_IDLE_TIMEOUT_MS` and
-/// `MOBILE_AGENT_EMULATOR_CONTROLLER`, else from the CLI's settings files.
+/// emulator controller from `MOBIPILOT_IDLE_TIMEOUT_MS` and
+/// `MOBIPILOT_EMULATOR_CONTROLLER`, else from the CLI's settings files.
 fn endpoint() -> Endpoint {
     let var = |key: &str| {
         std::env::var(key)
             .ok()
             .filter(|value| !value.trim().is_empty())
     };
-    let config = cli::config::load(var("MOBILE_AGENT_CONFIG").map(PathBuf::from).as_deref())
+    let config = cli::config::load(var("MOBIPILOT_CONFIG").map(PathBuf::from).as_deref())
         .unwrap_or_else(|message| {
             eprintln!("{NAME}: {message}; the server goes on without the settings file");
             cli::config::Config::default()
         });
     Endpoint {
-        dir: cli::client::socket_dir(var("MOBILE_AGENT_SOCKET_DIR").map(PathBuf::from).as_deref()),
-        daemon: var("MOBILE_AGENT_DAEMON_BIN").map(PathBuf::from),
-        idle_timeout: var("MOBILE_AGENT_IDLE_TIMEOUT_MS").or(config.idle_timeout),
-        emulator_controller: var("MOBILE_AGENT_EMULATOR_CONTROLLER").or(config.emulator_controller),
+        dir: cli::client::socket_dir(var("MOBIPILOT_SOCKET_DIR").map(PathBuf::from).as_deref()),
+        daemon: var("MOBIPILOT_DAEMON_BIN").map(PathBuf::from),
+        idle_timeout: var("MOBIPILOT_IDLE_TIMEOUT_MS").or(config.idle_timeout),
+        emulator_controller: var("MOBIPILOT_EMULATOR_CONTROLLER").or(config.emulator_controller),
     }
 }
 

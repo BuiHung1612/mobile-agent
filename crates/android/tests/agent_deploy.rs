@@ -2,7 +2,7 @@
 //! compatible reuse, incompatible replacement, conflicts with other holders
 //! of UI automation, and stopping.
 //!
-//! They run only when `MOBILE_AGENT_ANDROID_SERIAL` names a device, one at a
+//! They run only when `MOBIPILOT_ANDROID_SERIAL` names a device, one at a
 //! time, and need the agent jar (`agent-android/build.sh`). Every agent they
 //! start is stopped at the end, or killed by pid if the test fails first; the
 //! agents also exit on their own 10 s after their host goes away. The device
@@ -246,7 +246,7 @@ fn incompatible_replacement(device: &Device) -> Result<(), Disturbed> {
     let records = Records::in_memory();
     let old = Deployer::new(device.clone(), agent_reporting("0.0.9"), records.clone());
     let old = attach(&old, &options(), &mut leftovers)?;
-    assert_eq!(old.agent.agent, "mobile-agent-android 0.0.9");
+    assert_eq!(old.agent.agent, "mobipilot-android 0.0.9");
     let (old_pid, old_socket) = (old.agent.pid, old.agent.socket.clone());
     drop(old);
 
@@ -269,8 +269,8 @@ fn incompatible_replacement(device: &Device) -> Result<(), Disturbed> {
     assert_eq!(
         replaced.reason,
         Incompatibility::Version {
-            reported: "mobile-agent-android 0.0.9".into(),
-            expected: format!("mobile-agent-android {AGENT_VERSION}"),
+            reported: "mobipilot-android 0.0.9".into(),
+            expected: format!("mobipilot-android {AGENT_VERSION}"),
         }
     );
     assert_eq!(replaced.stopped, Stopped::Exited, "shutdown ends it");
@@ -479,7 +479,7 @@ fn foreign_agent(device: &Device) -> Result<(), Disturbed> {
     if holder.pid != Some(theirs.agent.pid) {
         return Err(Disturbed(format!("another holder was named: {holder}")));
     }
-    assert_eq!(holder.name, "mobile-agent");
+    assert_eq!(holder.name, "mobipilot");
     assert!(agent_alive(device, theirs.agent.pid, &theirs.agent.socket));
 
     let forced = attach(&ours, &forced(), &mut leftovers)?;
@@ -488,7 +488,7 @@ fn foreign_agent(device: &Device) -> Result<(), Disturbed> {
     };
     assert_eq!(
         launched.took_over.as_ref().map(|h| h.name.as_str()),
-        Some("mobile-agent")
+        Some("mobipilot")
     );
     assert!(!agent_alive(device, theirs.agent.pid, &theirs.agent.socket));
     forced.stop(Duration::from_secs(3)).unwrap();

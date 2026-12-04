@@ -46,7 +46,7 @@ define_class!(
     // SAFETY: NSObject has no subclassing requirements, and the class has no
     // Drop implementation.
     #[unsafe(super(NSObject))]
-    #[name = "MobileAgentTranslationTokenDelegate"]
+    #[name = "MobipilotTranslationTokenDelegate"]
     #[ivars = DelegateIvars]
     pub struct TokenDelegate;
 
@@ -160,7 +160,7 @@ impl Translator {
         let delegate = TokenDelegate::alloc().set_ivars(DelegateIvars {
             device: Mutex::new(None),
             queue: DispatchQueue::new(
-                "dev.mobileagent.simulator.translator",
+                "dev.mobipilot.simulator.translator",
                 DispatchQueueAttr::SERIAL,
             ),
             requests: Arc::new(AtomicUsize::new(0)),

@@ -1,5 +1,5 @@
 //! A physical iPhone's processes as CoreDevice lists them, and the XCTest
-//! runners that hold its one automation session. `mobile-agent`'s driver,
+//! runners that hold its one automation session. `mobipilot`'s driver,
 //! agent-device and WebDriverAgent each keep a runner app on the phone for
 //! as long as they drive it, and a runner that starts while another holds
 //! the session waits rather than fails, so the tools release theirs before
@@ -17,7 +17,7 @@ use serde_json::Value;
 /// The tools whose XCTest runner holds a physical iPhone's automation
 /// session while they drive it, each with the runner's executable.
 pub const RUNNERS: [(&str, &str); 3] = [
-    ("mobile-agent", "MobileAgentRunner-Runner"),
+    ("mobipilot", "MobipilotRunner-Runner"),
     ("agent-device", "AgentDeviceRunnerUITests-Runner"),
     (super::wda::NAME, "WebDriverAgentRunner-Runner"),
 ];
@@ -222,7 +222,7 @@ mod tests {
 
     #[test]
     fn each_tool_s_runner_is_told_by_its_executable() {
-        assert_eq!(runner_of("mobile-agent"), Some("MobileAgentRunner-Runner"));
+        assert_eq!(runner_of("mobipilot"), Some("MobipilotRunner-Runner"));
         assert_eq!(
             runner_of("agent-device"),
             Some("AgentDeviceRunnerUITests-Runner")

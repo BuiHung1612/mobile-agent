@@ -93,7 +93,7 @@ impl Host for SystemHost {
 
     fn wait(&mut self, duration: Duration, reason: &str) {
         eprintln!(
-            "mobile-agent-bench: the host is not quiet: {reason}; checking again in {} s",
+            "mobipilot-bench: the host is not quiet: {reason}; checking again in {} s",
             duration.as_secs()
         );
         thread::sleep(duration);

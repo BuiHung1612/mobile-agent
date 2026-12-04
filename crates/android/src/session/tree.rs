@@ -258,7 +258,7 @@ pub(crate) mod tests {
             "android.widget.FrameLayout",
             "androidx.compose.ui.platform.ComposeView",
             "com.android.systemui",
-            "dev.mobileagent.fixture.compose",
+            "dev.mobipilot.fixture.compose",
             "android.widget.Button",
             "com.google.android.inputmethod.latin",
         ]

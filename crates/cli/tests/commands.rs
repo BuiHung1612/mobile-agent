@@ -137,7 +137,7 @@ fn fill_replaces_a_field_and_type_appends_to_it() {
 /// text in one piece, and a warning names what the keys left.
 #[test]
 fn fill_reads_the_field_back_and_pastes_text_whose_keys_went_in_out_of_order() {
-    let env = TestEnv::start_with("ios", &[("MOBILE_AGENT_FAKE_TYPING", "reorder")]);
+    let env = TestEnv::start_with("ios", &[("MOBIPILOT_FAKE_TYPING", "reorder")]);
     env.cli(&["open", APP]).ok();
     let reply = env
         .cli(&["--json", "fill", "#login-username", "nobel"])
@@ -676,7 +676,7 @@ fn scroll_until_fails_when_its_axis_cannot_bring_a_partly_shown_element_in() {
 /// row through the list unseen: on the emulator a 600-point stroke over
 /// 300 ms whose finger lifted moving carried the fixtures' lists 1,103 to
 /// 1,319 points, where they show about 780, and on the Simulator the Expo
-/// list 1,522 to 1,608, where it shows about 730. With `MOBILE_AGENT_FAKE_FLING` the fakes' lists glide on as
+/// list 1,522 to 1,608, where it shows about 730. With `MOBIPILOT_FAKE_FLING` the fakes' lists glide on as
 /// their platforms' do, 1,247 points on Android and 1,598 on iOS for that
 /// stroke, so rows 18 to 25 of the Android list and 17 to 33 of the iOS one
 /// never show at a look. Each stroke that looks for the element comes to
@@ -687,7 +687,7 @@ fn scroll_until_fails_when_its_axis_cannot_bring_a_partly_shown_element_in() {
 #[test]
 fn scroll_until_finds_a_row_that_a_flinging_stroke_would_carry_through_the_list() {
     for (fake, step, top) in [("android", 600.0, 432.0), ("ios", 556.75, 513.25)] {
-        let env = TestEnv::start_with(fake, &[("MOBILE_AGENT_FAKE_FLING", "1")]);
+        let env = TestEnv::start_with(fake, &[("MOBIPILOT_FAKE_FLING", "1")]);
         env.cli(&["open", APP]).ok();
         env.cli(&["click", "#tab-list"]).ok();
         let reply = env
@@ -709,7 +709,7 @@ fn scroll_until_finds_a_row_that_a_flinging_stroke_would_carry_through_the_list(
 /// Task 10.16: every stroke of `scroll --until` comes to rest before the
 /// finger lifts, the one that brings a partly shown element in too, so the
 /// content stops where the stroke aimed even on lists that fling. On the
-/// fakes' lists with `MOBILE_AGENT_FAKE_FLING`, which move as far as the
+/// fakes' lists with `MOBIPILOT_FAKE_FLING`, which move as far as the
 /// finger, the tap threshold included: a stroke of 98 points (Android) or
 /// 185 (iOS) leaves row 20 two points into the list, and a second stroke of
 /// 98 points (the step; Android cuts the row's bounds to what shows, so the
@@ -720,7 +720,7 @@ fn scroll_until_finds_a_row_that_a_flinging_stroke_would_carry_through_the_list(
 #[test]
 fn scroll_until_strokes_come_to_rest_so_a_row_stops_where_they_aim() {
     for (fake, amount, top) in [("android", "98", 740.0), ("ios", "185", 725.0)] {
-        let env = TestEnv::start_with(fake, &[("MOBILE_AGENT_FAKE_FLING", "1")]);
+        let env = TestEnv::start_with(fake, &[("MOBIPILOT_FAKE_FLING", "1")]);
         env.cli(&["open", APP]).ok();
         env.cli(&["click", "#tab-list"]).ok();
         let reply = env
@@ -741,7 +741,7 @@ fn scroll_until_strokes_come_to_rest_so_a_row_stops_where_they_aim() {
 /// Design D6 of action-verdicts (task 3.4): on this session's Simulator a
 /// click right after a plain scroll met the list still gliding, which took
 /// the tap as a stop and opened nothing, three times in three. With
-/// `MOBILE_AGENT_FAKE_FLING` the fakes' lists glide on after a stroke whose
+/// `MOBIPILOT_FAKE_FLING` the fakes' lists glide on after a stroke whose
 /// finger lifts moving, 555 ms on Android and 2.3 s on iOS after `scroll
 /// down 300`, and a tap on a list while it glides stops it: `scroll`
 /// answers once the list has come to rest, its line saying when, and a
@@ -749,7 +749,7 @@ fn scroll_until_strokes_come_to_rest_so_a_row_stops_where_they_aim() {
 #[test]
 fn a_click_right_after_a_scroll_opens_a_row_of_the_list_at_rest() {
     for fake in ["android", "ios"] {
-        let env = TestEnv::start_with(fake, &[("MOBILE_AGENT_FAKE_FLING", "1")]);
+        let env = TestEnv::start_with(fake, &[("MOBIPILOT_FAKE_FLING", "1")]);
         env.cli(&["open", APP]).ok();
         env.cli(&["click", "#tab-list"]).ok();
         let scrolled = env.cli(&["scroll", "down", "300"]).ok().stdout;
@@ -812,7 +812,7 @@ fn a_click_on_an_element_mostly_out_of_view_warns() {
 #[test]
 fn open_waits_past_a_launch_splash_for_the_app_s_first_screen() {
     for fake in ["android", "ios"] {
-        let env = TestEnv::start_with(fake, &[("MOBILE_AGENT_FAKE_SPLASH_MS", "800")]);
+        let env = TestEnv::start_with(fake, &[("MOBIPILOT_FAKE_SPLASH_MS", "800")]);
         let reply = env.cli(&["--json", "open", APP]).ok().json();
         assert_eq!(reply["data"]["settled"], true, "{fake}: {reply}");
         assert!(
@@ -903,7 +903,7 @@ fn open_relaunch_reports_settled_only_once_the_relaunched_app_shows_its_screen()
         ("android", "initial_tab=list"),
         ("ios", "FIXTURE_INITIAL_TAB=list"),
     ] {
-        let env = TestEnv::start_with(fake, &[("MOBILE_AGENT_FAKE_LATENCY_MS", "400")]);
+        let env = TestEnv::start_with(fake, &[("MOBIPILOT_FAKE_LATENCY_MS", "400")]);
         env.cli(&["open", APP]).ok();
         env.cli(&["wait", "#login-submit"]).ok();
         let reply = env
@@ -934,7 +934,7 @@ fn open_relaunch_reports_settled_only_once_the_relaunched_app_shows_its_screen()
 /// session's default timeout.
 #[test]
 fn open_gives_a_slow_app_its_first_tree_before_the_settle_budget_starts() {
-    let env = TestEnv::start_with("android", &[("MOBILE_AGENT_FAKE_LATENCY_MS", "2900")]);
+    let env = TestEnv::start_with("android", &[("MOBIPILOT_FAKE_LATENCY_MS", "2900")]);
     let reply = env
         .cli(&["--json", "open", "--env", "initial_tab=list", APP])
         .ok()
@@ -977,7 +977,7 @@ fn open_gives_a_slow_app_its_first_tree_before_the_settle_budget_starts() {
 #[test]
 fn open_and_close_are_window_changes_that_a_settle_waits_out() {
     for fake in ["android", "ios"] {
-        let env = TestEnv::start_with(fake, &[("MOBILE_AGENT_FAKE_LATENCY_MS", "120")]);
+        let env = TestEnv::start_with(fake, &[("MOBIPILOT_FAKE_LATENCY_MS", "120")]);
         env.cli(&["open", APP]).ok();
         let again = env.cli(&["--json", "open", APP]).ok().json();
         assert_eq!(again["data"]["settled"], true, "{fake}: {again}");

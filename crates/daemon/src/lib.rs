@@ -1,6 +1,6 @@
 //! The host daemon (design D1): one process per user holds every device
 //! connection, keeps a mirror per attached target, and serves the
-//! `mobile-agent` CLI on a Unix socket with agent-browser's newline-delimited
+//! `mobipilot` CLI on a Unix socket with agent-browser's newline-delimited
 //! JSON, one request and one reply per line.
 //!
 //! One daemon owns every target, because Android permits one UI automation

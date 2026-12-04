@@ -608,12 +608,12 @@ impl FakeTools {
         Some((read("cargo.args")?, read("cargo.home")?, read("cargo.cwd")?))
     }
 
-    /// `mobile-agent-bench micro <args>` in the checkout, with the fake tools
+    /// `mobipilot-bench micro <args>` in the checkout, with the fake tools
     /// first on `PATH`, the fake cargo as `$CARGO`, a temporary directory of
     /// the tools' own and no toolchain named in the environment.
     pub fn micro(&self, args: &[&str]) -> Command {
         fs::create_dir_all(self.tmp()).unwrap();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"));
         command
             .env(
                 "PATH",

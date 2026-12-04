@@ -1,12 +1,12 @@
 name: Release
 
-# The release of the three binaries, mobile-agent, mobile-agent-daemon and
-# mobile-agent-mcp, on a dispatch naming the version (design D2 of the
+# The release of the three binaries, mobipilot, mobipilot-daemon and
+# mobipilot-mcp, on a dispatch naming the version (design D2 of the
 # alpha-release change; docs/research/alpha-release.md). The Android agent's
 # jar is built once, so that every target's daemon embeds the same one; each
 # target's job builds the binaries for the version, packs them with the
 # third-party notices and their SHA-256 sums into
-# mobile-agent-<version>-<target>.tar.gz, writes the tarball's own SHA-256
+# mobipilot-<version>-<target>.tar.gz, writes the tarball's own SHA-256
 # sum beside it, attests the tarball and the binaries with build provenance
 # and keeps both as an artifact for 90 days; a job per target then downloads
 # every tarball, verifies its attestation and its sum and runs its own
@@ -23,7 +23,7 @@ name: Release
 # anything is built. The npm-package job, once every target is verified,
 # verifies the tarballs again and packs the four npm packages from them
 # (npm/pack.sh, design D7): one per target holding its binaries and
-# @mobileagent/cli, the launcher whose optional dependencies they are. The
+# @mobipilot/cli, the launcher whose optional dependencies they are. The
 # publish-npm job publishes them after the release, in the release
 # environment, with npm's trusted publishing and provenance and no npm
 # token; a dry run publishes them with --dry-run, outside the environment.
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agent-android-jar
-          path: agent-android/dist/mobile-agent-android.jar
+          path: agent-android/dist/mobipilot-android.jar
           if-no-files-found: error
           retention-days: 90
 
@@ -170,43 +170,43 @@ jobs:
         with:
           name: agent-android-jar
           path: ${{ runner.temp }}/jar
-      - name: Build mobile-agent, its daemon and the MCP server
+      - name: Build mobipilot, its daemon and the MCP server
         env:
           # The version --version prints, beside the commit (crates/cli/build.rs).
-          MOBILE_AGENT_RELEASE: ${{ inputs.version }}
+          MOBIPILOT_RELEASE: ${{ inputs.version }}
           # The jar of the jar job, which every target's daemon embeds.
-          MOBILE_AGENT_JAR: ${{ runner.temp }}/jar/mobile-agent-android.jar
+          MOBIPILOT_JAR: ${{ runner.temp }}/jar/mobipilot-android.jar
           # The vendored emulator controller proto rather than whichever one the runner's SDK
           # ships, so that every target's daemon is built from the same (crates/android/build.rs).
-          MOBILE_AGENT_EMULATOR_PROTO: ${{ github.workspace }}/crates/android/proto/emulator_controller.proto
-        run: cargo build --release --locked --target "$TARGET" -p mobile-agent -p mobile-agent-daemon -p mobile-agent-mcp
+          MOBIPILOT_EMULATOR_PROTO: ${{ github.workspace }}/crates/android/proto/emulator_controller.proto
+        run: cargo build --release --locked --target "$TARGET" -p mobipilot -p mobipilot-daemon -p mobipilot-mcp
       - name: Check the binaries
         # The Mac's daemon embeds the Simulator reader and links libjpeg-turbo statically, so it
         # needs nothing from Homebrew; the Linux binaries link the system's libc alone.
         run: |
           dir="target/$TARGET/release"
-          file "$dir/mobile-agent" "$dir/mobile-agent-daemon" "$dir/mobile-agent-mcp"
-          "$dir/mobile-agent" --version
+          file "$dir/mobipilot" "$dir/mobipilot-daemon" "$dir/mobipilot-mcp"
+          "$dir/mobipilot" --version
           if [ "$RUNNER_OS" = macOS ]; then
             reader="$dir/simulator-reader-target/aarch64-apple-ios-sim/release/simulator-reader"
             test -x "$reader"
             otool -l "$reader" | grep -A 4 LC_BUILD_VERSION
-            otool -L "$dir/mobile-agent-daemon"
-            if otool -L "$dir/mobile-agent-daemon" | grep -q /opt/homebrew; then
+            otool -L "$dir/mobipilot-daemon"
+            if otool -L "$dir/mobipilot-daemon" | grep -q /opt/homebrew; then
               echo "::error::the daemon links a library from Homebrew"
               exit 1
             fi
           else
-            ldd "$dir/mobile-agent-daemon"
+            ldd "$dir/mobipilot-daemon"
           fi
       - name: Pack the binaries, the notices and their SHA-256 sums
         run: |
-          name="mobile-agent-$VERSION-$TARGET"
+          name="mobipilot-$VERSION-$TARGET"
           mkdir -p "$RUNNER_TEMP/dist/$name"
-          cp "target/$TARGET/release/mobile-agent" "target/$TARGET/release/mobile-agent-daemon" \
-            "target/$TARGET/release/mobile-agent-mcp" THIRD-PARTY-NOTICES.md "$RUNNER_TEMP/dist/$name/"
+          cp "target/$TARGET/release/mobipilot" "target/$TARGET/release/mobipilot-daemon" \
+            "target/$TARGET/release/mobipilot-mcp" THIRD-PARTY-NOTICES.md "$RUNNER_TEMP/dist/$name/"
           cd "$RUNNER_TEMP/dist"
-          (cd "$name" && shasum -a 256 mobile-agent mobile-agent-daemon mobile-agent-mcp THIRD-PARTY-NOTICES.md > SHA256SUMS)
+          (cd "$name" && shasum -a 256 mobipilot mobipilot-daemon mobipilot-mcp THIRD-PARTY-NOTICES.md > SHA256SUMS)
           tar -czf "$name.tar.gz" "$name"
           shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
           echo "NAME=$name" >> "$GITHUB_ENV"
@@ -228,9 +228,9 @@ jobs:
         with:
           subject-path: |
             ${{ runner.temp }}/dist/${{ env.NAME }}.tar.gz
-            ${{ runner.temp }}/dist/${{ env.NAME }}/mobile-agent
-            ${{ runner.temp }}/dist/${{ env.NAME }}/mobile-agent-daemon
-            ${{ runner.temp }}/dist/${{ env.NAME }}/mobile-agent-mcp
+            ${{ runner.temp }}/dist/${{ env.NAME }}/mobipilot
+            ${{ runner.temp }}/dist/${{ env.NAME }}/mobipilot-daemon
+            ${{ runner.temp }}/dist/${{ env.NAME }}/mobipilot-mcp
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.NAME }}
@@ -261,7 +261,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mobile-agent-*
+          pattern: mobipilot-*
           path: ${{ runner.temp }}/dist
           merge-multiple: true
       - name: Verify the attestations and the sums of every tarball and the attestations of this target's binaries
@@ -278,7 +278,7 @@ jobs:
               --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
           }
           tarballs=0
-          for tarball in mobile-agent-*.tar.gz; do
+          for tarball in mobipilot-*.tar.gz; do
             verify "$tarball"
             shasum -a 256 -c "$tarball.sha256"
             tarballs=$((tarballs + 1))
@@ -287,24 +287,24 @@ jobs:
             echo "::error::$tarballs tarballs downloaded, not 3"
             exit 1
           fi
-          name="mobile-agent-$VERSION-$TARGET"
+          name="mobipilot-$VERSION-$TARGET"
           tar -xzf "$name.tar.gz"
-          for bin in mobile-agent mobile-agent-daemon mobile-agent-mcp; do
+          for bin in mobipilot mobipilot-daemon mobipilot-mcp; do
             verify "$name/$bin"
           done
       - name: Check the sums and run this target's binaries
         run: |
-          cd "$RUNNER_TEMP/dist/mobile-agent-$VERSION-$TARGET"
+          cd "$RUNNER_TEMP/dist/mobipilot-$VERSION-$TARGET"
           shasum -a 256 -c SHA256SUMS
-          expected="mobile-agent $VERSION (${GITHUB_SHA:0:12})"
-          printed=$(./mobile-agent --version)
+          expected="mobipilot $VERSION (${GITHUB_SHA:0:12})"
+          printed=$(./mobipilot --version)
           if [ "$printed" != "$expected" ]; then
-            echo "::error::mobile-agent --version printed '$printed', not '$expected'"
+            echo "::error::mobipilot --version printed '$printed', not '$expected'"
             exit 1
           fi
           echo "$printed"
-          ./mobile-agent-daemon --version
-          ./mobile-agent-mcp --version
+          ./mobipilot-daemon --version
+          ./mobipilot-mcp --version
 
   gate:
     name: Release gate
@@ -344,20 +344,20 @@ jobs:
         run: scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mobile-agent-*
+          pattern: mobipilot-*
           path: ${{ runner.temp }}/dist
           merge-multiple: true
       - name: Check the tarballs and their sums, and that the version has no release or tag yet
         run: |
           cd "$RUNNER_TEMP/dist"
           ls -l
-          tarballs=$(find . -maxdepth 1 -name 'mobile-agent-*.tar.gz' | wc -l)
-          sums=$(find . -maxdepth 1 -name 'mobile-agent-*.tar.gz.sha256' | wc -l)
+          tarballs=$(find . -maxdepth 1 -name 'mobipilot-*.tar.gz' | wc -l)
+          sums=$(find . -maxdepth 1 -name 'mobipilot-*.tar.gz.sha256' | wc -l)
           if [ "$tarballs" != 3 ] || [ "$sums" != 3 ]; then
             echo "::error::$tarballs tarballs and $sums sums downloaded, not 3 of each"
             exit 1
           fi
-          shasum -a 256 -c mobile-agent-*.tar.gz.sha256
+          shasum -a 256 -c mobipilot-*.tar.gz.sha256
           cd "$GITHUB_WORKSPACE"
           status=0
           git ls-remote --exit-code origin "refs/tags/$TAG" || status=$?
@@ -374,8 +374,8 @@ jobs:
           cd "$RUNNER_TEMP/dist"
           cp "$GITHUB_WORKSPACE/THIRD-PARTY-NOTICES.md" .
           gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
-            --title "mobile-agent $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
-            mobile-agent-*.tar.gz mobile-agent-*.tar.gz.sha256 THIRD-PARTY-NOTICES.md
+            --title "mobipilot $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            mobipilot-*.tar.gz mobipilot-*.tar.gz.sha256 THIRD-PARTY-NOTICES.md
       - name: Publish the release, which creates the tag
         run: gh release edit "$TAG" --draft=false -R "$GITHUB_REPOSITORY"
       - name: Check the tag and the release
@@ -421,7 +421,7 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mobile-agent-*
+          pattern: mobipilot-*
           path: ${{ runner.temp }}/dist
           merge-multiple: true
       - name: Verify the attestations and the sums of every tarball again
@@ -433,7 +433,7 @@ jobs:
           cd "$RUNNER_TEMP/dist"
           ls -l
           tarballs=0
-          for tarball in mobile-agent-*.tar.gz; do
+          for tarball in mobipilot-*.tar.gz; do
             gh attestation verify "$tarball" -R "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
               --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
@@ -523,12 +523,12 @@ jobs:
             flags+=(--dry-run)
           fi
           for package in cli-darwin-arm64 cli-linux-x64 cli-linux-arm64 cli; do
-            name="@mobileagent/$package"
+            name="@mobipilot/$package"
             if [ "$(npm view "$name@$VERSION" version 2> /dev/null)" = "$VERSION" ]; then
               echo "$name@$VERSION is on npm already: skipped"
               continue
             fi
-            npm publish "./mobileagent-$package-$VERSION.tgz" --provenance --access public --tag "$tag" "${flags[@]}"
+            npm publish "./mobipilot-$package-$VERSION.tgz" --provenance --access public --tag "$tag" "${flags[@]}"
             echo "- \`$name@$VERSION\` under \`$tag\`${flags:+, a dry run}" >> "$GITHUB_STEP_SUMMARY"
           done
 
@@ -552,19 +552,19 @@ jobs:
     env:
       DRY_RUN: ${{ inputs.dry_run }}
       # Each crate after the workspace's crates it depends on, which the workflow tests check against
-      # cargo metadata (crates/bench/tests/workflow.rs); mobile-agent-bench does not publish.
+      # cargo metadata (crates/bench/tests/workflow.rs); mobipilot-bench does not publish.
       CRATES: |
-        mobile-agent-protocol
-        mobile-agent-wire
-        mobile-agent-simulator-reader
-        mobile-agent-mirror
-        mobile-agent-ios-runner
-        mobile-agent-android
-        mobile-agent-simulator
-        mobile-agent-ios
-        mobile-agent-daemon
-        mobile-agent
-        mobile-agent-mcp
+        mobipilot-protocol
+        mobipilot-wire
+        mobipilot-simulator-reader
+        mobipilot-mirror
+        mobipilot-ios-runner
+        mobipilot-android
+        mobipilot-simulator
+        mobipilot-ios
+        mobipilot-daemon
+        mobipilot
+        mobipilot-mcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -603,7 +603,7 @@ jobs:
             # crates.io's API answers 200 for a version it holds and 404 for one it does not, and its
             # crawler policy asks for a user agent that names the client.
             status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' \
-              -A "mobile-agent release workflow ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY)" \
+              -A "mobipilot release workflow ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY)" \
               "https://crates.io/api/v1/crates/$1/$version")
             case $status in
               200) return 0 ;;

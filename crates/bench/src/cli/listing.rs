@@ -1,4 +1,4 @@
-//! Reads the element lines of a `mobile-agent snapshot` listing, as the
+//! Reads the element lines of a `mobipilot snapshot` listing, as the
 //! mirror writes them: `- role "name" [checked=…, selected, disabled,
 //! focused, id=…, ref=eN]: value`, indented two spaces per level, with the
 //! name, the bracket and the value each left out when there is none. The name

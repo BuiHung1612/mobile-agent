@@ -9,7 +9,7 @@ use support::{Run, TestEnv, ref_of};
 fn click(env: &TestEnv, args: &[&str]) -> Run {
     let mut line = vec!["click"];
     line.extend(args);
-    env.cli_env(&line, &[("MOBILE_AGENT_NO_DELTA", "0")])
+    env.cli_env(&line, &[("MOBIPILOT_NO_DELTA", "0")])
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn log_in(env: &TestEnv) {
 fn wait(env: &TestEnv, args: &[&str]) -> Run {
     let mut line = vec!["wait"];
     line.extend(args);
-    env.cli_env(&line, &[("MOBILE_AGENT_NO_DELTA", "0")])
+    env.cli_env(&line, &[("MOBIPILOT_NO_DELTA", "0")])
 }
 
 #[test]
@@ -187,7 +187,7 @@ fn a_scroll_is_never_read_again() {
     click(&env, &["#tab-list"]).ok();
     let run = env.cli_env(
         &["--json", "scroll", "down", "400"],
-        &[("MOBILE_AGENT_NO_DELTA", "0")],
+        &[("MOBIPILOT_NO_DELTA", "0")],
     );
     let after = run.ok().json()["data"]["after"].clone();
     assert!(after.get("settledAgain").is_none(), "{after}");

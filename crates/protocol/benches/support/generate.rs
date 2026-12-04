@@ -89,7 +89,7 @@ const ANDROID_IDS: &str = "android:id/";
 const APP_IDS: &str = "dev.placeholder.fixture:id/";
 const SYSTEMUI_IDS: &str = "com.android.systemui:id/";
 const SYSTEMUI: &str = "com.android.systemui";
-const EXPO: &str = "dev.mobileagent.fixture.expo";
+const EXPO: &str = "dev.mobipilot.fixture.expo";
 
 /// On screen; and on screen and tappable.
 const SHOWN: NodeFlags = NodeFlags(NodeFlags::ENABLED.0 | NodeFlags::VISIBLE.0);

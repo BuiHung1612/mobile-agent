@@ -351,7 +351,7 @@ impl Kit {
 
     pub fn heading(self, id: &str, label: &str, rect: [f64; 4]) -> El {
         match self.platform {
-            Platform::Android => El::new("dev.mobileagent.fake.Heading", rect).text(label),
+            Platform::Android => El::new("dev.mobipilot.fake.Heading", rect).text(label),
             Platform::Ios => El::new("XCUIElementTypeHeading", rect).desc(label),
         }
         .id(id)

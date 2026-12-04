@@ -1,4 +1,4 @@
-//! Task 9.6: `mobile-agent-bench run --target <id>` measures `mobile-agent`
+//! Task 9.6: `mobipilot-bench run --target <id>` measures `mobipilot`
 //! through the CLI adapter against a daemon, on the fixtures of each target's
 //! platform: the golden checks first, then the timed series, with the
 //! baselines by default, into both reports. The tests run it on the daemon's
@@ -42,10 +42,10 @@ fn relaxed_gates(dir: &Path) -> PathBuf {
     path
 }
 
-/// `mobile-agent-bench run <args>` in `devices`' environment, whose daemon
+/// `mobipilot-bench run <args>` in `devices`' environment, whose daemon
 /// serves its fake targets, with `path` as `PATH`.
 fn bench_run(devices: &FakeDevices, path: &str, args: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"));
     for (key, value) in devices.env() {
         match value {
             Some(value) => command.env(key, value),
@@ -75,13 +75,13 @@ fn written(out: &Path) -> Report {
     Report::from_json(&json).unwrap()
 }
 
-/// Asserts that `report` measured mobile-agent on `target` with `fixtures`,
+/// Asserts that `report` measured mobipilot on `target` with `fixtures`,
 /// every series the plan lists, and read each flow's golden before timing it.
 fn assert_measured_as_planned(report: &Report, target: &Target, fixtures: &[Fixture]) {
     let under_test: Vec<_> = report
         .measurements
         .iter()
-        .filter(|m| m.tool == "mobile-agent")
+        .filter(|m| m.tool == "mobipilot")
         .collect();
     let measured: Vec<(Option<Fixture>, String)> = under_test
         .iter()
@@ -116,11 +116,11 @@ fn assert_measured_as_planned(report: &Report, target: &Target, fixtures: &[Fixt
 }
 
 #[test]
-fn a_run_measures_mobile_agent_on_a_fake_emulator_and_the_baselines_beside_it() {
+fn a_run_measures_mobipilot_on_a_fake_emulator_and_the_baselines_beside_it() {
     let devices = FakeDevices::new("android:emulator-5590");
     let tools = Tools::new("run-emulator", Platform::Android, end_screen);
     let out = tools.dir.join("report");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let gates = relaxed_gates(&tools.dir);
     let output = bench_run(
         &devices,
@@ -131,7 +131,7 @@ fn a_run_measures_mobile_agent_on_a_fake_emulator_and_the_baselines_beside_it() 
             "--fixture",
             "expo",
             "--tool",
-            "mobile-agent",
+            "mobipilot",
             "--cli",
             cli.to_str().unwrap(),
             "--out",
@@ -178,17 +178,13 @@ fn a_run_measures_mobile_agent_on_a_fake_emulator_and_the_baselines_beside_it() 
             .find(|t| t.name == name)
             .unwrap_or_else(|| panic!("no tool {name}"))
     };
-    let mobile_agent = tool("mobile-agent");
+    let mobipilot = tool("mobipilot");
     assert_eq!(
-        (
-            mobile_agent.role,
-            mobile_agent.status,
-            mobile_agent.version.clone()
-        ),
+        (mobipilot.role, mobipilot.status, mobipilot.version.clone()),
         (
             Role::UnderTest,
             ToolStatus::Available,
-            Some(common::mobile_agent_version())
+            Some(common::mobipilot_version())
         )
     );
     assert_measured_as_planned(&report, &target, &[Fixture::Expo]);
@@ -237,11 +233,11 @@ fn a_run_measures_mobile_agent_on_a_fake_emulator_and_the_baselines_beside_it() 
 fn a_run_on_a_fake_simulator_runs_swiftui_and_expo_through_the_cli_beside_the_bench() {
     let devices = FakeDevices::new("ios:FAKE-IOS-9");
     let dir = common::scratch("run-simulator");
-    // No mobile-agent and no baseline on PATH: the run drives the
-    // mobile-agent built beside mobile-agent-bench, and skips the baselines.
+    // No mobipilot and no baseline on PATH: the run drives the
+    // mobipilot built beside mobipilot-bench, and skips the baselines.
     let bin = dir.join("bin");
     fs::create_dir_all(&bin).unwrap();
-    common::mobile_agent();
+    common::mobipilot();
     let out = dir.join("report");
     let gates = relaxed_gates(&dir);
     let output = bench_run(
@@ -285,7 +281,7 @@ fn a_run_on_a_fake_simulator_runs_swiftui_and_expo_through_the_cli_beside_the_be
             .unwrap();
         assert_eq!(tool.status, ToolStatus::Skipped, "{name}");
     }
-    assert!(report.measurements.iter().all(|m| m.tool == "mobile-agent"));
+    assert!(report.measurements.iter().all(|m| m.tool == "mobipilot"));
 }
 
 /// `--flow` measures one reference flow again without the rest of a run: only
@@ -298,7 +294,7 @@ fn a_run_with_flow_times_only_that_flow_on_each_fixture() {
     let dir = common::scratch("run-one-flow");
     let bin = dir.join("bin");
     fs::create_dir_all(&bin).unwrap();
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let out = dir.join("report");
     let output = bench_run(
         &devices,
@@ -332,7 +328,7 @@ fn a_run_with_flow_times_only_that_flow_on_each_fixture() {
         .iter()
         .map(|m| (m.tool.as_str(), m.fixture, m.subject.to_string()))
         .collect();
-    let list = |fixture| ("mobile-agent", Some(fixture), "flow list-scroll".to_owned());
+    let list = |fixture| ("mobipilot", Some(fixture), "flow list-scroll".to_owned());
     assert_eq!(measured, [list(Fixture::SwiftUi), list(Fixture::Expo)]);
     let golden = flow::list_scroll(Fixture::Expo).golden;
     for m in &report.measurements {
@@ -364,7 +360,7 @@ fn a_run_with_primitive_measures_only_that_primitive_beside_the_named_flows() {
     let dir = common::scratch("run-one-primitive");
     let bin = dir.join("bin");
     fs::create_dir_all(&bin).unwrap();
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let out = dir.join("report");
     let output = bench_run(
         &devices,
@@ -400,7 +396,7 @@ fn a_run_with_primitive_measures_only_that_primitive_beside_the_named_flows() {
         .iter()
         .map(|m| (m.tool.as_str(), m.fixture, m.subject.to_string()))
         .collect();
-    let on = |fixture, subject: &str| ("mobile-agent", Some(fixture), subject.to_owned());
+    let on = |fixture, subject: &str| ("mobipilot", Some(fixture), subject.to_owned());
     assert_eq!(
         measured,
         [
@@ -447,14 +443,14 @@ fn executable(path: &Path, script: &str) {
 }
 
 /// Models the one Android device the tools share, in `tools`' directory: its
-/// UI automation role, which `mobile-agent`'s daemon, serving from `socket`,
+/// UI automation role, which `mobipilot`'s daemon, serving from `socket`,
 /// holds while it runs and agent-device's snapshot helper holds until its
 /// session is closed or its daemon stopped, and its input method, which
 /// agent-device switches to its own and a fake `adb` reads and sets.
 /// agent-device's input-method helper runs from its first session on, until
 /// `adb` force-stops it; `session state-dir` touches none of these. A
 /// baseline that finds the role held fails as Maestro's driver did on the
-/// emulator; `mobile-agent`, run through the returned wrapper around `cli`,
+/// emulator; `mobipilot`, run through the returned wrapper around `cli`,
 /// fails as its agent's attach does, and also when the input method is not
 /// the one the run found.
 fn shared_device(tools: &Tools, socket: &Path, cli: &Path) -> PathBuf {
@@ -473,7 +469,7 @@ fn shared_device(tools: &Tools, socket: &Path, cli: &Path) -> PathBuf {
 }}
 if [ "$tool $1" = "agent-device close" ]; then
   rm -f "$dir/agent-device.helper"
-  echo '{{"success":true,"data":{{"session":"mobile-agent-bench"}}}}'
+  echo '{{"success":true,"data":{{"session":"mobipilot-bench"}}}}'
   exit 0
 fi
 if [ "$tool $1" = "agent-device daemon" ]; then
@@ -485,7 +481,7 @@ if [ "$tool $1" = "agent-device session" ]; then
   echo "{{\"success\":true,\"data\":{{\"stateDir\":\"$dir/agent-device-state\"}}}}"
   exit 0
 fi
-if [ -S '{socket}' ]; then conflict "the mobile-agent daemon's agent holds it"; fi
+if [ -S '{socket}' ]; then conflict "the mobipilot daemon's agent holds it"; fi
 if [ "$tool" = agent-device ]; then
   touch "$dir/agent-device.helper" "$dir/agent-device.imehelper"
   echo '{AGENT_DEVICE_IME}' > "$dir/ime"
@@ -515,7 +511,7 @@ case "$args" in
 esac
 "#,
     );
-    let wrapper = tools.dir.join("mobile-agent");
+    let wrapper = tools.dir.join("mobipilot");
     executable(
         &wrapper,
         &format!(
@@ -544,7 +540,7 @@ exec '{cli}' "$@"
 
 /// The tools in the order the run has them drive `target`: each flow's golden
 /// check through every tool, then every series through every tool that
-/// measures it, `mobile-agent` first.
+/// measures it, `mobipilot` first.
 fn drivers(target: &Target, fixtures: &[Fixture], baselines: &[&str]) -> Vec<String> {
     let series = plan::series(target, fixtures);
     let mut order = Vec::new();
@@ -552,11 +548,11 @@ fn drivers(target: &Target, fixtures: &[Fixture], baselines: &[&str]) -> Vec<Str
         .iter()
         .filter(|s| matches!(s.subject, Subject::Flow(_)));
     for _ in flows {
-        order.push("mobile-agent");
+        order.push("mobipilot");
         order.extend(baselines);
     }
     for s in &series {
-        order.push("mobile-agent");
+        order.push("mobipilot");
         if let Subject::Flow(_) = s.subject {
             order.extend(baselines);
         }
@@ -564,7 +560,7 @@ fn drivers(target: &Target, fixtures: &[Fixture], baselines: &[&str]) -> Vec<Str
     order.into_iter().map(str::to_owned).collect()
 }
 
-/// Task 10.10: Android has one UI automation owner. `mobile-agent`'s daemon
+/// Task 10.10: Android has one UI automation owner. `mobipilot`'s daemon
 /// keeps its agent, and agent-device its snapshot helper, until told to let
 /// go, and agent-device leaves its input method selected; on the emulator
 /// Maestro's driver died because the agent held the role. The run hands the
@@ -581,7 +577,7 @@ fn a_run_hands_the_emulator_from_one_tool_to_the_next_between_series() {
     let wrapper = shared_device(
         &tools,
         &devices.dir.join("daemon.sock"),
-        &common::mobile_agent(),
+        &common::mobipilot(),
     );
     let out = tools.dir.join("report");
     let gates = relaxed_gates(&tools.dir);
@@ -673,10 +669,10 @@ fn a_run_hands_the_emulator_from_one_tool_to_the_next_between_series() {
         assert_eq!(handoff["error"], Value::Null, "{handoff}");
         assert_eq!(handoff["target"], "emulator-5590", "{handoff}");
         let (released, input_method) = match handoff["from"].as_str() {
-            Some("mobile-agent") => (json!("stopped the daemon"), Value::Null),
+            Some("mobipilot") => (json!("stopped the daemon"), Value::Null),
             Some("agent-device") => (
                 json!(
-                    "closed agent-device session mobile-agent-bench, stopped its daemon and \
+                    "closed agent-device session mobipilot-bench, stopped its daemon and \
                      force-stopped its input-method helper"
                 ),
                 json!(format!(
@@ -696,7 +692,7 @@ fn a_run_hands_the_emulator_from_one_tool_to_the_next_between_series() {
     assert_eq!(closes.len(), from_agent_device, "{closes:?}");
     assert_eq!(
         closes[0],
-        "close --json --platform android --serial emulator-5590 --session mobile-agent-bench"
+        "close --json --platform android --serial emulator-5590 --session mobipilot-bench"
     );
 
     // The emulator is left as the run found it.
@@ -722,9 +718,9 @@ fn refused(devices: &FakeDevices, args: &[&str]) -> (Option<i32>, String) {
 }
 
 #[test]
-fn a_target_mobile_agent_does_not_list_is_refused_naming_the_connected_ones() {
+fn a_target_mobipilot_does_not_list_is_refused_naming_the_connected_ones() {
     let devices = FakeDevices::new("android:emulator-5590");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let out = common::scratch("run-unknown-target").join("report");
     let (code, stderr) = refused(
         &devices,
@@ -740,7 +736,7 @@ fn a_target_mobile_agent_does_not_list_is_refused_naming_the_connected_ones() {
     assert_eq!(code, Some(2), "{stderr}");
     assert!(
         stderr.contains(
-            "no connected target is emulator-5592; mobile-agent devices lists emulator-5590 \
+            "no connected target is emulator-5592; mobipilot devices lists emulator-5590 \
              (android-emulator)"
         ),
         "{stderr}"
@@ -751,7 +747,7 @@ fn a_target_mobile_agent_does_not_list_is_refused_naming_the_connected_ones() {
 #[test]
 fn a_fixture_the_target_s_platform_lacks_is_refused() {
     let devices = FakeDevices::new("android:emulator-5590");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let (code, stderr) = refused(
         &devices,
         &[
@@ -776,7 +772,7 @@ fn a_fixture_the_target_s_platform_lacks_is_refused() {
 #[test]
 fn a_cli_that_is_not_there_is_refused() {
     let devices = FakeDevices::new("android:emulator-5590");
-    let missing = devices.dir.join("nowhere").join("mobile-agent");
+    let missing = devices.dir.join("nowhere").join("mobipilot");
     let (code, stderr) = refused(
         &devices,
         &[
@@ -796,7 +792,7 @@ fn a_cli_that_is_not_there_is_refused() {
 #[test]
 fn run_takes_targets_or_a_fake_script_but_not_both() {
     let run = |args: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"))
+        let output = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
             .arg("run")
             .args(args)
             .output()

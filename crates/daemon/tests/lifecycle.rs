@@ -243,17 +243,17 @@ fn a_target_still_stopping_after_5_s_is_named_in_the_shutdown_reply() {
 }
 
 /// Starts the daemon without `--socket-dir`, with `env` set and
-/// `MOBILE_AGENT_SOCKET_DIR`, `MOBILE_AGENT_DRIVERS`, `XDG_RUNTIME_DIR` and
+/// `MOBIPILOT_SOCKET_DIR`, `MOBIPILOT_DRIVERS`, `XDG_RUNTIME_DIR` and
 /// `HOME` cleared first, and waits for its socket at `expected`.
 fn serves_at(env: &[(&str, &Path)], expected: &Path) {
     let mut command = Command::new(support::BIN);
     support::clean_env(&mut command);
     command
-        .env_remove("MOBILE_AGENT_DRIVERS")
+        .env_remove("MOBIPILOT_DRIVERS")
         .env_remove("XDG_RUNTIME_DIR")
         .env_remove("HOME")
-        .env("MOBILE_AGENT_FAKE_TARGETS", "android")
-        .env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "60000")
+        .env("MOBIPILOT_FAKE_TARGETS", "android")
+        .env("MOBIPILOT_IDLE_TIMEOUT_MS", "60000")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -285,15 +285,15 @@ fn the_socket_lives_under_the_runtime_directory() {
     let explicit = TempDir::new();
     serves_at(
         &[("XDG_RUNTIME_DIR", runtime.path()), ("HOME", home.path())],
-        &runtime.path().join("mobile-agent").join(SOCKET),
+        &runtime.path().join("mobipilot").join(SOCKET),
     );
     serves_at(
         &[("HOME", home.path())],
-        &home.path().join(".mobile-agent").join(SOCKET),
+        &home.path().join(".mobipilot").join(SOCKET),
     );
     serves_at(
         &[
-            ("MOBILE_AGENT_SOCKET_DIR", explicit.path()),
+            ("MOBIPILOT_SOCKET_DIR", explicit.path()),
             ("XDG_RUNTIME_DIR", runtime.path()),
         ],
         &explicit.path().join(SOCKET),
@@ -311,7 +311,7 @@ fn an_overlong_socket_path_is_refused_with_a_hint() {
     assert!(!status.success());
     let stderr = daemon.stderr();
     assert!(stderr.contains("103"), "{stderr}");
-    assert!(stderr.contains("MOBILE_AGENT_SOCKET_DIR"), "{stderr}");
+    assert!(stderr.contains("MOBIPILOT_SOCKET_DIR"), "{stderr}");
 }
 
 #[test]

@@ -48,7 +48,7 @@ pub(crate) fn config(token: Option<&str>) -> AgentConfig {
             | Capabilities::SCREENSHOT
             | Capabilities::EVENTS
             | Capabilities::TEXT_SET,
-        agent: "mobile-agent-android 0.1.0".into(),
+        agent: "mobipilot-android 0.1.0".into(),
         token: token.map(str::to_owned),
         ..AgentConfig::default()
     }

@@ -165,10 +165,10 @@ fn a_flow_and_its_golden_read_and_write_their_documented_json() {
 
 #[test]
 fn maestro_runs_each_reference_flow_as_one_flow_file() {
-    let app = "dev.mobileagent.fixture.expo";
+    let app = "dev.mobipilot.fixture.expo";
     assert_eq!(
         maestro::flow_yaml(&flow::login(Fixture::Expo), app),
-        r#"appId: dev.mobileagent.fixture.expo
+        r#"appId: dev.mobipilot.fixture.expo
 ---
 - launchApp
 - tapOn:
@@ -186,7 +186,7 @@ fn maestro_runs_each_reference_flow_as_one_flow_file() {
     );
     assert_eq!(
         maestro::flow_yaml(&flow::list_scroll(Fixture::Expo), app),
-        r#"appId: dev.mobileagent.fixture.expo
+        r#"appId: dev.mobipilot.fixture.expo
 ---
 - launchApp
 - tapOn:
@@ -205,7 +205,7 @@ fn maestro_runs_each_reference_flow_as_one_flow_file() {
     );
     assert_eq!(
         maestro::flow_yaml(&flow::big_screen(Fixture::Expo), app),
-        r#"appId: dev.mobileagent.fixture.expo
+        r#"appId: dev.mobipilot.fixture.expo
 ---
 - launchApp
 - tapOn:
@@ -224,7 +224,7 @@ fn agent_device_runs_each_reference_flow_as_one_batch() {
     };
     let by_id = |id: &str| json!({"kind": "selector", "selector": format!("id=\"{id}\"")});
     let open = json!({"command": "open", "input": {
-        "app": "dev.mobileagent.fixture.compose", "platform": "android", "relaunch": true
+        "app": "dev.mobipilot.fixture.compose", "platform": "android", "relaunch": true
     }});
     assert_eq!(
         steps(&flow::login(Fixture::Compose)),
@@ -262,7 +262,7 @@ fn agent_device_runs_each_reference_flow_as_one_batch() {
 /// reference flows of every fixture, measuring `series` for 300 ms each.
 fn fake(series: &[(&str, Fixture, &str)]) -> FakeAdapter {
     FakeAdapter::new(FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![

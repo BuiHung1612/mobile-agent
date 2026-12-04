@@ -8,21 +8,21 @@ use clap::builder::BoolishValueParser;
 use clap::{ArgAction, Args, Parser, Subcommand};
 
 const EXAMPLES: &str = "\
-Run 'mobile-agent help agent' for a compact guide to put in an agent's prompt.
+Run 'mobipilot help agent' for a compact guide to put in an agent's prompt.
 
 Examples:
-  mobile-agent devices
-  mobile-agent open dev.mobileagent.fixture.expo
-  mobile-agent snapshot -i
-  mobile-agent click @e3
-  mobile-agent wait --settle
-  mobile-agent --json snapshot -i";
+  mobipilot devices
+  mobipilot open dev.mobipilot.fixture.expo
+  mobipilot snapshot -i
+  mobipilot click @e3
+  mobipilot wait --settle
+  mobipilot --json snapshot -i";
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "mobile-agent",
+    name = "mobipilot",
     // The release and the commit, from build.rs.
-    version = env!("MOBILE_AGENT_VERSION"),
+    version = env!("MOBIPILOT_VERSION"),
     about = "Drive Android devices, emulators and iOS Simulators through a live UI mirror, with agent-browser's grammar.",
     disable_help_subcommand = true,
     after_help = EXAMPLES
@@ -38,7 +38,7 @@ pub struct Cli {
 #[derive(Args, Debug, Clone, Default)]
 pub struct Global {
     /// Print one JSON object: {success, data, error}, plus code and warning when set
-    #[arg(long, global = true, help_heading = "Global Options", env = "MOBILE_AGENT_JSON", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
+    #[arg(long, global = true, help_heading = "Global Options", env = "MOBIPILOT_JSON", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub json: bool,
 
     /// Session whose target claims and refs the command uses [default: default]
@@ -46,13 +46,13 @@ pub struct Global {
         long,
         global = true,
         help_heading = "Global Options",
-        env = "MOBILE_AGENT_SESSION",
+        env = "MOBIPILOT_SESSION",
         value_name = "NAME"
     )]
     pub session: Option<String>,
 
     /// The target's platform: ios or android
-    #[arg(long, global = true, help_heading = "Global Options", env = "MOBILE_AGENT_PLATFORM", value_name = "PLATFORM", value_parser = ["ios", "android"], ignore_case = true)]
+    #[arg(long, global = true, help_heading = "Global Options", env = "MOBIPILOT_PLATFORM", value_name = "PLATFORM", value_parser = ["ios", "android"], ignore_case = true)]
     pub platform: Option<String>,
 
     /// The target: a Simulator UDID or adb serial as devices lists it, or a target's name
@@ -60,13 +60,13 @@ pub struct Global {
         long,
         global = true,
         help_heading = "Global Options",
-        env = "MOBILE_AGENT_DEVICE",
+        env = "MOBIPILOT_DEVICE",
         value_name = "ID"
     )]
     pub device: Option<String>,
 
     /// Take the target over from the session that holds it
-    #[arg(long, global = true, help_heading = "Global Options", env = "MOBILE_AGENT_FORCE", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
+    #[arg(long, global = true, help_heading = "Global Options", env = "MOBIPILOT_FORCE", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub force: bool,
 
     /// Timeout of waiting commands that name none and whose session set none, in ms [default: 10000]
@@ -74,17 +74,17 @@ pub struct Global {
         long,
         global = true,
         help_heading = "Global Options",
-        env = "MOBILE_AGENT_DEFAULT_TIMEOUT",
+        env = "MOBIPILOT_DEFAULT_TIMEOUT",
         value_name = "MS"
     )]
     pub default_timeout: Option<u64>,
 
-    /// Read settings from this file alone, instead of ~/.mobile-agent/config.json overlaid by ./mobile-agent.json
+    /// Read settings from this file alone, instead of ~/.mobipilot/config.json overlaid by ./mobipilot.json
     #[arg(
         long,
         global = true,
         help_heading = "Global Options",
-        env = "MOBILE_AGENT_CONFIG",
+        env = "MOBIPILOT_CONFIG",
         value_name = "PATH"
     )]
     pub config: Option<PathBuf>,
@@ -94,31 +94,31 @@ pub struct Global {
         long,
         global = true,
         help_heading = "Global Options",
-        env = "MOBILE_AGENT_IDLE_TIMEOUT_MS",
+        env = "MOBIPILOT_IDLE_TIMEOUT_MS",
         value_name = "TIME"
     )]
     pub idle_timeout: Option<String>,
 
     /// Whether a daemon this command starts sends taps, swipes and frames on Android emulators through the emulator's gRPC controller when it answers (auto) or through the agent, as on a device (off) [default: auto]
-    #[arg(long, global = true, help_heading = "Global Options", env = "MOBILE_AGENT_EMULATOR_CONTROLLER", value_name = "MODE", value_parser = ["auto", "off"], ignore_case = true)]
+    #[arg(long, global = true, help_heading = "Global Options", env = "MOBIPILOT_EMULATOR_CONTROLLER", value_name = "MODE", value_parser = ["auto", "off"], ignore_case = true)]
     pub emulator_controller: Option<String>,
 
-    /// Directory of the daemon's socket [default: $XDG_RUNTIME_DIR/mobile-agent, else ~/.mobile-agent]
+    /// Directory of the daemon's socket [default: $XDG_RUNTIME_DIR/mobipilot, else ~/.mobipilot]
     #[arg(
         long,
         global = true,
         help_heading = "Global Options",
-        env = "MOBILE_AGENT_SOCKET_DIR",
+        env = "MOBIPILOT_SOCKET_DIR",
         value_name = "DIR"
     )]
     pub socket_dir: Option<PathBuf>,
 
-    /// The daemon executable [default: mobile-agent-daemon beside this executable]
+    /// The daemon executable [default: mobipilot-daemon beside this executable]
     #[arg(
         long,
         global = true,
         help_heading = "Global Options",
-        env = "MOBILE_AGENT_DAEMON_BIN",
+        env = "MOBIPILOT_DAEMON_BIN",
         value_name = "PATH",
         hide = true
     )]
@@ -130,9 +130,9 @@ pub enum Command {
     /// List connected devices, emulators and Simulators
     #[command(after_help = "\
 Examples:
-  mobile-agent devices
-  mobile-agent devices --platform ios
-  mobile-agent --json devices")]
+  mobipilot devices
+  mobipilot devices --platform ios
+  mobipilot --json devices")]
     Devices,
 
     /// Launch an app and claim its target for this session
@@ -145,10 +145,10 @@ home screen, is launched again; one still not in front fails with
 not_in_front, naming what is in front.
 
 Examples:
-  mobile-agent open dev.mobileagent.fixture.expo
-  mobile-agent open com.example.app --relaunch
-  mobile-agent open com.example.app --env FIXTURE_INITIAL_TAB=list
-  mobile-agent --device emulator-5554 open com.example.app")]
+  mobipilot open dev.mobipilot.fixture.expo
+  mobipilot open com.example.app --relaunch
+  mobipilot open com.example.app --env FIXTURE_INITIAL_TAB=list
+  mobipilot --device emulator-5554 open com.example.app")]
     Open(OpenArgs),
 
     /// Open a URL, a deep link, in the target and list the screen it leads to
@@ -163,9 +163,9 @@ app handles fails with no_handler; a string that is no URL, with
 invalid_argument. The app in front becomes the session's app, as after open.
 
 Examples:
-  mobile-agent link myapp://orders
-  mobile-agent link https://example.com/item/7 --app com.example.app
-  mobile-agent --platform ios link myapp://tabs/shop --no-confirm")]
+  mobipilot link myapp://orders
+  mobipilot link https://example.com/item/7 --app com.example.app
+  mobipilot --platform ios link myapp://tabs/shop --no-confirm")]
     Link(LinkArgs),
 
     /// Stop the app this session opened and release the target
@@ -174,9 +174,9 @@ With --keep the target is released and the app keeps running, so the next
 session finds it as this one left it.
 
 Examples:
-  mobile-agent close
-  mobile-agent close --keep
-  mobile-agent --session alice close")]
+  mobipilot close
+  mobipilot close --keep
+  mobipilot --session alice close")]
     Close(CloseArgs),
 
     /// End this session's command in flight, such as a wait another shell left running
@@ -187,8 +187,8 @@ whose tap went in completes. cancel replies once the command has ended,
 naming it, and says when nothing was in flight.
 
 Examples:
-  mobile-agent cancel
-  mobile-agent --session alice cancel")]
+  mobipilot cancel
+  mobipilot --session alice cancel")]
     Cancel,
 
     /// List the screen's elements, one per line with role, name and ref
@@ -197,13 +197,13 @@ Lines read - role \"name\" [attributes, ref=eN]: value. Act on the refs, then
 take a new snapshot: a ref stays valid while its element stays on screen.
 
 Examples:
-  mobile-agent snapshot -i
-  mobile-agent snapshot
-  mobile-agent snapshot -d 2
-  mobile-agent snapshot -i --delta
-  mobile-agent snapshot -i --since last
-  mobile-agent snapshot --grep '[0-9]+[.][0-9]{2}' --max-lines 20
-  mobile-agent --json snapshot -i")]
+  mobipilot snapshot -i
+  mobipilot snapshot
+  mobipilot snapshot -d 2
+  mobipilot snapshot -i --delta
+  mobipilot snapshot -i --since last
+  mobipilot snapshot --grep '[0-9]+[.][0-9]{2}' --max-lines 20
+  mobipilot --json snapshot -i")]
     Snapshot(SnapshotArgs),
 
     /// Tap an element (a ref such as @e3, or a selector) or a point in device points
@@ -222,12 +222,12 @@ gone) it settles again for 400 ms of quiet and lists the whole screen, so no
 snapshot -i is needed; --no-delta leaves it out.
 
 Examples:
-  mobile-agent click @e3
-  mobile-agent tap @e3
-  mobile-agent click '#login-submit'
-  mobile-agent click 'text=Sign in'
-  mobile-agent click 204 120
-  mobile-agent click @e7 --hold 800"
+  mobipilot click @e3
+  mobipilot tap @e3
+  mobipilot click '#login-submit'
+  mobipilot click 'text=Sign in'
+  mobipilot click 204 120
+  mobipilot click @e7 --hold 800"
     )]
     Click(ClickArgs),
 
@@ -240,9 +240,9 @@ length. A field that still holds other text fails with text_mismatch,
 naming what it holds.
 
 Examples:
-  mobile-agent fill @e2 agent
-  mobile-agent fill '#login-password' hunter2
-  mobile-agent fill @e2 ''")]
+  mobipilot fill @e2 agent
+  mobipilot fill '#login-password' hunter2
+  mobipilot fill @e2 ''")]
     Fill(FillArgs),
 
     /// Type text as key events into an element, or into the focused field
@@ -250,8 +250,8 @@ Examples:
 Unlike fill, type keeps the field's text and adds to it.
 
 Examples:
-  mobile-agent type @e2 ' smith'
-  mobile-agent type 'hello world'")]
+  mobipilot type @e2 ' smith'
+  mobipilot type 'hello world'")]
     Type(TypeArgs),
 
     /// Press a key such as Enter, Back, Home or Control+a
@@ -264,10 +264,10 @@ VolumeUp, VolumeDown, Power, F1 to F12, a letter or digit, modifiers joined with
 (Shift, Control, Alt, Meta), or a platform key code of two digits or more.
 
 Examples:
-  mobile-agent press Enter
-  mobile-agent press Back
-  mobile-agent key Home
-  mobile-agent press Control+a"
+  mobipilot press Enter
+  mobipilot press Back
+  mobipilot key Home
+  mobipilot press Control+a"
     )]
     Press(PressArgs),
 
@@ -276,9 +276,9 @@ Examples:
 The direction is the finger's: swipe up moves the content up and shows what is below.
 
 Examples:
-  mobile-agent swipe up
-  mobile-agent swipe left 200
-  mobile-agent swipe 200 700 200 200 --duration 500")]
+  mobipilot swipe up
+  mobipilot swipe left 200
+  mobipilot swipe 200 700 200 200 --duration 500")]
     Swipe(SwipeArgs),
 
     /// Scroll the content up, down, left or right, or until an element is in view
@@ -305,24 +305,24 @@ or no stroke along its axis brings more of the element in, and waits at most
 --timeout.
 
 Examples:
-  mobile-agent scroll
-  mobile-agent scroll down 600
-  mobile-agent scroll up 300 -s @e7
-  mobile-agent scroll down 600 --until '#row-150'")]
+  mobipilot scroll
+  mobipilot scroll down 600
+  mobipilot scroll up 300 -s @e7
+  mobipilot scroll down 600 --until '#row-150'")]
     Scroll(ScrollArgs),
 
     /// Save the latest frame as a JPEG
     #[command(after_help = "\
 Examples:
-  mobile-agent screenshot
-  mobile-agent screenshot login.jpg
-  mobile-agent screenshot --max-dimension 600 --quality 70")]
+  mobipilot screenshot
+  mobipilot screenshot login.jpg
+  mobipilot screenshot --max-dimension 600 --quality 70")]
     Screenshot(ScreenshotArgs),
 
     /// Wait for an element, for text, for some milliseconds, for the screen to settle or to change
     #[command(after_help = "\
 Element, text and change waits end at --timeout: the session's default
-(set timeout), else MOBILE_AGENT_DEFAULT_TIMEOUT or the config's
+(set timeout), else MOBIPILOT_DEFAULT_TIMEOUT or the config's
 defaultTimeout, else 10000 ms. wait --settle ends once neither the tree nor
 the frames change for the quiet window, or at --timeout, default 3000 ms;
 within a second of this session's last click, fill, type, press, swipe or
@@ -347,31 +347,31 @@ a frame change ends it too, for a canvas, a map or a screen the tree does
 not describe.
 
 Examples:
-  mobile-agent wait --settle
-  mobile-agent wait --settle --strict
-  mobile-agent wait --change
-  mobile-agent wait --change --frames
-  mobile-agent wait @e5
-  mobile-agent wait '#spinner' --state hidden
-  mobile-agent wait --text 'Welcome' --timeout 5000
-  mobile-agent wait --text 'Loading' --gone
-  mobile-agent wait 500")]
+  mobipilot wait --settle
+  mobipilot wait --settle --strict
+  mobipilot wait --change
+  mobipilot wait --change --frames
+  mobipilot wait @e5
+  mobipilot wait '#spinner' --state hidden
+  mobipilot wait --text 'Welcome' --timeout 5000
+  mobipilot wait --text 'Loading' --gone
+  mobipilot wait 500")]
     Wait(WaitArgs),
 
     /// Read an element's text, value or bounds
     #[command(after_help = "\
 Examples:
-  mobile-agent get text @e5
-  mobile-agent get value '#login-username'
-  mobile-agent get box @e3")]
+  mobipilot get text @e5
+  mobipilot get value '#login-username'
+  mobipilot get box @e3")]
     Get(GetArgs),
 
     /// Compare the screen with this session's last snapshot
     #[command(after_help = "\
 Examples:
-  mobile-agent snapshot -i
-  mobile-agent click @e3
-  mobile-agent diff snapshot")]
+  mobipilot snapshot -i
+  mobipilot click @e3
+  mobipilot diff snapshot")]
     Diff(DiffArgs),
 
     /// Run several commands in order, from quoted arguments or a JSON array on stdin
@@ -383,51 +383,51 @@ fails it with expectation_failed, the screen as it is in the message, and
 stops the batch, with or without --bail.
 
 Examples:
-  mobile-agent batch 'snapshot -i' 'click @e3' 'wait --settle'
-  mobile-agent batch --bail 'open com.example.app' 'fill #user agent' 'press Enter'
-  mobile-agent batch 'click @e3 --expect Cart' 'click @e9 --expect-gone Cart' 'snapshot -i'
-  echo '[[\"snapshot\", \"-i\"], [\"click\", \"@e2\"]]' | mobile-agent --json batch")]
+  mobipilot batch 'snapshot -i' 'click @e3' 'wait --settle'
+  mobipilot batch --bail 'open com.example.app' 'fill #user agent' 'press Enter'
+  mobipilot batch 'click @e3 --expect Cart' 'click @e9 --expect-gone Cart' 'snapshot -i'
+  echo '[[\"snapshot\", \"-i\"], [\"click\", \"@e2\"]]' | mobipilot --json batch")]
     Batch(BatchArgs),
 
     /// Report the daemon, its targets and its sessions
     #[command(after_help = "\
 Examples:
-  mobile-agent status
-  mobile-agent --json status")]
+  mobipilot status
+  mobipilot --json status")]
     Status,
 
     /// Change a setting of this session
     #[command(after_help = "\
 Examples:
-  mobile-agent set timeout 5000
-  mobile-agent --session alice set timeout 20000")]
+  mobipilot set timeout 5000
+  mobipilot --session alice set timeout 20000")]
     Set(SetArgs),
 
     /// Check the toolchains, the adb server, emulators and the daemon
     #[command(after_help = "\
 Prints a line per check (ok, warn, fail or skip) with a hint where something
 can be done, then the Xcode compatibility table the Simulator driver supplies.
-The checks of a device driver that MOBILE_AGENT_DRIVERS leaves out ask the host
+The checks of a device driver that MOBIPILOT_DRIVERS leaves out ask the host
 nothing and are skipped as not consulted: with simulator alone, no adb runs.
 Exits with status 1 when a check fails; warnings do not fail it.
 
 Examples:
-  mobile-agent doctor
-  mobile-agent --json doctor")]
+  mobipilot doctor
+  mobipilot --json doctor")]
     Doctor,
 
     /// Stop the daemon; the next command starts a new one
     #[command(after_help = "\
 Examples:
-  mobile-agent shutdown")]
+  mobipilot shutdown")]
     Shutdown,
 
     /// Print help for a command, or 'help agent' for the guide for agents
     #[command(after_help = "\
 Examples:
-  mobile-agent help agent
-  mobile-agent help snapshot
-  mobile-agent help get text")]
+  mobipilot help agent
+  mobipilot help snapshot
+  mobipilot help get text")]
     Help(HelpArgs),
 }
 
@@ -435,7 +435,7 @@ Examples:
 #[derive(Args, Debug, Clone, Default)]
 pub struct After {
     /// Answer with the action's line alone, without the screen's delta once it has settled (for a wait on an element or text, without the listing)
-    #[arg(long, env = "MOBILE_AGENT_NO_DELTA", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
+    #[arg(long, env = "MOBIPILOT_NO_DELTA", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub no_delta: bool,
     /// Once the screen settled, wait for an element showing this text, up to the default timeout (3000 ms); else fail with expectation_failed and the screen, stopping a batch
     #[arg(long, value_name = "TEXT")]
@@ -508,7 +508,7 @@ pub struct SnapshotArgs {
 }
 
 /// The help of a selector's timeout.
-const SELECTOR_TIMEOUT: &str = "Longest wait for a selector's element, in ms [default: the session's, else MOBILE_AGENT_DEFAULT_TIMEOUT, else 10000]";
+const SELECTOR_TIMEOUT: &str = "Longest wait for a selector's element, in ms [default: the session's, else MOBIPILOT_DEFAULT_TIMEOUT, else 10000]";
 
 #[derive(Args, Debug)]
 pub struct ClickArgs {
@@ -617,7 +617,7 @@ pub struct WaitArgs {
     /// The quiet window of --settle, in ms [default: 200]
     #[arg(long, value_name = "MS", requires = "settle")]
     pub quiet: Option<u64>,
-    /// Settle on tree changes alone, ignoring frames (for video); MOBILE_AGENT_SETTLE_TREE_ONLY=1 does it for every settle, an action's included
+    /// Settle on tree changes alone, ignoring frames (for video); MOBIPILOT_SETTLE_TREE_ONLY=1 does it for every settle, an action's included
     #[arg(long, requires = "settle")]
     pub tree_only: bool,
     /// With --settle, fail with settle_timeout when the screen did not settle by --timeout, rather than succeed with settled false and a warning
@@ -629,7 +629,7 @@ pub struct WaitArgs {
     /// With --change, end the wait at a frame change too, for a canvas, a map or a screen the tree does not describe
     #[arg(long, requires = "change")]
     pub frames: bool,
-    /// Longest wait, in ms [default: the session's, else MOBILE_AGENT_DEFAULT_TIMEOUT, else 10000; with --settle 3000]
+    /// Longest wait, in ms [default: the session's, else MOBIPILOT_DEFAULT_TIMEOUT, else 10000; with --settle 3000]
     #[arg(long, value_name = "MS")]
     pub timeout: Option<u64>,
     #[command(flatten)]
@@ -647,23 +647,23 @@ pub enum GetWhat {
     /// An element's value, else its name
     #[command(after_help = "\
 Examples:
-  mobile-agent get text @e5
-  mobile-agent get text '#login-status'")]
+  mobipilot get text @e5
+  mobipilot get text '#login-status'")]
     Text(ElementArg),
     /// A field's value
     #[command(after_help = "\
 Examples:
-  mobile-agent get value @e2")]
+  mobipilot get value @e2")]
     Value(ElementArg),
     /// An element's bounds in device points: x, y, width and height
     #[command(after_help = "\
 Examples:
-  mobile-agent get box @e3")]
+  mobipilot get box @e3")]
     Box(ElementArg),
     /// The text of the page Safari shows on a Simulator, with its address and title
     #[command(after_help = "\
 Examples:
-  mobile-agent get page")]
+  mobipilot get page")]
     Page,
 }
 
@@ -686,8 +686,8 @@ pub enum DiffWhat {
     /// Compare the screen with this session's last snapshot, element by element
     #[command(after_help = "\
 Examples:
-  mobile-agent diff snapshot
-  mobile-agent --json diff snapshot")]
+  mobipilot diff snapshot
+  mobipilot --json diff snapshot")]
     Snapshot(DiffSnapshotArgs),
 }
 
@@ -722,7 +722,7 @@ pub enum SetWhat {
     /// The default timeout of this session's waiting commands, in ms, at most 600000
     #[command(after_help = "\
 Examples:
-  mobile-agent set timeout 5000")]
+  mobipilot set timeout 5000")]
     Timeout {
         /// Milliseconds
         ms: u64,

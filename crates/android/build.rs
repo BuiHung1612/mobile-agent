@@ -5,7 +5,7 @@
 //!
 //! Lookup order:
 //!
-//! 1. `MOBILE_AGENT_EMULATOR_PROTO`, the path of the proto file;
+//! 1. `MOBIPILOT_EMULATOR_PROTO`, the path of the proto file;
 //! 2. `$ANDROID_HOME/emulator/lib/emulator_controller.proto`;
 //! 3. the same under `$ANDROID_SDK_ROOT`;
 //! 4. the same under the SDK's default location: `~/Library/Android/sdk` on
@@ -22,7 +22,7 @@
 use std::env;
 use std::path::PathBuf;
 
-const PROTO_VAR: &str = "MOBILE_AGENT_EMULATOR_PROTO";
+const PROTO_VAR: &str = "MOBIPILOT_EMULATOR_PROTO";
 const IN_SDK: &str = "emulator/lib/emulator_controller.proto";
 
 /// Where the SDK's copy may be, in lookup order.
@@ -91,7 +91,7 @@ fn main() {
     let proto = locate_proto();
     println!("cargo:rerun-if-changed={}", proto.display());
     println!(
-        "cargo:rustc-env=MOBILE_AGENT_EMULATOR_PROTO_SOURCE={}",
+        "cargo:rustc-env=MOBIPILOT_EMULATOR_PROTO_SOURCE={}",
         proto.display()
     );
     let proto_dir = proto

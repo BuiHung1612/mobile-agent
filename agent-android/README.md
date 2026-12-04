@@ -18,7 +18,7 @@ agent-android/
   codec-test/              the Kotlin side of that cross-check
   unit-test/               checks of agent code that calls no platform API, on the host JVM
   host-tests/              Rust tests that drive the agent on a device (own Cargo workspace)
-  src/dev/mobileagent/agent/
+  src/dev/mobipilot/agent/
     Main.kt                entry point that app_process calls, options
     Server.kt              abstract-socket server, peer check, request dispatch
     Session.kt             one host connection: handshake, requests, deadlines, events, liveness
@@ -31,7 +31,7 @@ agent-android/
       CborReader.kt        strict CBOR reader
       Frames.kt            32-bit length-prefixed framing
   out/   (git-ignored)     gen/BuildConfig.kt, classes/, dex/classes.dex, d8.log
-  dist/  (git-ignored)     mobile-agent-android.jar
+  dist/  (git-ignored)     mobipilot-android.jar
 ```
 
 The codec under `codec/` is shared with `codec-test.sh`, which checks that it
@@ -54,7 +54,7 @@ each on the host JVM; `just codec-test` runs it with `--host-only`.
 `./build.sh` runs four steps:
 
 1. **Version constant.** `VERSION` must hold one semantic version. It becomes
-   `const val VERSION` in the generated `out/gen/dev/mobileagent/agent/BuildConfig.kt`.
+   `const val VERSION` in the generated `out/gen/dev/mobipilot/agent/BuildConfig.kt`.
 2. **Compile.**
    `kotlinc -jvm-target 17 -no-jdk -no-reflect -Werror -classpath $ANDROID_HOME/platforms/android-36/android.jar -d out/classes <sources>`.
    `-no-jdk` takes the host JDK off the compile classpath, which leaves
@@ -77,14 +77,14 @@ each on the host JVM; `just codec-test` runs it with `--host-only`.
    path. The build fails if the output is more than one dex file. `SHRINK=0
    ./build.sh` dexes everything unshrunk with `d8 --release` instead.
 4. **Package.** `jar --create --no-manifest` makes `classes.dex` the only member
-   of `dist/mobile-agent-android.jar`. `app_process` accepts that jar on
+   of `dist/mobipilot-android.jar`. `app_process` accepts that jar on
    `CLASSPATH`.
 
 Progress goes to stderr. The last two lines on stdout are the jar path and the
 dex size:
 
 ```
-/…/agent-android/dist/mobile-agent-android.jar
+/…/agent-android/dist/mobipilot-android.jar
 classes.dex 126288 bytes
 ```
 
@@ -111,8 +111,8 @@ D8 9.4.14 reports nothing for the same input.
 ## Launching with app_process
 
 ```sh
-adb push dist/mobile-agent-android.jar /data/local/tmp/mobile-agent-android.jar
-adb shell CLASSPATH=/data/local/tmp/mobile-agent-android.jar app_process /data/local/tmp dev.mobileagent.agent.Main --version
+adb push dist/mobipilot-android.jar /data/local/tmp/mobipilot-android.jar
+adb shell CLASSPATH=/data/local/tmp/mobipilot-android.jar app_process /data/local/tmp dev.mobipilot.agent.Main --version
 ```
 
 `app_process` is the platform's launcher for Java programs; the device's own
@@ -130,8 +130,8 @@ platform code has started non-daemon threads.
 ## Banner contract
 
 - `--version`, or no arguments: prints exactly one line to stdout and exits 0.
-  The line is `mobile-agent-android <version> protocol=<n>`, for example
-  `mobile-agent-android 0.4.3 protocol=1`. `<version>` is the content of
+  The line is `mobipilot-android <version> protocol=<n>`, for example
+  `mobipilot-android 0.4.3 protocol=1`. `<version>` is the content of
   `VERSION`. `<n>` is the codec's `Protocol.VERSION`, the revision of the
   host-agent wire protocol, currently 1.
 - `serve` without `--socket NAME`, or with an unknown option: prints a usage
@@ -145,7 +145,7 @@ the exit status separately, so the host can check all three.
 ## Versions
 
 `VERSION` holds the agent's version. `build.sh` compiles it into the banner
-and the hello (`mobile-agent-android <VERSION>`); `test.sh` and the host
+and the hello (`mobipilot-android <VERSION>`); `test.sh` and the host
 tests read it from the file and name no version of their own; the driver
 compiles it in as the version it deploys (`AGENT_VERSION` in
 `crates/android`). The version is not what tells two builds apart: the
@@ -171,8 +171,8 @@ builds have in common:
 ## Serving the protocol
 
 ```sh
-adb shell MOBILE_AGENT_TOKEN=<token> CLASSPATH=/data/local/tmp/mobile-agent-android.jar \
-  app_process / dev.mobileagent.agent.Main serve --socket <name>
+adb shell MOBIPILOT_TOKEN=<token> CLASSPATH=/data/local/tmp/mobipilot-android.jar \
+  app_process / dev.mobipilot.agent.Main serve --socket <name>
 ```
 
 - **Socket.** The agent listens on the abstract Unix socket `<name>`, which
@@ -180,7 +180,7 @@ adb shell MOBILE_AGENT_TOKEN=<token> CLASSPATH=/data/local/tmp/mobile-agent-andr
   adb server service `localabstract:<name>` after `host:transport:<serial>`
   (design D3), so no forward rule exists. Once listening the agent prints
   `ready socket=<name> pid=<pid> uid=<uid> protocol=1 capabilities=0x<bits>`
-  on stdout, and `ps` lists it as `mobile-agent <name>`.
+  on stdout, and `ps` lists it as `mobipilot <name>`.
 - **UI automation.** Before listening the agent takes the UI automation role
   as `uiautomator` does (design D2): a reflective `UiAutomationConnection`
   handed to the hidden `UiAutomation(Looper, IUiAutomationConnection)`
@@ -196,7 +196,7 @@ adb shell MOBILE_AGENT_TOKEN=<token> CLASSPATH=/data/local/tmp/mobile-agent-andr
   which names only a binder proxy), the agent retries for 2 s, so a
   short-lived holder such as `uiautomator dump` passes. Then it infers the
   likely holder from `ps -A` (where `app_process` programs show the names they
-  gave themselves: `uiautomator`, `mobile-agent <socket>`, `am instrument`,
+  gave themselves: `uiautomator`, `mobipilot <socket>`, `am instrument`,
   and the servers of Appium, openatx, Maestro and agent-device) and from the
   running instrumentations in `dumpsys activity processes`, prints
   `conflict pid=<pid> holder=<name> holder_pid=<pid> message=<text>` naming
@@ -213,12 +213,12 @@ adb shell MOBILE_AGENT_TOKEN=<token> CLASSPATH=/data/local/tmp/mobile-agent-andr
 - **Peer check.** Every connection's `SO_PEERCRED` uid must be 2000, the uid
   adbd and `adb shell` run as, or the agent's own uid; any other peer is
   closed before a byte is sent and logged as `refused peer uid=<uid> pid=<pid>`.
-- **Token.** `MOBILE_AGENT_TOKEN` in the environment is the per-launch token.
+- **Token.** `MOBIPILOT_TOKEN` in the environment is the per-launch token.
   It stays out of the process listing and travels in the hello, where the
   host's session refuses a token other than the one it started the agent with
   (`token_mismatch`).
 - **Handshake.** The agent speaks first: its hello offers versions `[1]`, its
-  capabilities, a 16 MiB frame limit and `mobile-agent-android <VERSION>`.
+  capabilities, a 16 MiB frame limit and `mobipilot-android <VERSION>`.
   It advertises tree reads, input injection, screenshots, change events,
   direct text setting and bounds probes, but not frame streaming, which the
   emulator's controller serves (design D7). A hidden member this build
@@ -287,7 +287,7 @@ adb shell MOBILE_AGENT_TOKEN=<token> CLASSPATH=/data/local/tmp/mobile-agent-andr
   its window's `emits_events` is absent unless the walk met Compose; and a
   collection that lost it reports no items in view. The read itself does
   not fail. The first failure, with its stack trace, and the retry's
-  outcome are logged at debug level under the logcat tag `mobile-agent`,
+  outcome are logged at debug level under the logcat tag `mobipilot`,
   and so, once per read, is the first child skipped because the retries
   are spent.
 - **A tree that changes under a walk** (task 10.9). A child that goes away
@@ -510,7 +510,7 @@ adb shell MOBILE_AGENT_TOKEN=<token> CLASSPATH=/data/local/tmp/mobile-agent-andr
   events announce them and the next read follows.
 - **Test hooks** (`TestHooks.kt`). `--test-hooks` arms faults for the host
   tests from the environment; without the flag the environment arms nothing.
-  `MOBILE_AGENT_TEST_GET_CHILD_NPE=<times>:<resource id>` makes `getChild`
+  `MOBIPILOT_TEST_GET_CHILD_NPE=<times>:<resource id>` makes `getChild`
   in a tree read throw, in place of the child with that resource id and
   `<times>` times in all, the `NullPointerException` that the accessibility
   client's integrity check throws on a debuggable build; a resource id ending
@@ -518,13 +518,13 @@ adb shell MOBILE_AGENT_TOKEN=<token> CLASSPATH=/data/local/tmp/mobile-agent-andr
   what precedes it. The exception has the platform's message and top frames,
   and each throw prints `test-hook get_child_npe id=<resource id>
   index=<child index> left=<n>`.
-  `MOBILE_AGENT_TEST_PAUSE_AT_CHILD=<nth>:<ms>:<resource id>` makes the walk
+  `MOBIPILOT_TEST_PAUSE_AT_CHILD=<nth>:<ms>:<resource id>` makes the walk
   wait `<ms>` ms before it takes the child with that resource id, the
   `<nth>` time `getChild` returns it, or until the read is abandoned, so a
   test can change the screen under a walk; it prints `test-hook pause
   id=<resource id> index=<child index> ms=<ms>` as the wait starts and
   `test-hook resume id=<resource id> waited_ms=<n> abandoned=<true|false>`
-  as it ends. `MOBILE_AGENT_TEST_GET_CHILD_AS_RELEASE=1` makes `getChild`
+  as it ends. `MOBIPILOT_TEST_GET_CHILD_AS_RELEASE=1` makes `getChild`
   return null where the platform's call throws, as a release build does.
   A malformed value is a usage error (exit 2).
 
@@ -533,7 +533,7 @@ adb shell MOBILE_AGENT_TOKEN=<token> CLASSPATH=/data/local/tmp/mobile-agent-andr
 | Measure | Shrunk (R8, shipped) | Unshrunk (`SHRINK=0`, d8) |
 | --- | --- | --- |
 | `classes.dex` | 137,972 bytes | 2,447,280 bytes |
-| `mobile-agent-android.jar` (deflated) | 70,708 bytes | 734,022 bytes |
+| `mobipilot-android.jar` (deflated) | 70,708 bytes | 734,022 bytes |
 | Dex contents | 167 classes, 813 method references | 1,237 classes, 13,434 method references |
 | Toolchain | Kotlin 2.4.20, R8 and D8 from build-tools 37.0.0, `--release --min-api 26` | the same |
 
@@ -559,12 +559,12 @@ a 30-second timeout on the device. The test checks:
 - the version in the banner is the content of `VERSION`, checked on its own
   first, so that a jar built from another `VERSION` fails naming both; the
   script names no version itself;
-- the banner equals `mobile-agent-android <VERSION> protocol=<n>` exactly,
+- the banner equals `mobipilot-android <VERSION> protocol=<n>` exactly,
   where `<n>` is read from the codec's `Protocol.VERSION`;
 - the exit statuses are 0, 0 and 2;
 - the unknown argument produces `unknown argument` on stderr;
 - `serve` without a socket name prints a usage line and exits 2;
-- no process with `dev.mobileagent.agent.Main` in its command line is left
+- no process with `dev.mobipilot.agent.Main` in its command line is left
   running.
 
 It removes the pushed jar on exit and stops at the first mismatch with a
@@ -580,7 +580,7 @@ adb server service stream and drive `protocol::session::HostSession`:
 ```sh
 ./build.sh
 cd host-tests
-MOBILE_AGENT_ANDROID_SERIAL=emulator-5554 cargo test -- --nocapture
+MOBIPILOT_ANDROID_SERIAL=emulator-5554 cargo test -- --nocapture
 cargo test                       # without a device: every test prints why it skips
 cargo clippy --all-targets -- -D warnings && cargo fmt --check
 ```
@@ -588,7 +588,7 @@ cargo clippy --all-targets -- -D warnings && cargo fmt --check
 `tests/measure.rs` holds measurements rather than checks, ignored by default:
 
 ```sh
-MOBILE_AGENT_ANDROID_SERIAL=emulator-5554 cargo test --test measure -- --ignored --nocapture --test-threads 1
+MOBIPILOT_ANDROID_SERIAL=emulator-5554 cargo test --test measure -- --ignored --nocapture --test-threads 1
 ```
 
 It times ten attaches (spawn to ready line, handshake, first snapshot), ten

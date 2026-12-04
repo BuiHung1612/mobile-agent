@@ -133,7 +133,7 @@ mod tests {
     #[test]
     fn a_read_of_react_natives_views_types_at_the_react_native_cadence() {
         let read = login(
-            "dev.mobileagent.fixture.expo",
+            "dev.mobipilot.fixture.expo",
             &[
                 "RCTSurfaceHostingProxyRootView",
                 "RCTSurfaceView",
@@ -156,7 +156,7 @@ mod tests {
     #[test]
     fn a_native_read_types_at_the_native_cadence() {
         let read = login(
-            "dev.mobileagent.fixture.swiftui",
+            "dev.mobipilot.fixture.swiftui",
             &[
                 "_TtGC7SwiftUI14_UIHostingViewGVS_15ModifiedContentVS_7AnyViewVS_12RootModifier__",
                 "SwiftUI.AccessibilityNode",

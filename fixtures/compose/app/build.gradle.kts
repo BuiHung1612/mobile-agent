@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "dev.mobileagent.fixture.compose"
+    namespace = "dev.mobipilot.fixture.compose"
     compileSdk {
         version = release(36)
     }
 
     defaultConfig {
-        applicationId = "dev.mobileagent.fixture.compose"
+        applicationId = "dev.mobipilot.fixture.compose"
         minSdk {
             version = release(26)
         }

@@ -117,7 +117,7 @@ fn launch_with_environment() {
             &udid,
             SWIFTUI_BUNDLE,
             &LaunchOptions::new()
-                .env("MOBILE_AGENT_TEST_MARKER", &marker)
+                .env("MOBIPILOT_TEST_MARKER", &marker)
                 .env("FIXTURE_INITIAL_TAB", "list")
                 .argument("--marker-argument"),
         )
@@ -127,7 +127,7 @@ fn launch_with_environment() {
 
     let seen = common::process_environment(launched.pid).expect("the process is running");
     assert!(
-        seen.contains(&format!("MOBILE_AGENT_TEST_MARKER={marker}")),
+        seen.contains(&format!("MOBIPILOT_TEST_MARKER={marker}")),
         "the marker is in the process environment: {seen}"
     );
     assert!(seen.contains("FIXTURE_INITIAL_TAB=list"), "{seen}");

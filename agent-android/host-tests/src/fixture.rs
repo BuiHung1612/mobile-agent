@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use crate::adb::Device;
 
-pub const COMPOSE: &str = "dev.mobileagent.fixture.compose";
-pub const EXPO: &str = "dev.mobileagent.fixture.expo";
+pub const COMPOSE: &str = "dev.mobipilot.fixture.compose";
+pub const EXPO: &str = "dev.mobipilot.fixture.expo";
 
 /// Whether `package` is installed.
 pub fn installed(device: &Device, package: &str) -> bool {

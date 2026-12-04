@@ -6,7 +6,7 @@
 //! the host's or `xcodebuild`, whose test run on a device waits for the
 //! Mac's DevToolsSecurity.
 //!
-//! `mobile-agent-bench wda-session --udid <udid> --bundle-id <runner>` runs
+//! `mobipilot-bench wda-session --udid <udid> --bundle-id <runner>` runs
 //! it: once WebDriverAgent answers its `/status`, the helper prints one line,
 //! `wda http://127.0.0.1:<port>`, and keeps the session until its standard
 //! input closes, when it ends the session, which ends WebDriverAgent's test
@@ -25,7 +25,7 @@ use idevice::usbmuxd::{Connection as MuxConnection, UsbmuxdAddr};
 use tokio::sync::oneshot;
 
 /// The label the helper gives usbmuxd and lockdown.
-const LABEL: &str = "mobile-agent-bench";
+const LABEL: &str = "mobipilot-bench";
 
 /// Starts WebDriverAgent, the runner `bundle_id` names, on the iPhone `udid`
 /// on USB, waits up to `readiness` for its `/status`, prints its localhost

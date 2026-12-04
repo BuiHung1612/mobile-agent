@@ -22,7 +22,7 @@ use protocol::snapshot::{
 };
 
 /// The fixture's bundle identifier and executable.
-pub(crate) const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
+pub(crate) const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
 pub(crate) const EXECUTABLE: &str = "FixtureSwiftUI";
 
 /// The SE's screen in points, and its pixels a point.

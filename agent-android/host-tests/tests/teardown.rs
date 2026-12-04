@@ -11,11 +11,11 @@
 //! worker, so a snapshot the host asks for meanwhile waits for the walk.
 //!
 //! The agent's hooks (`--test-hooks`) set the scene:
-//! `MOBILE_AGENT_TEST_PAUSE_AT_CHILD` holds a walk at `cell-100` while the
+//! `MOBIPILOT_TEST_PAUSE_AT_CHILD` holds a walk at `cell-100` while the
 //! test taps the Login tab, so every cell after it is gone when the walk
-//! goes on; `MOBILE_AGENT_TEST_GET_CHILD_AS_RELEASE` turns what the platform
+//! goes on; `MOBIPILOT_TEST_GET_CHILD_AS_RELEASE` turns what the platform
 //! throws into the null a release build returns; and
-//! `MOBILE_AGENT_TEST_GET_CHILD_NPE` with `cell-*` makes every cell throw
+//! `MOBIPILOT_TEST_GET_CHILD_NPE` with `cell-*` makes every cell throw
 //! while the screen stays as it is.
 
 use std::time::{Duration, Instant};
@@ -29,13 +29,13 @@ use protocol::message::{Call, InputAck, Reply, SnapshotParams, TapParams};
 use protocol::snapshot::{Snapshot, Truncation};
 
 /// The environment variable that makes children throw.
-const GET_CHILD_NPE: &str = "MOBILE_AGENT_TEST_GET_CHILD_NPE";
+const GET_CHILD_NPE: &str = "MOBIPILOT_TEST_GET_CHILD_NPE";
 
 /// The environment variable that holds a walk at a child.
-const PAUSE_AT_CHILD: &str = "MOBILE_AGENT_TEST_PAUSE_AT_CHILD";
+const PAUSE_AT_CHILD: &str = "MOBIPILOT_TEST_PAUSE_AT_CHILD";
 
 /// The environment variable that makes `getChild` answer as on a release build.
-const GET_CHILD_AS_RELEASE: &str = "MOBILE_AGENT_TEST_GET_CHILD_AS_RELEASE";
+const GET_CHILD_AS_RELEASE: &str = "MOBIPILOT_TEST_GET_CHILD_AS_RELEASE";
 
 /// The driver's deadline for a snapshot (`ReadOptions::default` in
 /// `crates/android`), which the 10.1 run's read missed.

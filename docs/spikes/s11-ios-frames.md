@@ -17,7 +17,7 @@ D23 is rewritten around screenshots as the iOS 26 frame source, with AVFoundatio
 
 **Apple tools.** Xcode 27.0 (27A266a); CoreDevice and `devicectl` 642.16; the developer disk image of Xcode 27.0, which the phone has mounted (spike S9).
 
-**Device.** iPhone SE (3rd generation), `iPhone14,6` (`D49AP`), iOS 26.6.2 (23G90), a 750×1334 screen at 2x (375×667 points). It was on USB, paired with this Mac and trusted, with Developer Mode on, Auto-Lock set to Never and the battery at 100% on USB power. Every series read lockdown's `PasswordProtected` before starting, and none found the phone locked. AssistiveTouch is on, so its button floats at the top centre of every picture. The phone's identifier stays in `MOBILE_AGENT_IOS_UDID`. No result or line of this report names it, and none names the phone's name or the owner's content.
+**Device.** iPhone SE (3rd generation), `iPhone14,6` (`D49AP`), iOS 26.6.2 (23G90), a 750×1334 screen at 2x (375×667 points). It was on USB, paired with this Mac and trusted, with Developer Mode on, Auto-Lock set to Never and the battery at 100% on USB power. Every series read lockdown's `PasswordProtected` before starting, and none found the phone locked. AssistiveTouch is on, so its button floats at the top centre of every picture. The phone's identifier stays in `MOBIPILOT_IOS_UDID`. No result or line of this report names it, and none names the phone's name or the owner's content.
 
 **Crates.** The spike uses the following crates, through `sfw cargo add`; the lock file holds 169.
 
@@ -43,7 +43,7 @@ Rust 1.98.1, release profile.
 - **Input.** Taps and drags go through `dtuhidd` as `mainTouchscreen` reports, the shape of `idevice`'s `hid` tool. A tap is a contact, 50 ms, and a release; it is acknowledged when the release report is written. A drag moves 240 points in 12 reports 16 ms apart and rests 150 ms before the lift, so the list does not fling. The latency is from a report's write to the analysis of the first frame whose change passes the tolerance. The series also keeps the last frame before each input as a reference, to tell which frame first differed at all.
 - **The checks without timing** are one try each: every display-stream start form, AVFoundation's discovery and a 5 s capture, the touch surfaces, the home button, Indigo's keyboard event, the virtual keyboard, and a relaunched Settings judged by its picture.
 
-**Rerun**, with the phone on USB, unlocked and trusted, and `MOBILE_AGENT_IOS_UDID` exported:
+**Rerun**, with the phone on USB, unlocked and trusted, and `MOBIPILOT_IOS_UDID` exported:
 
 ```sh
 cd spikes/s11-ios-frames                         # in the private copy

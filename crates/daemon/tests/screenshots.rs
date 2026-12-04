@@ -17,7 +17,7 @@ fn written(dir: &Path) -> Vec<String> {
     std::fs::read_dir(dir)
         .expect("the directory lists")
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| name.starts_with("mobile-agent-"))
+        .filter(|name| name.starts_with("mobipilot-"))
         .collect()
 }
 

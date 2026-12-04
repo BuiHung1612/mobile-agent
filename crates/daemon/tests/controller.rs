@@ -1,6 +1,6 @@
 //! Task 10.12: the daemon's switch that leaves Android emulators' gRPC
 //! controllers unused (`--emulator-controller off`,
-//! `MOBILE_AGENT_EMULATOR_CONTROLLER=off`). Emulator 37.1.11 serves its
+//! `MOBIPILOT_EMULATOR_CONTROLLER=off`). Emulator 37.1.11 serves its
 //! token-protected controller even when started without `-grpc`, so the
 //! switch is how an emulator that serves it takes the agent's path. Over the
 //! socket with fake targets: `status` and `doctor` report the setting, and
@@ -35,7 +35,7 @@ fn attach(daemon: &Daemon, device: &str) {
 fn the_switch_puts_an_emulators_input_and_frames_on_the_agent_path() {
     let daemon = Daemon::builder()
         .fake("android,ios")
-        .env("MOBILE_AGENT_EMULATOR_CONTROLLER", "off")
+        .env("MOBIPILOT_EMULATOR_CONTROLLER", "off")
         .start();
     attach(&daemon, "emulator-5554");
     attach(&daemon, "FAKE-IOS-1");
@@ -88,7 +88,7 @@ fn without_the_switch_an_emulator_takes_the_controllers_path() {
 fn the_flag_beats_the_variable_and_a_value_other_than_auto_or_off_stops_the_start() {
     let daemon = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_EMULATOR_CONTROLLER", "off")
+        .env("MOBIPILOT_EMULATOR_CONTROLLER", "off")
         .arg("--emulator-controller")
         .arg("auto")
         .start();

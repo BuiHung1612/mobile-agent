@@ -257,10 +257,8 @@ fn replies_on_a_stale_ref_resolved_to_its_twin_parse_into_their_types() {
     let daemon = Daemon::start("ios");
     let ask = |request: Value| daemon.request(request);
     success!(
-        ask(
-            json!({"action": "open", "app": "dev.mobileagent.placeholder",
-                   "env": ["PLACEHOLDER_SCREEN=rebuilt"]})
-        ),
+        ask(json!({"action": "open", "app": "dev.mobipilot.placeholder",
+                   "env": ["PLACEHOLDER_SCREEN=rebuilt"]})),
         reply::Open
     );
     let listing = success!(
@@ -322,7 +320,7 @@ fn several_targets_give_the_candidates_and_a_short_typing_target_a_mismatch() {
 
     let short = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_FAKE_TYPING", "max:3")
+        .env("MOBIPILOT_FAKE_TYPING", "max:3")
         .start();
     success!(
         short.request(json!({"action": "open", "app": APP})),
@@ -340,7 +338,7 @@ fn a_warning_rides_on_the_envelope_and_a_driver_s_report_on_its_target() {
     // A launch splash longer than the open's timeout warns.
     let splash = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_FAKE_SPLASH_MS", "3000")
+        .env("MOBIPILOT_FAKE_SPLASH_MS", "3000")
         .start();
     let opened = success!(
         splash.request(json!({"action": "open", "app": APP, "timeout": 300})),
@@ -351,7 +349,7 @@ fn a_warning_rides_on_the_envelope_and_a_driver_s_report_on_its_target() {
     // A fake emulator kept off its controller reports its paths in status.
     let agent = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_EMULATOR_CONTROLLER", "off")
+        .env("MOBIPILOT_EMULATOR_CONTROLLER", "off")
         .start();
     success!(
         agent.request(json!({"action": "open", "app": APP})),

@@ -2,14 +2,14 @@
 # Builds and signs the runner for a physical iPhone, without an xcodebuild
 # project (design D20):
 #
-#   dist/MobileAgentRunner-Runner.app       a copy of Xcode's XCTRunner.app
-#     MobileAgentRunner-Runner              its executable, renamed and thinned to arm64
-#     Info.plist                            dev.mobileagent.runner, a launch screen, VERSION
+#   dist/MobipilotRunner-Runner.app       a copy of Xcode's XCTRunner.app
+#     MobipilotRunner-Runner              its executable, renamed and thinned to arm64
+#     Info.plist                            dev.mobipilot.runner, a launch screen, VERSION
 #     embedded.mobileprovision              the development profile, found by name
-#     PlugIns/MobileAgentRunner.xctest/
-#       MobileAgentRunner                   shim/Runner.m and the agent's static library,
+#     PlugIns/MobipilotRunner.xctest/
+#       MobipilotRunner                   shim/Runner.m and the agent's static library,
 #                                           one MH_BUNDLE linked by clang -bundle
-#       Info.plist                          dev.mobileagent.runner.xctest, VERSION
+#       Info.plist                          dev.mobipilot.runner.xctest, VERSION
 #
 #   1. cargo builds the agent (this crate) for aarch64-apple-ios as a static library.
 #   2. The iPhoneOS SDK's clang compiles shim/Runner.m and links it with the
@@ -23,22 +23,22 @@
 #   4. The installed development profile goes in, and codesign signs the test
 #      bundle, then the app with the team's entitlements.
 #
-# The team comes from MOBILE_AGENT_IOS_TEAM and never enters a tracked file: the
+# The team comes from MOBIPILOT_IOS_TEAM and never enters a tracked file: the
 # entitlements are written under out/, and the signed bundle, which embeds the
 # profile naming the team and its devices, under dist/; git ignores both.
 #
-# MOBILE_AGENT_IOS_TEAM      the development team (required)
-# MOBILE_AGENT_IOS_IDENTITY  the signing identity's name, default "Apple Development"
-# MOBILE_AGENT_IOS_PROFILE   the provisioning profile's name, default "mobile-agent development"
+# MOBIPILOT_IOS_TEAM      the development team (required)
+# MOBIPILOT_IOS_IDENTITY  the signing identity's name, default "Apple Development"
+# MOBIPILOT_IOS_PROFILE   the provisioning profile's name, default "mobipilot development"
 #
 # Progress goes to stderr; the last line on stdout is the bundle's path.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(dirname "$here")"
-name=MobileAgentRunner
-runner_id=dev.mobileagent.runner
-xctest_id=dev.mobileagent.runner.xctest
+name=MobipilotRunner
+runner_id=dev.mobipilot.runner
+xctest_id=dev.mobipilot.runner.xctest
 deployment=17.0
 out="$here/out"
 app="$here/dist/$name-Runner.app"
@@ -57,11 +57,11 @@ version="$(<"$here/VERSION")"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] ||
   die "VERSION must hold one semantic version such as 0.2.0, found '$version'"
 
-team="${MOBILE_AGENT_IOS_TEAM:-}"
+team="${MOBIPILOT_IOS_TEAM:-}"
 [[ -n $team ]] ||
-  die "MOBILE_AGENT_IOS_TEAM is not set; export the development team the runner is signed for"
-identity="${MOBILE_AGENT_IOS_IDENTITY:-Apple Development}"
-profile_name="${MOBILE_AGENT_IOS_PROFILE:-mobile-agent development}"
+  die "MOBIPILOT_IOS_TEAM is not set; export the development team the runner is signed for"
+identity="${MOBIPILOT_IOS_IDENTITY:-Apple Development}"
+profile_name="${MOBIPILOT_IOS_PROFILE:-mobipilot development}"
 
 xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1 ||
   die "no iPhoneOS SDK; install Xcode and select it with xcode-select"
@@ -71,7 +71,7 @@ template="$platform/Xcode/Agents/XCTRunner.app"
 [[ -d $template ]] || die "no XCTRunner.app template at $template"
 
 security find-identity -v -p codesigning | grep -qF "\"$identity" ||
-  die "no valid signing identity named '$identity' in the keychain; create the development certificate in Xcode with the team's account, or set MOBILE_AGENT_IOS_IDENTITY"
+  die "no valid signing identity named '$identity' in the keychain; create the development certificate in Xcode with the team's account, or set MOBIPILOT_IOS_IDENTITY"
 
 # The profile, found by name among the installed ones: Xcode 16 and later keep
 # them under UserData, older ones under MobileDevice.
@@ -87,13 +87,13 @@ for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
   done
 done
 [[ -n $profile ]] ||
-  die "no installed provisioning profile named '$profile_name'; download it in Xcode (Settings > Accounts) or set MOBILE_AGENT_IOS_PROFILE"
+  die "no installed provisioning profile named '$profile_name'; download it in Xcode (Settings > Accounts) or set MOBIPILOT_IOS_PROFILE"
 
 mkdir -p "$out" "$(dirname "$app")"
 
 log "cargo: agent-ios $version for aarch64-apple-ios, iOS $deployment"
 IPHONEOS_DEPLOYMENT_TARGET="$deployment" cargo build --release --locked \
-  --manifest-path "$here/Cargo.toml" -p mobile-agent-ios-runner --target aarch64-apple-ios >&2
+  --manifest-path "$here/Cargo.toml" -p mobipilot-ios-runner --target aarch64-apple-ios >&2
 library="${CARGO_TARGET_DIR:-$root/target}/aarch64-apple-ios/release/libagent_ios.a"
 [[ -f $library ]] || die "cargo produced no $library"
 

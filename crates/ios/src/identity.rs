@@ -1,6 +1,6 @@
 //! The host's signing identity for the runner (spec `ios-device-driver`,
 //! "Device discovery and readiness"): an Apple Development identity whose
-//! certificate belongs to the team `MOBILE_AGENT_IOS_TEAM` names, valid for
+//! certificate belongs to the team `MOBIPILOT_IOS_TEAM` names, valid for
 //! code signing in the keychain. The identity is checked on the Mac, with
 //! `security`; the device's state on the device.
 //!
@@ -130,7 +130,7 @@ pub const DEVELOPMENT_PREFIX: &str = "Apple Development:";
 pub enum IdentityCheck {
     /// A valid Apple Development identity of the team.
     Found { name: String, team: String },
-    /// `MOBILE_AGENT_IOS_TEAM` is not set.
+    /// `MOBIPILOT_IOS_TEAM` is not set.
     NoTeam,
     /// The keychain holds no valid Apple Development identity.
     NoIdentity { team: String },
@@ -383,7 +383,7 @@ pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-/// The host's signing identity for the team in `MOBILE_AGENT_IOS_TEAM`,
+/// The host's signing identity for the team in `MOBIPILOT_IOS_TEAM`,
 /// through `security` (about 40 ms per command on the spike host), each
 /// command ended after [`SECURITY_TIMEOUT`].
 pub fn host_identity() -> IdentityCheck {
@@ -629,7 +629,7 @@ mod tests {
         assert_eq!(no_team, IdentityCheck::NoTeam);
         assert!(!no_team.ok());
         assert!(
-            no_team.reason().contains("MOBILE_AGENT_IOS_TEAM"),
+            no_team.reason().contains("MOBIPILOT_IOS_TEAM"),
             "{}",
             no_team.reason()
         );

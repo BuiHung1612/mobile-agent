@@ -432,7 +432,7 @@ pub fn samples() -> Vec<(&'static str, Message)> {
                     | Capabilities::EVENTS
                     | Capabilities::TEXT_SET,
                 max_frame: 16 * 1024 * 1024,
-                agent: "mobile-agent-android 0.1.0".to_owned(),
+                agent: "mobipilot-android 0.1.0".to_owned(),
                 token: Some("placeholder-token".to_owned()),
             }),
         ),

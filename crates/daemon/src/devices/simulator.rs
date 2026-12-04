@@ -1186,7 +1186,7 @@ mod tests {
     fn device(state: DeviceState) -> DeviceInfo {
         DeviceInfo {
             udid: "7B292E1E-7A29-41A5-9C69-2ABA1CEB3683".into(),
-            name: "mobile-agent-spike".into(),
+            name: "mobipilot-spike".into(),
             state,
             runtime: Some(RuntimeInfo {
                 name: "iOS 26.5".into(),
@@ -1231,7 +1231,7 @@ mod tests {
         assert_eq!(target.id, "7B292E1E-7A29-41A5-9C69-2ABA1CEB3683");
         assert_eq!(target.platform, crate::driver::Platform::Ios);
         assert_eq!(target.class, crate::driver::TargetClass::Simulator);
-        assert_eq!(target.name, "mobile-agent-spike");
+        assert_eq!(target.name, "mobipilot-spike");
         assert_eq!(target.model.as_deref(), Some("iPhone 17"));
         assert_eq!(target.os.as_deref(), Some("iOS 26.5"));
         assert_eq!(target.state, "booted");

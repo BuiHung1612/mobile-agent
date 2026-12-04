@@ -1,6 +1,6 @@
 [package]
-name = "mobile-agent-android"
-description = "mobile-agent's Android driver: the adb client, the agent's deploy and session, and the emulator's gRPC controller"
+name = "mobipilot-android"
+description = "mobipilot's Android driver: the adb client, the agent's deploy and session, and the emulator's gRPC controller"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,8 +19,8 @@ bench = false
 
 [dependencies]
 jpeg-encoder = "0.7.1"
-mobile-agent-mirror = { version = "0.1.0-alpha.1", path = "../mirror" }
-mobile-agent-protocol = { version = "0.1.0-alpha.1", path = "../protocol" }
+mobipilot-mirror = { version = "0.1.0-alpha.1", path = "../mirror" }
+mobipilot-protocol = { version = "0.1.0-alpha.1", path = "../protocol" }
 prost = "0.14.4"
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "time"] }
 tonic = { version = "0.14.6", default-features = false, features = ["channel", "codegen"] }
@@ -36,7 +36,7 @@ criterion = { version = "0.8.2", default-features = false }
 miniz_oxide = "0.9.1"
 tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "net", "time"] }
 
-# The microbenchmarks of the emulator frame hash (benches/frames.rs), run by mobile-agent-bench micro; criterion's own harness is off.
+# The microbenchmarks of the emulator frame hash (benches/frames.rs), run by mobipilot-bench micro; criterion's own harness is off.
 [[bench]]
 name = "frames"
 harness = false

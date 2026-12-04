@@ -1,31 +1,31 @@
-# mobile-agent-daemon
+# mobipilot-daemon
 
 The host daemon of design D1 and spec `agent-cli`: one process per user
 holds every device connection, keeps a mirror (`crates/mirror`) per attached
-target, and serves the `mobile-agent` CLI (`crates/cli`) on a Unix socket
+target, and serves the `mobipilot` CLI (`crates/cli`) on a Unix socket
 with agent-browser's newline-delimited JSON. One daemon owns every target,
 because Android permits one UI automation owner per device, so sessions are
 claims inside it rather than daemons of their own (research note
 `docs/research/protocol.md`, "Differ"). Commands for different targets run
 concurrently.
 
-The binary is `mobile-agent-daemon`; the CLI starts it on its first
+The binary is `mobipilot-daemon`; the CLI starts it on its first
 command. It carries the Android agent: `build.rs` runs
 `agent-android/build.sh` on a copy of `agent-android` in its `OUT_DIR`
 (so builds of other profiles never share the script's `out/` and `dist/`,
 and the source tree is left alone), embeds the jar and records its digest,
 the build `AgentJar::build` names, so an installed daemon deploys the agent
-with neither the source tree nor `MOBILE_AGENT_JAR`. The build fails, with
-the script's output, when the jar cannot be built; `MOBILE_AGENT_JAR` at
+with neither the source tree nor `MOBIPILOT_JAR`. The build fails, with
+the script's output, when the jar cannot be built; `MOBIPILOT_JAR` at
 build time embeds a prebuilt jar instead, and `SKIP_AGENT_BUILD=1` embeds
 none (the CI jobs without the Android SDK set it), leaving a daemon that
-deploys an agent only from the jar `MOBILE_AGENT_JAR` names at run time. So
+deploys an agent only from the jar `MOBIPILOT_JAR` names at run time. So
 does a build of the crate's package, the one crates.io serves, which
-`cargo install mobile-agent-daemon` makes: the package cannot hold
+`cargo install mobipilot-daemon` makes: the package cannot hold
 `agent-android`, outside the crate, so `build.rs` warns and embeds none, and
 the same build embeds no Simulator reader (`crates/simulator/README.md`,
 From the crate's package); every release daemon carries the agent, and the
-Mac's the reader too (the top README, Install). `MOBILE_AGENT_JAR` at run
+Mac's the reader too (the top README, Install). `MOBIPILOT_JAR` at run
 time takes precedence over the embedded jar, for development. The library
 holds the server, the target registry, the driver contract, the device
 drivers (the Simulator driver of `crates/simulator`, the physical iPhone
@@ -37,7 +37,7 @@ runs on.
 
 ```
 src/
-  main.rs       the mobile-agent-daemon binary: flags, environment, exit status
+  main.rs       the mobipilot-daemon binary: flags, environment, exit status
   server.rs     startup and replacement, sidecar files, connections, shutdown, idle exit
   paths.rs      the socket directory, its files, the build's version string
   wire.rs       a request line read into the request types of crates/wire, the reads of their
@@ -71,7 +71,7 @@ benches/        daemon.rs, the microbenchmarks of design D14 of the microbenchma
                 profiling)
 ```
 
-`cargo bench -p mobile-agent-daemon -- --noplot [filter]` runs the benchmarks with
+`cargo bench -p mobipilot-daemon -- --noplot [filter]` runs the benchmarks with
 criterion's default settings, about 10 s each, after a setup that starts a
 daemon on a fake target, brings it to the Big tab and stops it once the
 socket benchmark is done, then another on a fake Simulator, brought to the
@@ -85,25 +85,25 @@ measurement; numbers for a report come from a quiet one (design D15), which
 ## Running
 
 ```sh
-mobile-agent-daemon [--socket-dir <dir>] [--idle-timeout <time>] [--drivers <names>]
+mobipilot-daemon [--socket-dir <dir>] [--idle-timeout <time>] [--drivers <names>]
                     [--emulator-controller <auto|off>]
                     [--fake <targets>] [--fake-latency <time>] [--fake-frame-delay <time>]
 ```
 
 | Flag | Environment | Default |
 |---|---|---|
-| `--socket-dir` | `MOBILE_AGENT_SOCKET_DIR` | `$XDG_RUNTIME_DIR/mobile-agent`, else `~/.mobile-agent`, else `mobile-agent` in the temporary directory |
-| `--idle-timeout` | `MOBILE_AGENT_IDLE_TIMEOUT_MS` | `1h`; raw milliseconds or a whole number with `s`, `m` or `h`; `0` never exits |
-| `--drivers` | `MOBILE_AGENT_DRIVERS` | the device drivers the host runs by default: `simulator` (macOS only) and `android`; none when fake targets are named. Comma-separated names, `simulator`, `ios` (physical iPhones, macOS only, registered only when named) and `android`, or `none` |
-| `--emulator-controller` | `MOBILE_AGENT_EMULATOR_CONTROLLER` | `auto`: taps, swipes and frames on an Android emulator go through its gRPC controller when it answers. `off` sends them through the agent on every emulator, as on a device, with no frame stream; fake emulators then have no frame source either. Any other value is a usage error |
-| `--fake` | `MOBILE_AGENT_FAKE_TARGETS` | none |
-| `--fake-latency` | `MOBILE_AGENT_FAKE_LATENCY_MS` | `0`; how long fake targets take to show a change, in the same forms |
-| `--fake-frame-delay` | `MOBILE_AGENT_FAKE_FRAME_DELAY_MS` | `0`; how long after the attach fake targets' frame streams start, in the same forms |
-| `--fake-splash` | `MOBILE_AGENT_FAKE_SPLASH_MS` | `0`; how long fake targets' fixture apps show their launch splash when their process starts |
-| `--fake-activation` | `MOBILE_AGENT_FAKE_ACTIVATION_MS` | `0`; how long after it starts a fake target's input session activates |
-| `--fake-stop` | `MOBILE_AGENT_FAKE_STOP_MS` | `0`; how long detaching a fake target takes, as stopping the Android agent takes |
-| `--fake-fling` | `MOBILE_AGENT_FAKE_FLING` (`1`, `true`, `yes` or `on`) | off; fake targets' lists glide on after a stroke whose finger lifts moving, as far and as long as their platform's fling carries them, a tap on a list while it glides stopping it |
-| `--fake-typing` | `MOBILE_AGENT_FAKE_TYPING` | `whole`; how fake targets' fields take text whose method the target may choose, as `fill` sends it: `whole`, set directly as the Android agent sets it; `keys`, typed key by key up to 32 characters and pasted beyond, as a Simulator enters it; `late`, as `keys` with the keys typed 60 ms apart, React Native's cadence, the fields showing every key but the last once they went in and the last as long after them as they took (pass-4-fixes, design D3); `reorder`, as `keys` with each key from the fourth on landing before the field's last character; `max:<n>`, whole, the fields keeping their first `n` characters however text reaches them; `unshifted`, as `keys` without Shift and Command, a shifted character typed as its key unshifted ("A@b" as "a2b") and a paste landing nothing, which on iOS leaves up the edit menu the tap readying the paste opened, as on the sixth production-app run's Simulator with its hardware keyboard disconnected. Any other value is a usage error |
+| `--socket-dir` | `MOBIPILOT_SOCKET_DIR` | `$XDG_RUNTIME_DIR/mobipilot`, else `~/.mobipilot`, else `mobipilot` in the temporary directory |
+| `--idle-timeout` | `MOBIPILOT_IDLE_TIMEOUT_MS` | `1h`; raw milliseconds or a whole number with `s`, `m` or `h`; `0` never exits |
+| `--drivers` | `MOBIPILOT_DRIVERS` | the device drivers the host runs by default: `simulator` (macOS only) and `android`; none when fake targets are named. Comma-separated names, `simulator`, `ios` (physical iPhones, macOS only, registered only when named) and `android`, or `none` |
+| `--emulator-controller` | `MOBIPILOT_EMULATOR_CONTROLLER` | `auto`: taps, swipes and frames on an Android emulator go through its gRPC controller when it answers. `off` sends them through the agent on every emulator, as on a device, with no frame stream; fake emulators then have no frame source either. Any other value is a usage error |
+| `--fake` | `MOBIPILOT_FAKE_TARGETS` | none |
+| `--fake-latency` | `MOBIPILOT_FAKE_LATENCY_MS` | `0`; how long fake targets take to show a change, in the same forms |
+| `--fake-frame-delay` | `MOBIPILOT_FAKE_FRAME_DELAY_MS` | `0`; how long after the attach fake targets' frame streams start, in the same forms |
+| `--fake-splash` | `MOBIPILOT_FAKE_SPLASH_MS` | `0`; how long fake targets' fixture apps show their launch splash when their process starts |
+| `--fake-activation` | `MOBIPILOT_FAKE_ACTIVATION_MS` | `0`; how long after it starts a fake target's input session activates |
+| `--fake-stop` | `MOBIPILOT_FAKE_STOP_MS` | `0`; how long detaching a fake target takes, as stopping the Android agent takes |
+| `--fake-fling` | `MOBIPILOT_FAKE_FLING` (`1`, `true`, `yes` or `on`) | off; fake targets' lists glide on after a stroke whose finger lifts moving, as far and as long as their platform's fling carries them, a tap on a list while it glides stopping it |
+| `--fake-typing` | `MOBIPILOT_FAKE_TYPING` | `whole`; how fake targets' fields take text whose method the target may choose, as `fill` sends it: `whole`, set directly as the Android agent sets it; `keys`, typed key by key up to 32 characters and pasted beyond, as a Simulator enters it; `late`, as `keys` with the keys typed 60 ms apart, React Native's cadence, the fields showing every key but the last once they went in and the last as long after them as they took (pass-4-fixes, design D3); `reorder`, as `keys` with each key from the fourth on landing before the field's last character; `max:<n>`, whole, the fields keeping their first `n` characters however text reaches them; `unshifted`, as `keys` without Shift and Command, a shifted character typed as its key unshifted ("A@b" as "a2b") and a paste landing nothing, which on iOS leaves up the edit menu the tap readying the paste opened, as on the sixth production-app run's Simulator with its hardware keyboard disconnected. Any other value is a usage error |
 
 Flags beat the environment. A daemon exits 0 after `shutdown`, after its
 idle timeout, or when a daemon of the same build already serves the socket;
@@ -420,7 +420,7 @@ to 1 s after the entry, since a paste showed 84 to 462 ms after Command-V
 in the fixtures' fields on the iOS 26.5 Simulator, and after keys up to 1 s
 and the time the keys took, since an app slower than the keys shows the
 last of them later the longer they took: on the site's recording run `type
-mobileagent.dev` read "mobileagent.de" back on a loaded host while the
+mobipilot.dev` read "mobipilot.de" back on a loaded host while the
 whole text showed by the command's end (pass-4-fixes, design D3). A field
 counts as showing the text when it shows the text itself, as many mask
 characters (`•` or `●`), some perhaps showing the text's own, as a secure
@@ -1064,7 +1064,7 @@ mirror.
 ```
 input: dtuhidd (CoreSimulator 1171.7 injects dtuhidd, as every CoreSimulator from 1155.4 does; Indigo stands in only if dtuhidd cannot be reached), activated in 22.9 ms, 1 connection
 tree: simulator-reader: simulator-reader runs in the Simulator
-reader: simulator-reader 0.1.0, pid 26561, ready, ready 283.4 ms after its spawn, 1 spawn, from ~/Library/Caches/dev.mobileagent.simulator/simulator-reader-f95422e26c0f566b
+reader: simulator-reader 0.1.0, pid 26561, ready, ready 283.4 ms after its spawn, 1 spawn, from ~/Library/Caches/dev.mobipilot.simulator/simulator-reader-f95422e26c0f566b
 frames: 194 received from the display
 ```
 
@@ -1107,7 +1107,7 @@ and scale from lockdown, and subscribes to the screen:
 - input: taps, long presses, swipes (a resting release creeps on as UIKit
   needs), hardware buttons and keys through the disk image's `dtuhidd`
   from the host where the device's iOS takes its reports (iOS 18 up to
-  27), else through the runner's synthesis; `MOBILE_AGENT_IOS_INPUT` set to
+  27), else through the runner's synthesis; `MOBIPILOT_IOS_INPUT` set to
   `dtuhidd` or `runner` takes one way alone, `auto` (the default) by the
   iOS. Key codes are keyboard usages with the HID modifier byte or the
   consumer page's Home, Power, VolumeUp and VolumeDown. Text goes through
@@ -1144,9 +1144,9 @@ and scale from lockdown, and subscribes to the screen:
   or `supported` where it was not exercised.
 
 The runner bundle an attach installs, when the phone's runner is missing or
-says hello with another version, is `agent-ios/dist/MobileAgentRunner-Runner.app`
+says hello with another version, is `agent-ios/dist/MobipilotRunner-Runner.app`
 in the workspace this daemon was built in, as the Android driver finds its
-jar, or the one `MOBILE_AGENT_IOS_RUNNER_APP` names, a relative path taken
+jar, or the one `MOBIPILOT_IOS_RUNNER_APP` names, a relative path taken
 from the workspace's root; a failure about the runner while no bundle is
 built there names `just agent-ios-build`. Dropping the attachment releases
 the runner, which ends its process through DVT's process control, a
@@ -1159,10 +1159,10 @@ directory cut):
 ```
 input: dtuhidd (iOS 26.6.2 takes dtuhidd's reports from the host without a display stream); text through the runner, typed or set
 frames: screenshots polled on DVT and CoreDevice, 19.8 captures a second, 11 received
-runner: mobile-agent-ios-runner 0.2.0, ready, 0 restarts, hello 765 ms after its start
+runner: mobipilot-ios-runner 0.2.0, ready, 0 restarts, hello 765 ms after its start
 tunnel: 82 RSD services, none missing, opened in 65.5 ms, 1 open
 disk image: Personalized at /System/Developer
-runner bundle: ~/<workspace>/agent-ios/dist/MobileAgentRunner-Runner.app
+runner bundle: ~/<workspace>/agent-ios/dist/MobipilotRunner-Runner.app
 ```
 
 are its lines; the JSON fields beside them are `input`, `inputReason`,
@@ -1183,7 +1183,7 @@ every state (`device`, `offline`, `unauthorized`, `no permissions`...),
 with the driver's advice for an unusable one; without an adb server there
 are no Android targets, and doctor reports the server. Attaching refuses a
 target whose state is not `device` (`target_not_ready`, with the advice),
-deploys the agent jar (`MOBILE_AGENT_JAR`, else the one `agent-android/build.sh`
+deploys the agent jar (`MOBIPILOT_JAR`, else the one `agent-android/build.sh`
 wrote), reusing the agent this daemon or its predecessor started when it
 is compatible (records in `android-agents/`), replacing an incompatible
 one, and refusing another holder of UI automation (`automation_conflict`);
@@ -1219,7 +1219,7 @@ reports the natural orientation's, the fallback).
 - screenshots come from the agent, upright in every display orientation.
 - status: the session's report, the agent and the path of each kind of
   input and output, and where the jar came from (`agentJar`: `embedded`, or
-  the path `MOBILE_AGENT_JAR` named) with its build (`agentBuild`). An
+  the path `MOBIPILOT_JAR` named) with its build (`agentBuild`). An
   emulator's report carries the daemon's `emulatorController` setting, and
   when it is off, the line `emulator controller: off, so taps, swipes and
   frames take the agent's path, as on a device (...)`.
@@ -1235,20 +1235,20 @@ if it still runs.
 `status` data for an emulator started with `-grpc 8554 -grpc-use-token`:
 
 ```json
-{"agent": "mobile-agent-android 0.1.0", "controllerError": null, "disconnected": null,
+{"agent": "mobipilot-android 0.1.0", "controllerError": null, "disconnected": null,
  "endpoint": "http://127.0.0.1:8554", "frameError": null, "frames": "emulator controller", "framesReceived": 67,
  "input": "emulator controller", "inputs": {"agent": 0, "controller": 1}, "keyboard": false, "keys": "agent",
- "lines": ["emulator-5554: mobile-agent-android 0.1.0 over protocol 1, pid 12499, socket mobile-agent-0.1.0-p1-d34aa73c8d57-8de2e87454f6, launched",
+ "lines": ["emulator-5554: mobipilot-android 0.1.0 over protocol 1, pid 12499, socket mobipilot-0.1.0-p1-d34aa73c8d57-8de2e87454f6, launched",
            "input: emulator controller at http://127.0.0.1:8554 (taps, long presses and swipes)",
            "frames: emulator controller, 67 received", "screenshots: agent",
            "keys and text: agent; the AVD declares no keyboard, so the controller would drop keys"],
  "pid": 12499, "protocol": 1, "reused": false, "screenshots": "agent",
- "socket": "mobile-agent-0.1.0-p1-d34aa73c8d57-8de2e87454f6", "warning": null}
+ "socket": "mobipilot-0.1.0-p1-d34aa73c8d57-8de2e87454f6", "warning": null}
 ```
 
 ### The fake driver
 
-`MOBILE_AGENT_FAKE_TARGETS` (or `--fake`) lists `platform[:id]` entries:
+`MOBIPILOT_FAKE_TARGETS` (or `--fake`) lists `platform[:id]` entries:
 `android` alone becomes `emulator-5554`, then `emulator-5556`; `ios` alone
 `FAKE-IOS-1`, then `FAKE-IOS-2`; `ios-device` alone, a physical iPhone's
 stand-in, `FAKE-IOS-DEVICE-1`, then `FAKE-IOS-DEVICE-2`; an Android id not
@@ -1258,7 +1258,7 @@ settle windows take real time, and a device model:
 
 - a launcher (`com.android.launcher3` or `com.apple.springboard`): the
   heading "Home" and the buttons Fixture and Settings;
-- the fixture app of `fixtures/CONTRACT.md` under `dev.mobileagent.fixture.expo`
+- the fixture app of `fixtures/CONTRACT.md` under `dev.mobipilot.fixture.expo`
   and the platform's native id: login (with `hunter2`), a 200-row list with
   details and scrolling, 500 cells, an endless animation that keeps frames
   changing, an in-app alert and a location prompt owned by system UI, which
@@ -1271,7 +1271,7 @@ settle windows take real time, and a device model:
   Animate toggle, holds the control it draws, an unnamed switch 63 points
   wide at its right end, as the Simulator's reader gives UIKit's switch
   cells and SwiftUI's toggles (spike S14);
-- the placeholder app `dev.mobileagent.placeholder`, whose screen `--env
+- the placeholder app `dev.mobipilot.placeholder`, whose screen `--env
   PLACEHOLDER_SCREEN=<name>` picks at launch, under placeholder names:
   `consent`, a heading half under the secondary one of two footer buttons
   listed after the content, a 12-point text wholly under it and a 12-point
@@ -1389,7 +1389,7 @@ and `booted`; they have neither a capture nor a report. A fake iPhone
 `ready`, whose frames are the screenshots a physical iPhone's are and whose
 `status` is the physical iPhone driver's report of a phone whose runner
 said hello: its input through `dtuhidd`, its frames `screenshots` at 19 a
-second with the count delivered, the runner `mobile-agent-ios-runner` of
+second with the count delivered, the runner `mobipilot-ios-runner` of
 `agent-ios/VERSION` with no restart. Its frames show only at its captures,
 every 52.6 ms from the attach, a change and each frame of a transition or
 of the Anim tab's spinner at the capture that follows it, and its
@@ -1538,7 +1538,7 @@ its `runner_stalled`, which can be repeated: the runner is started again,
 a tree read retries it and waits for the restart, and the target stays
 attached, while a second stall in the session is `runner_died`, so
 `disconnected`; the adapter adds `invalid_argument` for a
-`MOBILE_AGENT_IOS_INPUT` other than `auto`, `dtuhidd` or `runner`. The
+`MOBIPILOT_IOS_INPUT` other than `auto`, `dtuhidd` or `runner`. The
 Android adapter's are:
 
 | Code | When |
@@ -1692,17 +1692,17 @@ Worked around here without changing `crates/mirror`:
 
 The CLI's tests (`crates/cli/README.md`) cover every scenario end to end
 through this daemon, on fake targets with the device drivers off
-(`MOBILE_AGENT_DRIVERS=none`).
+(`MOBIPILOT_DRIVERS=none`).
 
 ```sh
-cargo test -p mobile-agent-daemon
+cargo test -p mobipilot-daemon
 ```
 
-`tests/devices.rs` drives real targets through the built `mobile-agent`
+`tests/devices.rs` drives real targets through the built `mobipilot`
 binary, a daemon of its own per test on a private socket directory, one
-test at a time. The Simulator tests run when `MOBILE_AGENT_SIM_UDID` names
+test at a time. The Simulator tests run when `MOBIPILOT_SIM_UDID` names
 a booted Simulator with the SwiftUI and Expo fixtures installed, the
-Android test when `MOBILE_AGENT_ANDROID_SERIAL` names an emulator (or
+Android test when `MOBIPILOT_ANDROID_SERIAL` names an emulator (or
 device) with the Compose fixture installed and the agent jar built; without
 them each test prints why it skipped and passes. The Simulator is left
 with the Expo fixture on its Login tab and the SwiftUI fixture stopped; the
@@ -1711,14 +1711,14 @@ for the shared device to have no agent and nothing holding UI automation.
 Each flow prints what it measured. One bound is wall-clock, measured on a
 quiet developer Mac: the first click's dispatch under 5 ms in
 `the_swiftui_fixture_is_driven_through_the_cli_on_a_simulator`; with
-`MOBILE_AGENT_HOST_GATES=off`, as `.github/workflows/device-tests.yml` sets it
+`MOBIPILOT_HOST_GATES=off`, as `.github/workflows/device-tests.yml` sets it
 on GitHub's shared runners, the test prints the dispatch beside its bound
 and asserts the rest.
 
 ```sh
 eval "$(mise env)"   # the Android SDK
-MOBILE_AGENT_SIM_UDID=<udid> MOBILE_AGENT_ANDROID_SERIAL=emulator-5554 \
-  cargo test --release -p mobile-agent-daemon --test devices -- --nocapture
+MOBIPILOT_SIM_UDID=<udid> MOBIPILOT_ANDROID_SERIAL=emulator-5554 \
+  cargo test --release -p mobipilot-daemon --test devices -- --nocapture
 ```
 
 `tests/real_apps.rs` drives the default apps of a fresh device the same

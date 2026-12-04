@@ -1,4 +1,4 @@
-//! Task 10.19: the drivers a run names in `MOBILE_AGENT_DRIVERS` reach the
+//! Task 10.19: the drivers a run names in `MOBIPILOT_DRIVERS` reach the
 //! daemons the device tests start, so a run against the Simulator alone
 //! starts them without the Android driver, whose listing asks the adb server
 //! for its devices. A daemon with fake targets serves them alone all the
@@ -28,7 +28,7 @@ fn drivers(daemon: &Daemon) -> Vec<String> {
 fn the_drivers_a_run_names_reach_device_daemons_and_not_fake_target_ones() {
     // SAFETY: this binary runs this test alone, and the test sets the
     // variable before it starts a thread or a process.
-    unsafe { std::env::set_var("MOBILE_AGENT_DRIVERS", "simulator") };
+    unsafe { std::env::set_var("MOBIPILOT_DRIVERS", "simulator") };
 
     let devices = Daemon::builder().start();
     assert_eq!(

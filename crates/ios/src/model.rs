@@ -9,7 +9,7 @@ use crate::readiness::Readiness;
 
 /// The environment variable that names the development team the runner is
 /// signed for. It stays in the environment, never in a tracked file.
-pub const TEAM_VARIABLE: &str = "MOBILE_AGENT_IOS_TEAM";
+pub const TEAM_VARIABLE: &str = "MOBIPILOT_IOS_TEAM";
 
 /// How usbmuxd reaches a device.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -205,9 +205,9 @@ pub struct TargetStatus {
 }
 
 /// The bundle identifier of the runner app (design D20).
-pub const RUNNER_BUNDLE_ID: &str = "dev.mobileagent.runner";
+pub const RUNNER_BUNDLE_ID: &str = "dev.mobipilot.runner";
 /// The name the runner's hello puts before its version.
-pub const RUNNER_NAME: &str = "mobile-agent-ios-runner";
+pub const RUNNER_NAME: &str = "mobipilot-ios-runner";
 /// The loopback port the runner listens on, which the host reaches through
 /// usbmuxd's `Connect`.
 pub const RUNNER_PORT: u16 = 27183;
@@ -229,7 +229,7 @@ pub struct RunnerSpec {
 }
 
 impl RunnerSpec {
-    /// The runner `dev.mobileagent.runner` of `version` on port 27183, with
+    /// The runner `dev.mobipilot.runner` of `version` on port 27183, with
     /// no bundle to install.
     pub fn new(version: impl Into<String>) -> RunnerSpec {
         RunnerSpec {

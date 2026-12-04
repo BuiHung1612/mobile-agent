@@ -13,7 +13,7 @@ fn the_daemon_exits_after_its_idle_timeout_and_removes_its_files() {
     let started = Instant::now();
     let mut daemon = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "400")
+        .env("MOBIPILOT_IDLE_TIMEOUT_MS", "400")
         .start();
     let status = daemon
         .wait_exit(Duration::from_secs(5))
@@ -38,7 +38,7 @@ fn a_daemon_whose_socket_file_was_removed_still_exits_when_idle() {
     let mut daemon = Daemon::builder()
         .fake("android")
         .socket_dir(&run)
-        .env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "400")
+        .env("MOBIPILOT_IDLE_TIMEOUT_MS", "400")
         .start();
     std::fs::remove_file(daemon.socket()).expect("the socket file can be removed");
     let status = daemon
@@ -57,7 +57,7 @@ fn a_daemon_whose_error_output_nobody_reads_still_exits_when_idle() {
     let started = Instant::now();
     let mut daemon = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "400")
+        .env("MOBIPILOT_IDLE_TIMEOUT_MS", "400")
         .start();
     daemon.close_stderr();
     let status = daemon
@@ -78,7 +78,7 @@ fn a_daemon_whose_error_output_nobody_reads_still_exits_when_idle() {
 fn requests_postpone_the_idle_exit() {
     let mut daemon = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "600")
+        .env("MOBIPILOT_IDLE_TIMEOUT_MS", "600")
         .start();
     let busy_until = Instant::now() + Duration::from_millis(1500);
     let mut last = Instant::now();
@@ -106,7 +106,7 @@ fn requests_postpone_the_idle_exit() {
 fn an_idle_timeout_of_zero_disables_the_exit() {
     let mut daemon = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "0")
+        .env("MOBIPILOT_IDLE_TIMEOUT_MS", "0")
         .start();
     std::thread::sleep(Duration::from_millis(1200));
     assert!(daemon.is_running());
@@ -122,7 +122,7 @@ fn an_idle_timeout_of_zero_disables_the_exit() {
 fn the_idle_timeout_defaults_to_one_hour() {
     let daemon = Daemon::builder()
         .fake("android")
-        .without_env("MOBILE_AGENT_IDLE_TIMEOUT_MS")
+        .without_env("MOBIPILOT_IDLE_TIMEOUT_MS")
         .start();
     let status = daemon.request(json!({"action": "status"}));
     assert_eq!(

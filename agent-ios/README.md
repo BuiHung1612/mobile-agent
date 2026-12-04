@@ -1,4 +1,4 @@
-# mobile-agent-ios-runner
+# mobipilot-ios-runner
 
 The resident runner for a physical iPhone (design D20 to D22, spec
 `ios-device-driver`): a Rust static library and an Objective-C shim linked
@@ -18,9 +18,9 @@ host's `dtuhidd`. It replaces spike S10's throwaway runner
 ```
 agent-ios/
   VERSION          the runner's version: its hello's (build.rs) and the bundle's (build.sh)
-  Cargo.toml       package mobile-agent-ios-runner, library agent_ios: a static library for aarch64-apple-ios, an rlib for the host's tests
+  Cargo.toml       package mobipilot-ios-runner, library agent_ios: a static library for aarch64-apple-ios, an rlib for the host's tests
   build.rs         VERSION into the crate as AGENT_IOS_VERSION
-  build.sh         builds and signs dist/MobileAgentRunner-Runner.app, no xcodebuild project
+  build.sh         builds and signs dist/MobipilotRunner-Runner.app, no xcodebuild project
   shim/
     Runner.m       the XCTestCase, XCTest's idle waits replaced, the XCTest calls as C functions
   src/
@@ -31,7 +31,7 @@ agent-ios/
     xctree.rs      the snapshot's JSON as the Simulator reader's Elements, and the read
   NOTES.md         checkpoint notes of the change's group 4
   out/   (git-ignored)   Runner.o, the test bundle's image, the entitlements
-  dist/  (git-ignored)   MobileAgentRunner-Runner.app, which embeds the profile
+  dist/  (git-ignored)   MobipilotRunner-Runner.app, which embeds the profile
 ```
 
 The crate is a workspace member, so `cargo test`, `clippy` and `fmt` over the
@@ -53,10 +53,10 @@ On the Mac:
     keychain holds a valid "Apple Development" identity
     (`security find-identity -v -p codesigning` lists it);
   - an iOS App Development provisioning profile for the wildcard App ID
-    `dev.mobileagent.*` that includes the phone, downloaded through Xcode;
-    `build.sh` finds it by its name, `mobile-agent development` unless
-    `MOBILE_AGENT_IOS_PROFILE` names another;
-  - `MOBILE_AGENT_IOS_TEAM` exported, the team's identifier, which no
+    `dev.mobipilot.*` that includes the phone, downloaded through Xcode;
+    `build.sh` finds it by its name, `mobipilot development` unless
+    `MOBIPILOT_IOS_PROFILE` names another;
+  - `MOBIPILOT_IOS_TEAM` exported, the team's identifier, which no
     tracked file holds.
 
 On the phone, each step the person holding it takes:
@@ -78,14 +78,14 @@ to mount (`crates/ios`, Transport).
 ## Building and signing
 
 ```sh
-export MOBILE_AGENT_IOS_TEAM=<team>
-agent-ios/build.sh          # prints dist/MobileAgentRunner-Runner.app's path
+export MOBIPILOT_IOS_TEAM=<team>
+agent-ios/build.sh          # prints dist/MobipilotRunner-Runner.app's path
 just agent-ios-build        # the same, skipped without the team or the iPhoneOS SDK
 ```
 
 `build.sh` runs four steps:
 
-1. **The agent.** `cargo build --release --locked -p mobile-agent-ios-runner
+1. **The agent.** `cargo build --release --locked -p mobipilot-ios-runner
    --target aarch64-apple-ios` with `IPHONEOS_DEPLOYMENT_TARGET=17.0`: the
    static library `libagent_ios.a`.
 2. **One image.** The iPhoneOS SDK's `clang` compiles `shim/Runner.m` with
@@ -94,16 +94,16 @@ just agent-ios-build        # the same, skipped without the team or the iPhoneOS
    with rpaths to `/System/Developer`, where the developer disk image puts
    XCTest. Spike S10 found an `MH_DYLIB`, a `cdylib`'s shape, loads too.
 3. **The bundle.** A copy of Xcode's `XCTRunner.app` named
-   `MobileAgentRunner-Runner.app`:
+   `MobipilotRunner-Runner.app`:
 
    ```
-   MobileAgentRunner-Runner.app/
-     MobileAgentRunner-Runner          the template's executable, renamed and thinned to arm64
-     Info.plist                        dev.mobileagent.runner, UILaunchScreen, VERSION
+   MobipilotRunner-Runner.app/
+     MobipilotRunner-Runner          the template's executable, renamed and thinned to arm64
+     Info.plist                        dev.mobipilot.runner, UILaunchScreen, VERSION
      embedded.mobileprovision          the development profile
-     PlugIns/MobileAgentRunner.xctest/
-       MobileAgentRunner               the image of step 2
-       Info.plist                      dev.mobileagent.runner.xctest, BNDL, XCTContainsUITests, VERSION
+     PlugIns/MobipilotRunner.xctest/
+       MobipilotRunner               the image of step 2
+       Info.plist                      dev.mobipilot.runner.xctest, BNDL, XCTContainsUITests, VERSION
    ```
 
    The template is fat, and an A12 or later phone runs its arm64e slice,
@@ -118,7 +118,7 @@ just agent-ios-build        # the same, skipped without the team or the iPhoneOS
    `com.apple.developer.team-identifier` and `get-task-allow`, written to
    `out/entitlements.plist`; then `codesign --verify --deep --strict`. The
    identity is the one named `Apple Development` unless
-   `MOBILE_AGENT_IOS_IDENTITY` names another. The test manager accepted the
+   `MOBIPILOT_IOS_IDENTITY` names another. The test manager accepted the
    bundle signed outside Xcode on iOS 26.6.2.
 
 `build.sh` refuses with a message naming the step when the team, the
@@ -126,19 +126,19 @@ iPhoneOS SDK, the template, the identity or the profile is missing. A
 release build from scratch took 17.5 s on the maintainer's Mac and an
 incremental one 1.7 s. `out/` and `dist/` are git-ignored: the signed bundle
 embeds the profile, which names the team and its devices. `just
-agent-ios-build` skips with a message without `MOBILE_AGENT_IOS_TEAM`,
+agent-ios-build` skips with a message without `MOBIPILOT_IOS_TEAM`,
 without the iPhoneOS SDK, or with `SKIP_AGENT_BUILD=1`, and `just validate`
 runs it after `agent-build`.
 
 ## Versions
 
 `VERSION` holds one semantic version, `0.2.2`. `build.rs` reads it into the
-crate, so the hello names `mobile-agent-ios-runner 0.2.2`, and `build.sh`
+crate, so the hello names `mobipilot-ios-runner 0.2.2`, and `build.sh`
 writes it into both Info.plists' `CFBundleShortVersionString`: the three
 cannot disagree. The driver asks for a version (`ios::RunnerSpec`), and a
 runner whose hello names another is replaced by the bundle the spec names;
 `crates/ios`'s tests ask for `agent_ios::VERSION` and take the bundle from
-`MOBILE_AGENT_IOS_RUNNER_APP`. Spike S10's runner was `0.1.0`, so the first
+`MOBIPILOT_IOS_RUNNER_APP`. Spike S10's runner was `0.1.0`, so the first
 attach with this one replaced it on the phone (task 4.2); `0.2.1` serves the
 keyboard's window bounded by what it draws while a hardware keyboard serves
 the field in focus, nothing or the strip of a keyboard toolbar (rn-app-fixes,
@@ -149,7 +149,7 @@ Change `VERSION` whenever the runner changes what it serves.
 ## How it runs
 
 The driver starts the runner through `idevice`'s `xctest` session; XCTest
-loads the test bundle and runs `MobileAgentRunnerTests.testRunner`, which
+loads the test bundle and runs `MobipilotRunnerTests.testRunner`, which
 never returns: it logs the idle waits the shim replaced, calls
 `agent_ios_start(27183)` and spins the main run loop, on which the shim
 runs the XCTest calls that want the main thread. Its `+setUp` sets
@@ -171,7 +171,7 @@ WebDriverAgent's does.
   request during another is answered `busy`. A host that goes away, or
   `shutdown`, ends the connection and the runner takes the next; the runner
   ends with the test manager's session, which XCTest ends.
-- **The hello** names `mobile-agent-ios-runner` and `VERSION`, protocol
+- **The hello** names `mobipilot-ios-runner` and `VERSION`, protocol
   version 1, a 16 MiB frame limit and the capabilities `tree`, `input`,
   `screenshot` and `text_set`. It sends no change events and streams no
   frames: the host takes the device's frames itself (design D23).
@@ -373,7 +373,7 @@ screenshot]`, `UIScreen`'s scale.
 
 ## Tests
 
-`cargo test -p mobile-agent-ios-runner` runs the host's tests, which need no
+`cargo test -p mobipilot-ios-runner` runs the host's tests, which need no
 device:
 
 - `server`: the hello's name, version and capabilities; requests answered
@@ -395,25 +395,25 @@ device:
 
 The device tests live with the driver's, in `crates/ios/tests/`, and drive
 this runner through the driver's `Session`; they skip and pass without
-`MOBILE_AGENT_IOS_UDID`. With the phone on USB, unlocked, the fixtures
+`MOBIPILOT_IOS_UDID`. With the phone on USB, unlocked, the fixtures
 installed and the runner built:
 
 ```sh
-export MOBILE_AGENT_IOS_UDID=<udid> MOBILE_AGENT_IOS_TEAM=<team>
-export MOBILE_AGENT_IOS_RUNNER_APP=agent-ios/dist/MobileAgentRunner-Runner.app
-cargo test -p mobile-agent-ios                    # runner.rs, tree.rs, input.rs among them
-cargo test -p mobile-agent-ios --test tree -- --ignored --nocapture tree_series
-cargo test -p mobile-agent-ios --test input -- --ignored --nocapture runner_input_series
+export MOBIPILOT_IOS_UDID=<udid> MOBIPILOT_IOS_TEAM=<team>
+export MOBIPILOT_IOS_RUNNER_APP=agent-ios/dist/MobipilotRunner-Runner.app
+cargo test -p mobipilot-ios                    # runner.rs, tree.rs, input.rs among them
+cargo test -p mobipilot-ios --test tree -- --ignored --nocapture tree_series
+cargo test -p mobipilot-ios --test input -- --ignored --nocapture runner_input_series
 # the Simulator's listings tree.rs compares with, on a booted Simulator with both fixtures
-MOBILE_AGENT_SIM_UDID=<udid> cargo test -p mobile-agent-ios --test tree -- --ignored --nocapture record
+MOBIPILOT_SIM_UDID=<udid> cargo test -p mobipilot-ios --test tree -- --ignored --nocapture record
 ```
 
-`MOBILE_AGENT_IOS_RUNNER_APP` names the bundle an attach installs when the
+`MOBIPILOT_IOS_RUNNER_APP` names the bundle an attach installs when the
 phone's runner is missing or says hello with another version, a relative
 path taken from the workspace's root. A runner of the same version is not
 reinstalled: after changing the runner without changing `VERSION`, install
 it by hand (`xcrun devicectl device install app --device <udid>
-agent-ios/dist/MobileAgentRunner-Runner.app`) or change `VERSION`.
+agent-ios/dist/MobipilotRunner-Runner.app`) or change `VERSION`.
 
 ## Spec requirements and their checks
 

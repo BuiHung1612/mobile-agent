@@ -6,7 +6,7 @@
 # InputManagerGlobal, AccessibilityInteractionClient and the like), which
 # live in the library, android.jar, not in the program, so R8 neither
 # renames nor removes them and they need no rule.
--keep class dev.mobileagent.agent.Main {
+-keep class dev.mobipilot.agent.Main {
     public static void main(java.lang.String[]);
 }
 

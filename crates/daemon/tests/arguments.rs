@@ -132,7 +132,7 @@ fn a_line_that_is_no_request_is_refused_as_before() {
             r#"{"id": "r4", "action": "frobnicate", "session": "alice"}"#,
             json!("r4"),
             "unknown_action",
-            "unknown action \"frobnicate\"; run mobile-agent --help for the commands",
+            "unknown action \"frobnicate\"; run mobipilot --help for the commands",
         ),
     ] {
         let reply = ask(line);

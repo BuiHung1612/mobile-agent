@@ -1,13 +1,13 @@
-mobile-agent: drive Android and iOS targets; refs, selectors and JSON follow agent-browser.
+mobipilot: drive Android and iOS targets; refs, selectors and JSON follow agent-browser.
 
 Loop
-  mobile-agent snapshot -i   actionable elements, each ending in a ref
+  mobipilot snapshot -i   actionable elements, each ending in a ref
                              - button "Sign in" [id=login-submit, ref=e4]
-  mobile-agent click @e4     an action answers with the screen's delta once it
+  mobipilot click @e4     an action answers with the screen's delta once it
                              settled: no wait --settle, no second snapshot
   Act on refs from that listing or the delta; stale_ref means snapshot again.
-  --no-delta (or MOBILE_AGENT_NO_DELTA=1) answers with the action's line alone;
-  MOBILE_AGENT_SETTLE_TREE_ONLY=1 settles on the tree, not frames (video, maps).
+  --no-delta (or MOBIPILOT_NO_DELTA=1) answers with the action's line alone;
+  MOBIPILOT_SETTLE_TREE_ONLY=1 settles on the tree, not frames (video, maps).
 
 Commands
   open APP | close | devices | status | cancel | doctor
@@ -25,6 +25,6 @@ Output: --json prints {"success","data","error"}; a failure exits 1 with a
 snake_case code. Several devices: --device ID or --platform; --session NAME
 keeps claims and refs apart; --force takes a target over.
 
-More: mobile-agent help agent acting, or snapshots, refs, selectors, waiting,
+More: mobipilot help agent acting, or snapshots, refs, selectors, waiting,
 reading, errors, targets, iphones; help agent all prints the whole guide;
 help <command> gives a command's options.

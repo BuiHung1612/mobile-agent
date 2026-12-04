@@ -3,7 +3,7 @@
 //! the install timed.
 //!
 //! The bundle is the device build of `fixtures/swiftui`, signed for the team
-//! `MOBILE_AGENT_IOS_TEAM` names, which `MOBILE_AGENT_IOS_SWIFTUI_APP` points
+//! `MOBIPILOT_IOS_TEAM` names, which `MOBIPILOT_IOS_SWIFTUI_APP` points
 //! to (`DESTINATION=device fixtures/swiftui/build.sh` builds it and prints
 //! its path). Without it the tests skip. The fixture stays installed.
 
@@ -17,10 +17,10 @@ use std::time::{Duration, Instant};
 
 use ios::{Devices, IosDriver, LaunchOptions, Lifecycle};
 
-const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
+const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
 
 /// The variable naming the fixture's device build.
-const APP_VARIABLE: &str = "MOBILE_AGENT_IOS_SWIFTUI_APP";
+const APP_VARIABLE: &str = "MOBIPILOT_IOS_SWIFTUI_APP";
 
 /// The device and the fixture's bundle, or `None` after printing why the
 /// test is skipped.
@@ -106,7 +106,7 @@ fn the_fixture_is_installed_launched_with_an_environment_found_running_and_termi
     let missing = driver
         .launch(
             &udid,
-            "dev.mobileagent.placeholder.missing",
+            "dev.mobipilot.placeholder.missing",
             &LaunchOptions::new(),
         )
         .expect_err("not installed");
@@ -126,7 +126,7 @@ fn the_fixture_is_installed_launched_with_an_environment_found_running_and_termi
 }
 
 /// One series of installs of the fixture, timed, with the host's load before
-/// and after: `cargo test -p mobile-agent-ios --test lifecycle -- --ignored --nocapture`.
+/// and after: `cargo test -p mobipilot-ios --test lifecycle -- --ignored --nocapture`.
 #[test]
 #[ignore = "a measurement, run on a quiet host"]
 fn install_series() {

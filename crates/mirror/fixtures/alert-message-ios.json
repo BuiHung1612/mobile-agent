@@ -4,7 +4,7 @@
   "scale": 3,
   "windows": [
     {
-      "id": 1073741825, "kind": "application", "layer": 1, "package": "dev.mobileagent.fixture.swiftui",
+      "id": 1073741825, "kind": "application", "layer": 1, "package": "dev.mobipilot.fixture.swiftui",
       "title": "In-app alert", "bounds": [0, 0, 402, 874], "flags": ["active", "focused"], "events": false, "modal": true,
       "root": {"class": "UITransitionView", "bounds": [0, 0, 402, 874], "children": [
         {"class": "UIView", "bounds": [0, 0, 402, 874]},
@@ -64,7 +64,7 @@
       ]}
     },
     {
-      "id": 1, "kind": "application", "layer": 0, "package": "dev.mobileagent.fixture.swiftui",
+      "id": 1, "kind": "application", "layer": 0, "package": "dev.mobipilot.fixture.swiftui",
       "title": "FixtureSwiftUI", "bounds": [0, 0, 402, 874], "events": false,
       "root": {"class": "XCUIElementTypeApplication", "desc": "FixtureSwiftUI", "bounds": [0, 0, 402, 874], "children": [
         {"class": "XCUIElementTypeWindow", "bounds": [0, 0, 402, 874], "children": [

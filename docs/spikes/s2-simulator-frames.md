@@ -6,8 +6,8 @@ Spike S2 (task 2.5) checks two assumptions from Rust. The first is D6's: the Sim
 
 - Host: Apple M1 Max (8 performance and 2 efficiency cores), 64 GB, macOS 26.6.2 (25G83). Other work's builds, benchmarks and an Android emulator ran intermittently throughout; every measured step records the load averages it started under (below).
 - Xcode 27.0 (27A266a). CoreSimulator 1171.7 is in `/Library/Developer/PrivateFrameworks`. It re-exports CoreSimDeviceIO 1171.7 and links ROCKit 47 from the same directory. SimulatorKit 1005.2 was not loaded, because S2 needs nothing from it. Runtime iOS 26.5 (23F77).
-- Devices: `mobile-agent-spike`, an iPhone 17 (1206x2622 pixels at 3x) booted headless, carried the frame measurements. `mobile-agent-s2` was created, used, shut down and deleted twice for the lifecycle. DeviceHub.app and Simulator.app were never running.
-- App: the Expo fixture (`dev.mobileagent.fixture.expo`), Release build of main at `9a65ef4`, which reads the `FIXTURE_INITIAL_TAB` launch option from fixtures/CONTRACT.md.
+- Devices: `mobipilot-spike`, an iPhone 17 (1206x2622 pixels at 3x) booted headless, carried the frame measurements. `mobipilot-s2` was created, used, shut down and deleted twice for the lifecycle. DeviceHub.app and Simulator.app were never running.
+- App: the Expo fixture (`dev.mobipilot.fixture.expo`), Release build of main at `9a65ef4`, which reads the `FIXTURE_INITIAL_TAB` launch option from fixtures/CONTRACT.md.
 - Rust 1.95.0. Crates (all added with `sfw cargo add`), from `Cargo.lock`:
   - Runtime: `objc2` 0.6.4 with the `exception` feature, `objc2-foundation` 0.3.2, `objc2-core-foundation` 0.3.2, `objc2-io-surface` 0.3.2, `block2` 0.6.2, `dispatch2` 0.3.1, `libc` 0.2.189.
   - `turbojpeg` 1.5.1 (`turbojpeg-sys` 1.2.0). Its default build compiles the vendored libjpeg-turbo with cmake, which this host lacks, so it links the host's libjpeg-turbo 3.2.0 statically through `TURBOJPEG_SOURCE=explicit` in `.cargo/config.toml`.
@@ -52,13 +52,13 @@ Release build, device type iPhone 17, runtime iOS 26.5. Each command is a separa
 | shutdown | 3.08 s | 3.16 s | |
 | delete | 5.6 ms | 7.4 ms | completion arrives once the device is marked deleted |
 
-Run 1 started at load 4.27 and 6.86. The first boot then set off a burst of security scanning (XprotectService, syspolicyd) and I/O that pushed the 1-minute load to 198, so run 1's install and later steps ran inside it. Run 2 waited for the burst to pass: install through the second boot started at loads of 4.6 to 5.7, and the second boot's own burst reached 63 before the final shutdown. Reinstalling on the long-running `mobile-agent-spike` took 0.74 and 1.44 s.
+Run 1 started at load 4.27 and 6.86. The first boot then set off a burst of security scanning (XprotectService, syspolicyd) and I/O that pushed the 1-minute load to 198, so run 1's install and later steps ran inside it. Run 2 waited for the burst to pass: install through the second boot started at loads of 4.6 to 5.7, and the second boot's own burst reached 63 before the final shutdown. Reinstalling on the long-running `mobipilot-spike` took 0.74 and 1.44 s.
 
 Launch with environment was proven four ways:
 
 1. `sysctl(KERN_PROCARGS2)` on the pid that the completion handler returns shows every variable passed (`FIXTURE_INITIAL_TAB=anim` plus a marker), for every launch above.
 2. `ps -wwE` on the host shows the same.
-3. `xcrun simctl spawn <udid> launchctl print user/501/UIKitApplication:dev.mobileagent.fixture.expo[...]` lists `FIXTURE_INITIAL_TAB => anim` under the job's environment.
+3. `xcrun simctl spawn <udid> launchctl print user/501/UIKitApplication:dev.mobipilot.fixture.expo[...]` lists `FIXTURE_INITIAL_TAB => anim` under the job's environment.
 4. The fixture opened on the Anim tab instead of its default Login tab. That screenshot came through the spike's own display-surface path.
 
 The `environment` dictionary goes to the process unchanged; simctl's `SIMCTL_CHILD_` prefix is simctl's own convention.

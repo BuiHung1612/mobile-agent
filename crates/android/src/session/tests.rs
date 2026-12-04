@@ -50,7 +50,7 @@ fn session_with(
     let negotiated = connection.handshake(WAIT).unwrap();
     let info = AgentInfo::new(
         "emulator-5554",
-        "mobile-agent-0.1.0-p1-00ff",
+        "mobipilot-0.1.0-p1-00ff",
         812,
         &negotiated,
         "tok",

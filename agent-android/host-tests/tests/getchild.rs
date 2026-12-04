@@ -3,7 +3,7 @@
 //! On a debuggable build such as the API 36 emulator,
 //! `AccessibilityNodeInfo.getChild` can throw a `NullPointerException` from
 //! the accessibility client's integrity check instead of returning the child.
-//! With `--test-hooks`, the agent reads `MOBILE_AGENT_TEST_GET_CHILD_NPE` and
+//! With `--test-hooks`, the agent reads `MOBIPILOT_TEST_GET_CHILD_NPE` and
 //! throws that exception in place of the child with a given resource id, a
 //! given number of times. Thrown once, the child is fetched again and the
 //! read is complete; thrown twice, the child is skipped, counted as omitted
@@ -23,7 +23,7 @@ use protocol::snapshot::{Node, Snapshot, Truncation};
 const TARGET: &str = "cell-7";
 
 /// The environment variable that arms the hook.
-const HOOK_VAR: &str = "MOBILE_AGENT_TEST_GET_CHILD_NPE";
+const HOOK_VAR: &str = "MOBIPILOT_TEST_GET_CHILD_NPE";
 
 fn snapshot(client: &mut Client) -> Snapshot {
     match client.call(Call::Snapshot(SnapshotParams {

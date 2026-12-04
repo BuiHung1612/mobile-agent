@@ -50,20 +50,15 @@ fn the_session_and_json_flags_have_environment_twins() {
     let run = env
         .cli_env(
             &["open", APP],
-            &[
-                ("MOBILE_AGENT_SESSION", "alice"),
-                ("MOBILE_AGENT_JSON", "1"),
-            ],
+            &[("MOBIPILOT_SESSION", "alice"), ("MOBIPILOT_JSON", "1")],
         )
         .ok();
     assert_eq!(run.json()["data"]["opened"], APP);
     let reply = env
-        .cli_env(&["snapshot"], &[("MOBILE_AGENT_JSON", "true")])
+        .cli_env(&["snapshot"], &[("MOBIPILOT_JSON", "true")])
         .failed()
         .json();
     assert_eq!(reply["data"]["holder"], "alice", "{reply}");
-    let forced = env
-        .cli_env(&["snapshot"], &[("MOBILE_AGENT_FORCE", "1")])
-        .ok();
+    let forced = env.cli_env(&["snapshot"], &[("MOBIPILOT_FORCE", "1")]).ok();
     assert!(forced.stdout.contains("login-submit"), "{}", forced.stdout);
 }

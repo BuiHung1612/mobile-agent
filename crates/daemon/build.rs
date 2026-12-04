@@ -1,15 +1,15 @@
 //! Builds the Android agent with `agent-android/build.sh` and embeds its jar
 //! in the daemon, with its digest, so an installed daemon deploys the agent
-//! without the source tree or `MOBILE_AGENT_JAR` (task 8.11).
+//! without the source tree or `MOBIPILOT_JAR` (task 8.11).
 //!
 //! The script runs on a copy of `agent-android` in `OUT_DIR`, so builds of
 //! other profiles never share its `out/` and `dist/`, and the source tree is
-//! left alone. `MOBILE_AGENT_JAR` names a prebuilt jar to embed instead;
+//! left alone. `MOBIPILOT_JAR` names a prebuilt jar to embed instead;
 //! `SKIP_AGENT_BUILD=1` embeds none, for hosts without the Android SDK and a
 //! Kotlin compiler, and so does a build without `../../agent-android`, as of
 //! the crate's package from crates.io, which cannot hold the agent's
 //! sources; the daemon then refuses to deploy an agent unless
-//! `MOBILE_AGENT_JAR` names one at run time. Any other failure to produce
+//! `MOBIPILOT_JAR` names one at run time. Any other failure to produce
 //! the jar fails the build, with the script's output.
 
 use std::env;
@@ -22,7 +22,7 @@ use std::process::Command;
 const INPUTS: [&str; 4] = ["src", "VERSION", "build.sh", "agent.pro"];
 
 /// Where `build.sh` writes the jar, relative to its directory.
-const JAR: &str = "dist/mobile-agent-android.jar";
+const JAR: &str = "dist/mobipilot-android.jar";
 
 fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets it"));
@@ -32,7 +32,7 @@ fn main() {
         println!("cargo:rerun-if-changed={}", agent.join(input).display());
     }
     for variable in [
-        "MOBILE_AGENT_JAR",
+        "MOBIPILOT_JAR",
         "SKIP_AGENT_BUILD",
         "ANDROID_HOME",
         "KOTLIN_HOME",
@@ -40,20 +40,20 @@ fn main() {
         println!("cargo:rerun-if-env-changed={variable}");
     }
 
-    let prebuilt = env::var_os("MOBILE_AGENT_JAR").filter(|path| !path.is_empty());
+    let prebuilt = env::var_os("MOBIPILOT_JAR").filter(|path| !path.is_empty());
     let skipped = env::var("SKIP_AGENT_BUILD").is_ok_and(|value| value == "1");
     let jar = match prebuilt {
         Some(path) => fs::read(&path).unwrap_or_else(|error| {
             panic!(
-                "MOBILE_AGENT_JAR names {}, which cannot be read ({error}); build the agent with \
-                 agent-android/build.sh or unset MOBILE_AGENT_JAR",
+                "MOBIPILOT_JAR names {}, which cannot be read ({error}); build the agent with \
+                 agent-android/build.sh or unset MOBIPILOT_JAR",
                 Path::new(&path).display()
             )
         }),
         None if skipped => {
             println!(
                 "cargo:warning=SKIP_AGENT_BUILD=1: this daemon embeds no Android agent and \
-                 deploys one only from the jar MOBILE_AGENT_JAR names at run time"
+                 deploys one only from the jar MOBIPILOT_JAR names at run time"
             );
             Vec::new()
         }
@@ -61,20 +61,20 @@ fn main() {
             println!(
                 "cargo:warning=the Android agent's sources, ../../agent-android, are not there, \
                  as in the crate's package from crates.io: this daemon embeds no Android agent \
-                 and deploys one only from the jar MOBILE_AGENT_JAR names at run time"
+                 and deploys one only from the jar MOBIPILOT_JAR names at run time"
             );
             Vec::new()
         }
         None => build(&agent, &out),
     };
-    let embedded = out.join("mobile-agent-android.jar");
+    let embedded = out.join("mobipilot-android.jar");
     fs::write(&embedded, &jar).expect("OUT_DIR is writable");
     println!(
-        "cargo:rustc-env=MOBILE_AGENT_EMBEDDED_JAR={}",
+        "cargo:rustc-env=MOBIPILOT_EMBEDDED_JAR={}",
         embedded.display()
     );
     println!(
-        "cargo:rustc-env=MOBILE_AGENT_EMBEDDED_JAR_BUILD={}",
+        "cargo:rustc-env=MOBIPILOT_EMBEDDED_JAR_BUILD={}",
         digest(&jar)
     );
 }
@@ -110,14 +110,14 @@ fn build(agent: &Path, out: &Path) -> Vec<u8> {
         Ok(output) => panic!(
             "agent-android/build.sh did not build the Android agent the daemon embeds \
              ({}):\n{}{}\nInstall the Android SDK (platforms;android-36 and build-tools) and a \
-             Kotlin compiler, or set MOBILE_AGENT_JAR to a jar build.sh wrote, or set \
+             Kotlin compiler, or set MOBIPILOT_JAR to a jar build.sh wrote, or set \
              SKIP_AGENT_BUILD=1 to build a daemon without the agent",
             output.status,
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         ),
         Err(error) => panic!(
-            "cannot run agent-android/build.sh ({error}); set MOBILE_AGENT_JAR to a jar it wrote, \
+            "cannot run agent-android/build.sh ({error}); set MOBIPILOT_JAR to a jar it wrote, \
              or SKIP_AGENT_BUILD=1 to build a daemon without the agent"
         ),
     }

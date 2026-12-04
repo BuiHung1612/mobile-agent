@@ -2,7 +2,7 @@
 
 Jetpack Compose reference app for the benchmark harness and the spikes. It implements the shared fixture contract in [`../CONTRACT.md`](../CONTRACT.md) on Android, as the SwiftUI and Expo fixtures do on their platforms, so the harness and the spikes run the same flows on each of them.
 
-- Application id: `dev.mobileagent.fixture.compose`, one activity, `MainActivity`; app name `FixtureCompose`
+- Application id: `dev.mobipilot.fixture.compose`, one activity, `MainActivity`; app name `FixtureCompose`
 - Min SDK 26, compile and target SDK 36
 - Libraries: `activity-compose` and Compose `ui`, `foundation` and `material3`, nothing else. No navigation library: the tab bar is a Material `NavigationBar`, and only the selected screen is composed.
 - Content is fixed: nothing is random, no text depends on the time, and the app declares no `INTERNET` permission. The color scheme is Material's fixed light scheme (no dynamic color), the font scale is pinned to 1, and the system bar icons are dark in every system theme.
@@ -29,8 +29,8 @@ AGP 9.4.1 triggers one Gradle deprecation warning, `Configuration.setVisible` (s
 ```sh
 apk="$(./build.sh)"
 adb install -r "$apk"
-adb shell am start -n dev.mobileagent.fixture.compose/.MainActivity
-adb shell am force-stop dev.mobileagent.fixture.compose
+adb shell am start -n dev.mobipilot.fixture.compose/.MainActivity
+adb shell am force-stop dev.mobipilot.fixture.compose
 ```
 
 Add `-s <serial>` to target one device. The app opens on the Login tab.
@@ -38,7 +38,7 @@ Add `-s <serial>` to target one device. The app opens on the Login tab.
 The string intent extra `initial_tab` (`login`, `list`, `big`, `anim` or `system`) selects the tab shown at launch; an absent or unknown value selects Login:
 
 ```sh
-adb shell am start -S -n dev.mobileagent.fixture.compose/.MainActivity --es initial_tab big
+adb shell am start -S -n dev.mobipilot.fixture.compose/.MainActivity --es initial_tab big
 ```
 
 The activity reads the extra when it is created. `-S` force-stops a running instance first; without it, `am start` delivers the intent to the running activity, which keeps its current tab. After a configuration change such as a rotation, the saved tab wins over the extra.
@@ -46,14 +46,14 @@ The activity reads the extra when it is created. `-S` force-stops a running inst
 `adb install -r` keeps the location permission granted or denied. To return the app to never asked, so that the system dialog appears again:
 
 ```sh
-pkg=dev.mobileagent.fixture.compose
+pkg=dev.mobipilot.fixture.compose
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do
   adb shell pm revoke "$pkg" "android.permission.$p"
   adb shell pm clear-permission-flags "$pkg" "android.permission.$p" user-set user-fixed
 done
 ```
 
-Uninstalling the app with `adb uninstall dev.mobileagent.fixture.compose` before installing it resets the permission too.
+Uninstalling the app with `adb uninstall dev.mobipilot.fixture.compose` before installing it resets the permission too.
 
 ## Identifier contract
 

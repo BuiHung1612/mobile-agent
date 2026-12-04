@@ -1,4 +1,4 @@
-//! The `mobile-agent` CLI (design D1, D9): a thin client of the daemon. It
+//! The `mobipilot` CLI (design D1, D9): a thin client of the daemon. It
 //! parses agent-browser's grammar, sends one JSON request per command to the
 //! daemon over its Unix socket, and prints the reply as text or, with
 //! `--json`, as agent-browser's envelope. It links nothing of the daemon, so
@@ -87,9 +87,9 @@ fn truthy(value: &str) -> bool {
 /// Whether a command line that did not parse asked for JSON.
 fn wants_json(args: &[OsString]) -> bool {
     args.iter().any(|arg| arg == "--json")
-        || std::env::var("MOBILE_AGENT_JSON").is_ok_and(|v| truthy(&v))
+        || std::env::var("MOBIPILOT_JSON").is_ok_and(|v| truthy(&v))
         || config::load(
-            std::env::var_os("MOBILE_AGENT_CONFIG")
+            std::env::var_os("MOBIPILOT_CONFIG")
                 .map(std::path::PathBuf::from)
                 .as_deref(),
         )
@@ -145,7 +145,7 @@ fn usage_error(error: &clap::Error, json: bool) -> i32 {
 /// A command's help, as `<command> --help` prints it.
 fn help_command(words: &[String]) -> Result<String, clap::Error> {
     use clap::CommandFactory;
-    let mut line = vec!["mobile-agent".to_owned()];
+    let mut line = vec!["mobipilot".to_owned()];
     line.extend(words.iter().cloned());
     line.push("--help".to_owned());
     match args::Cli::try_parse_from(line) {

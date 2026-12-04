@@ -1,5 +1,5 @@
 //! Helpers shared by the integration tests: a scripted host, scratch
-//! directories, a reader for the markdown summary's tables, and `mobile-agent`
+//! directories, a reader for the markdown summary's tables, and `mobipilot`
 //! with a daemon serving fake targets.
 
 #![allow(dead_code)]
@@ -226,12 +226,12 @@ pub fn or_dash(value: &Value) -> String {
     value.as_str().unwrap_or("—").to_owned()
 }
 
-/// The `mobile-agent` CLI, built with its daemon beside this crate's binary on
+/// The `mobipilot` CLI, built with its daemon beside this crate's binary on
 /// first use: `cargo test --workspace` has built both already.
-pub fn mobile_agent() -> PathBuf {
+pub fn mobipilot() -> PathBuf {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
     BIN.get_or_init(|| {
-        let dir = Path::new(env!("CARGO_BIN_EXE_mobile-agent-bench"))
+        let dir = Path::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
             .parent()
             .expect("the harness binary lives in a directory");
         let mut cargo = Command::new(env!("CARGO"));
@@ -240,9 +240,9 @@ pub fn mobile_agent() -> PathBuf {
                 "build",
                 "--quiet",
                 "-p",
-                "mobile-agent",
+                "mobipilot",
                 "-p",
-                "mobile-agent-daemon",
+                "mobipilot-daemon",
                 "--bins",
             ])
             .current_dir(env!("CARGO_MANIFEST_DIR"));
@@ -252,48 +252,48 @@ pub fn mobile_agent() -> PathBuf {
         let status = cargo.status().expect("cargo runs");
         assert!(
             status.success(),
-            "cargo build -p mobile-agent -p mobile-agent-daemon failed"
+            "cargo build -p mobipilot -p mobipilot-daemon failed"
         );
-        dir.join("mobile-agent")
+        dir.join("mobipilot")
     })
     .clone()
 }
 
-/// What [`mobile_agent`]'s `--version` prints after the name: the release,
+/// What [`mobipilot`]'s `--version` prints after the name: the release,
 /// or local, and the commit (crates/cli/build.rs), the version a report
 /// records for it.
-pub fn mobile_agent_version() -> String {
-    let printed = Command::new(mobile_agent())
+pub fn mobipilot_version() -> String {
+    let printed = Command::new(mobipilot())
         .arg("--version")
         .output()
-        .expect("mobile-agent runs");
+        .expect("mobipilot runs");
     let printed = String::from_utf8_lossy(&printed.stdout);
     let version = printed
         .trim()
-        .strip_prefix("mobile-agent ")
+        .strip_prefix("mobipilot ")
         .unwrap_or_else(|| panic!("--version printed {printed:?}"));
     assert!(version.contains(" ("), "{version}");
     version.to_owned()
 }
 
-/// The daemon beside [`mobile_agent`].
-pub fn mobile_agent_daemon() -> PathBuf {
-    mobile_agent().with_file_name("mobile-agent-daemon")
+/// The daemon beside [`mobipilot`].
+pub fn mobipilot_daemon() -> PathBuf {
+    mobipilot().with_file_name("mobipilot-daemon")
 }
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
 /// A private socket directory whose daemon serves the fake targets `fake`
-/// (`MOBILE_AGENT_FAKE_TARGETS`), with a home and working directory inside it
+/// (`MOBIPILOT_FAKE_TARGETS`), with a home and working directory inside it
 /// so no user or project settings apply. Dropping it stops the daemon and
 /// removes the directory.
 pub struct FakeDevices {
     pub dir: PathBuf,
     pub fake: String,
     /// How long the fake targets take to show a change
-    /// (`MOBILE_AGENT_FAKE_LATENCY_MS`), so tap spans are not near zero.
+    /// (`MOBIPILOT_FAKE_LATENCY_MS`), so tap spans are not near zero.
     pub latency_ms: u32,
-    /// How long detaching a fake target takes (`MOBILE_AGENT_FAKE_STOP_MS`),
+    /// How long detaching a fake target takes (`MOBIPILOT_FAKE_STOP_MS`),
     /// as stopping the Android agent takes its time.
     pub stop_ms: u32,
 }
@@ -331,28 +331,28 @@ impl FakeDevices {
         self
     }
 
-    /// The environment every command gets: the developer's `MOBILE_AGENT_*`
+    /// The environment every command gets: the developer's `MOBIPILOT_*`
     /// variables and runtime directory removed, then this directory's own.
     pub fn env(&self) -> Vec<(OsString, Option<OsString>)> {
         let mut env: Vec<(OsString, Option<OsString>)> = std::env::vars_os()
             .map(|(key, _)| key)
             .filter(|key| {
                 let key = key.to_string_lossy();
-                key.starts_with("MOBILE_AGENT_") || key == "XDG_RUNTIME_DIR"
+                key.starts_with("MOBIPILOT_") || key == "XDG_RUNTIME_DIR"
             })
             .map(|key| (key, None))
             .collect();
         let mut set = |key: &str, value: OsString| env.push((key.into(), Some(value)));
         set("HOME", self.dir.join("home").into());
-        set("MOBILE_AGENT_SOCKET_DIR", self.dir.clone().into());
-        set("MOBILE_AGENT_DAEMON_BIN", mobile_agent_daemon().into());
-        set("MOBILE_AGENT_FAKE_TARGETS", self.fake.clone().into());
-        set("MOBILE_AGENT_IDLE_TIMEOUT_MS", "60000".into());
+        set("MOBIPILOT_SOCKET_DIR", self.dir.clone().into());
+        set("MOBIPILOT_DAEMON_BIN", mobipilot_daemon().into());
+        set("MOBIPILOT_FAKE_TARGETS", self.fake.clone().into());
+        set("MOBIPILOT_IDLE_TIMEOUT_MS", "60000".into());
         set(
-            "MOBILE_AGENT_FAKE_LATENCY_MS",
+            "MOBIPILOT_FAKE_LATENCY_MS",
             self.latency_ms.to_string().into(),
         );
-        set("MOBILE_AGENT_FAKE_STOP_MS", self.stop_ms.to_string().into());
+        set("MOBIPILOT_FAKE_STOP_MS", self.stop_ms.to_string().into());
         env
     }
 
@@ -360,17 +360,17 @@ impl FakeDevices {
     /// under `work_dir`.
     pub fn config(&self, work_dir: &Path) -> CliConfig {
         let mut config = CliConfig::new(work_dir);
-        config.program = mobile_agent();
+        config.program = mobipilot();
         config.env = self.env();
         config.cwd = Some(self.dir.clone());
         config.command_timeout = Duration::from_secs(60);
         config
     }
 
-    /// `mobile-agent --json <args>` in this directory's environment: its
+    /// `mobipilot --json <args>` in this directory's environment: its
     /// reply's `data`, asserting the command succeeded.
     pub fn cli(&self, args: &[&str]) -> Value {
-        let mut command = Command::new(mobile_agent());
+        let mut command = Command::new(mobipilot());
         for (key, value) in self.env() {
             match value {
                 Some(value) => command.env(key, value),
@@ -386,8 +386,8 @@ impl FakeDevices {
             .unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
         let reply: Value = serde_json::from_str(stdout.trim())
-            .unwrap_or_else(|e| panic!("mobile-agent {args:?} printed no JSON ({e}): {stdout}"));
-        assert_eq!(reply["success"], true, "mobile-agent {args:?}: {reply}");
+            .unwrap_or_else(|e| panic!("mobipilot {args:?} printed no JSON ({e}): {stdout}"));
+        assert_eq!(reply["success"], true, "mobipilot {args:?}: {reply}");
         reply["data"].clone()
     }
 
@@ -399,7 +399,7 @@ impl FakeDevices {
 
 impl Drop for FakeDevices {
     fn drop(&mut self) {
-        let mut command = Command::new(mobile_agent());
+        let mut command = Command::new(mobipilot());
         for (key, value) in self.env() {
             match value {
                 Some(value) => command.env(key, value),
@@ -417,7 +417,7 @@ impl Drop for FakeDevices {
     }
 }
 
-/// A stand-in for `mobile-agent` that logs its arguments and answers from
+/// A stand-in for `mobipilot` that logs its arguments and answers from
 /// canned replies: `--version` with 0.2.0, the first of `replies` whose
 /// pattern the command line contains with its exit status, a settle with a
 /// settled screen, and anything else with an empty success.
@@ -439,15 +439,15 @@ pub fn stand_in(dir: &Path, replies: &[(&str, &str, i32)]) -> PathBuf {
         r#"{"success":true,"data":{},"error":null}"#,
     )
     .unwrap();
-    let path = dir.join("mobile-agent");
+    let path = dir.join("mobipilot");
     fs::write(
         &path,
         format!(
             "#!/bin/sh\n\
              dir=\"${{0%/*}}\"\n\
-             echo \"$@\" >> \"$dir/mobile-agent.log\"\n\
+             echo \"$@\" >> \"$dir/mobipilot.log\"\n\
              case \" $* \" in\n\
-             *\" --version \"*) echo 'mobile-agent 0.2.0' ;;\n\
+             *\" --version \"*) echo 'mobipilot 0.2.0' ;;\n\
              {cases}\
              *\" --settle \"*) cat \"$dir/settle.json\" ;;\n\
              *) cat \"$dir/empty.json\" ;;\n\

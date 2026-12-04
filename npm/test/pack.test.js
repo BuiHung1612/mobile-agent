@@ -3,7 +3,7 @@
 // npm packages of a version from the release's three tarballs, as the
 // release workflow's npm-package job runs it. Each platform package holds
 // its target's binaries, executable, and the notices from the tarball, with
-// the license and the README; @mobileagent/cli holds the launcher; all four
+// the license and the README; @mobipilot/cli holds the launcher; all four
 // carry the version, the launcher's optional dependencies too, and list
 // exactly those files. A tarball that is missing or whose sums do not match
 // packs nothing. The tarballs are faked here, and the checkout's manifests
@@ -22,7 +22,7 @@ const { test } = require('node:test');
 const NPM = path.join(__dirname, '..');
 const PACK = path.join(NPM, 'pack.sh');
 const VERSION = '0.0.0-test.1';
-const COMMANDS = ['mobile-agent', 'mobile-agent-daemon', 'mobile-agent-mcp'];
+const COMMANDS = ['mobipilot', 'mobipilot-daemon', 'mobipilot-mcp'];
 const TARGETS = {
   'darwin-arm64': 'aarch64-apple-darwin',
   'linux-x64': 'x86_64-unknown-linux-gnu',
@@ -38,9 +38,9 @@ function sha256(file) {
  * its sum beside it, as the build jobs make them; `change` may alter a
  * tarball's directory before it is packed. */
 function release(change = () => {}) {
-  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'mobileagent-dist-'));
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'mobipilot-dist-'));
   for (const target of Object.values(TARGETS)) {
-    const name = `mobile-agent-${VERSION}-${target}`;
+    const name = `mobipilot-${VERSION}-${target}`;
     const dir = path.join(dist, name);
     fs.mkdirSync(dir);
     for (const command of COMMANDS) {
@@ -62,14 +62,14 @@ function release(change = () => {}) {
 }
 
 function pack(dist) {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'mobileagent-npm-'));
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'mobipilot-npm-'));
   const run = spawnSync('bash', [PACK, VERSION, dist, out], { encoding: 'utf8' });
   return { out, run };
 }
 
 /** The files of a packed package, each with whether it is executable, and its manifest. */
 function contents(tgz) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mobileagent-tgz-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mobipilot-tgz-'));
   const tar = spawnSync('tar', ['-xzf', tgz, '-C', dir]);
   assert.equal(tar.status, 0, String(tar.stderr));
   const files = [];
@@ -99,8 +99,8 @@ test('the four packages of a version, from the release tarballs, each listing ex
   const { out, run } = pack(release());
   assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
   const tarballs = [
-    `mobileagent-cli-${VERSION}.tgz`,
-    ...Object.keys(TARGETS).map((platform) => `mobileagent-cli-${platform}-${VERSION}.tgz`),
+    `mobipilot-cli-${VERSION}.tgz`,
+    ...Object.keys(TARGETS).map((platform) => `mobipilot-cli-${platform}-${VERSION}.tgz`),
   ];
   assert.deepEqual(fs.readdirSync(out).sort(), ['SHA256SUMS', ...tarballs].sort());
   const sums = fs.readFileSync(path.join(out, 'SHA256SUMS'), 'utf8');
@@ -111,19 +111,19 @@ test('the four packages of a version, from the release tarballs, each listing ex
   }
 
   for (const [platform, target] of Object.entries(TARGETS)) {
-    const { dir, files, manifest } = contents(path.join(out, `mobileagent-cli-${platform}-${VERSION}.tgz`));
+    const { dir, files, manifest } = contents(path.join(out, `mobipilot-cli-${platform}-${VERSION}.tgz`));
     assert.deepEqual(files, [
       'LICENSE',
       'README.md',
       'THIRD-PARTY-NOTICES.md',
-      'bin/mobile-agent *',
-      'bin/mobile-agent-daemon *',
-      'bin/mobile-agent-mcp *',
+      'bin/mobipilot *',
+      'bin/mobipilot-daemon *',
+      'bin/mobipilot-mcp *',
       'package.json',
     ]);
-    assert.equal(manifest.name, `@mobileagent/cli-${platform}`);
+    assert.equal(manifest.name, `@mobipilot/cli-${platform}`);
     assert.equal(manifest.version, VERSION);
-    assert.equal(fs.readFileSync(path.join(dir, 'bin', 'mobile-agent-mcp'), 'utf8'), `#!/bin/sh\necho mobile-agent-mcp ${target}\n`);
+    assert.equal(fs.readFileSync(path.join(dir, 'bin', 'mobipilot-mcp'), 'utf8'), `#!/bin/sh\necho mobipilot-mcp ${target}\n`);
     assert.equal(fs.readFileSync(path.join(dir, 'THIRD-PARTY-NOTICES.md'), 'utf8'), `# Notices for ${target}\n`);
     assert.equal(
       fs.readFileSync(path.join(dir, 'LICENSE'), 'utf8'),
@@ -131,21 +131,21 @@ test('the four packages of a version, from the release tarballs, each listing ex
     );
   }
 
-  const { files, manifest } = contents(path.join(out, `mobileagent-cli-${VERSION}.tgz`));
+  const { files, manifest } = contents(path.join(out, `mobipilot-cli-${VERSION}.tgz`));
   assert.deepEqual(files, [
     'LICENSE',
     'README.md',
-    'bin/mobile-agent-daemon.js *',
-    'bin/mobile-agent-mcp.js *',
-    'bin/mobile-agent.js *',
+    'bin/mobipilot-daemon.js *',
+    'bin/mobipilot-mcp.js *',
+    'bin/mobipilot.js *',
     'package.json',
     'shim.js',
   ]);
-  assert.equal(manifest.name, '@mobileagent/cli');
+  assert.equal(manifest.name, '@mobipilot/cli');
   assert.equal(manifest.version, VERSION);
   assert.deepEqual(
     manifest.optionalDependencies,
-    Object.fromEntries(Object.keys(TARGETS).map((platform) => [`@mobileagent/cli-${platform}`, VERSION])),
+    Object.fromEntries(Object.keys(TARGETS).map((platform) => [`@mobipilot/cli-${platform}`, VERSION])),
   );
 
   // The checkout's manifests are left as they are.
@@ -156,7 +156,7 @@ test('the four packages of a version, from the release tarballs, each listing ex
 
 test('a missing tarball packs nothing and names it', npm, () => {
   const dist = release();
-  const missing = `mobile-agent-${VERSION}-x86_64-unknown-linux-gnu.tar.gz`;
+  const missing = `mobipilot-${VERSION}-x86_64-unknown-linux-gnu.tar.gz`;
   fs.rmSync(path.join(dist, missing));
   const { out, run } = pack(dist);
   assert.notEqual(run.status, 0, run.stdout);
@@ -167,7 +167,7 @@ test('a missing tarball packs nothing and names it', npm, () => {
 test('a tarball whose sum or whose binaries sums do not match packs nothing', npm, () => {
   const tampered = release((target, dir) => {
     if (target === 'aarch64-unknown-linux-gnu') {
-      fs.appendFileSync(path.join(dir, 'mobile-agent-daemon'), 'echo changed\n');
+      fs.appendFileSync(path.join(dir, 'mobipilot-daemon'), 'echo changed\n');
     }
   });
   const inside = pack(tampered);
@@ -176,7 +176,7 @@ test('a tarball whose sum or whose binaries sums do not match packs nothing', np
   assert.deepEqual(fs.readdirSync(inside.out), []);
 
   const dist = release();
-  const name = `mobile-agent-${VERSION}-aarch64-apple-darwin.tar.gz`;
+  const name = `mobipilot-${VERSION}-aarch64-apple-darwin.tar.gz`;
   fs.writeFileSync(path.join(dist, `${name}.sha256`), `${'0'.repeat(64)}  ${name}\n`);
   const outside = pack(dist);
   assert.notEqual(outside.run.status, 0, outside.run.stdout);
@@ -186,7 +186,7 @@ test('a tarball whose sum or whose binaries sums do not match packs nothing', np
 
 test('the version must be a semantic version without the v', npm, () => {
   const dist = release();
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'mobileagent-npm-'));
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'mobipilot-npm-'));
   const run = spawnSync('bash', [PACK, `v${VERSION}`, dist, out], { encoding: 'utf8' });
   assert.notEqual(run.status, 0, run.stdout);
   assert.ok(run.stderr.includes('semantic version'), run.stderr);

@@ -31,7 +31,7 @@
 #   6. It refuses a value of the private terms file in any case, naming the
 #      term by its line in the list and never printing it, except in
 #      LICENSE's copyright line, in CODEOWNERS' owners and as the owner in the
-#      repository's own name, <owner>/mobile-agent, a term inside that owner's
+#      repository's own name, <owner>/mobipilot, a term inside that owner's
 #      handle included, in a line that holds the term nowhere else; without
 #      the file it says so and checks the patterns alone, and a list it is
 #      pointed at that does not exist is an error.
@@ -205,7 +205,7 @@ mkdir -p "$scratch/home"
 # private terms file, its output in out.txt and its status in $status.
 scan() {
   status=0
-  (cd "$repo" && env HOME="$scratch/home" MOBILE_AGENT_PRIVATE_TERMS= "$@" scripts/check-public.sh) \
+  (cd "$repo" && env HOME="$scratch/home" MOBIPILOT_PRIVATE_TERMS= "$@" scripts/check-public.sh) \
     > "$scratch/out.txt" 2>&1 || status=$?
 }
 # unstage <file...>: the files out of the index and the checkout.
@@ -243,7 +243,7 @@ homes="/home/"
 claude="/.claude"
 tmp_claude="/tmp/claude-"
 folders="/var/"
-worktrees="mobile-agent"
+worktrees="mobipilot"
 hex16="01234567"
 hex16+="89ABCDEF"
 prefix="0000"
@@ -265,7 +265,7 @@ planted "an iOS device identifier's prefix is refused" "an iOS device identifier
 planted "an Android serial after adb -s is refused" "an Android device serial" "adb -s ${android_id} shell getprop"
 planted "an Android serial in a devices listing is refused" "an Android device serial" \
   "${android_id}  android  android-device  Placeholder  device"
-planted "an Apple team id is refused" "an Apple team id" "MOBILE_AGENT_IOS_TEAM=${team}"
+planted "an Apple team id is refused" "an Apple team id" "MOBIPILOT_IOS_TEAM=${team}"
 planted "a signing identity's team id is refused" "an Apple team id" "Apple Development: placeholder (${identity})"
 at="@"
 planted "an email address is refused" "an email address" "write to someone${at}placeholder-mail.com"
@@ -287,7 +287,7 @@ expect "a file whose name holds a device identifier is refused" \
   grep -q -F "probes/${prefix}-${hex16}.txt: an iOS device identifier in the file's name" "$scratch/out.txt"
 unstage "probes/${prefix}-${hex16}.txt"
 
-printf 'MOBILE_AGENT_IOS_TEAM=TEAMPLACE1 and (PLACEHOLD0), emulator-5554, adb -s "$serial", NEXUS5X-SERIAL\n' \
+printf 'MOBIPILOT_IOS_TEAM=TEAMPLACE1 and (PLACEHOLD0), emulator-5554, adb -s "$serial", NEXUS5X-SERIAL\n' \
   > "$repo/placeholders.md"
 git -C "$repo" add placeholders.md
 scan
@@ -306,7 +306,7 @@ unstage THIRD-PARTY-NOTICES.md about.hbs
 printf '# placeholder terms\nplaceholder-private-value\n' > "$scratch/private-terms.txt"
 printf 'Written by Placeholder-Private-Value.\n' > "$repo/planted.md"
 git -C "$repo" add planted.md
-scan MOBILE_AGENT_PRIVATE_TERMS="$scratch/private-terms.txt"
+scan MOBIPILOT_PRIVATE_TERMS="$scratch/private-terms.txt"
 expect "a private term is refused in any case" test "$status" = 1
 expect "the refusal names the term by its line in the list" \
   grep -q -F 'planted.md:1: private term on line 2 of' "$scratch/out.txt"
@@ -315,19 +315,19 @@ expect "the refusal never prints the term" \
 scan
 expect "without the list the same file passes" test "$status" = 0
 unstage planted.md
-scan MOBILE_AGENT_PRIVATE_TERMS="$scratch/missing.txt"
+scan MOBIPILOT_PRIVATE_TERMS="$scratch/missing.txt"
 expect "a private terms file named but missing is an error" test "$status" = 2
 
 mkdir -p "$repo/.github"
 printf 'MIT License\n\nCopyright (c) 2026 placeholder-private-value\n' > "$repo/LICENSE"
 printf '* @placeholder-private-value\n' > "$repo/.github/CODEOWNERS"
 git -C "$repo" add LICENSE .github/CODEOWNERS
-scan MOBILE_AGENT_PRIVATE_TERMS="$scratch/private-terms.txt"
+scan MOBIPILOT_PRIVATE_TERMS="$scratch/private-terms.txt"
 expect "LICENSE's copyright line and CODEOWNERS' owners may hold a private term" test "$status" = 0
 printf 'MIT License\n\nCopyright (c) 2026 placeholder-private-value\nKept by placeholder-private-value.\n' \
   > "$repo/LICENSE"
 printf '* @placeholder-private-value\n# placeholder-private-value\n' > "$repo/.github/CODEOWNERS"
-scan MOBILE_AGENT_PRIVATE_TERMS="$scratch/private-terms.txt"
+scan MOBIPILOT_PRIVATE_TERMS="$scratch/private-terms.txt"
 expect "LICENSE's other lines may not" grep -q -F 'LICENSE:4: private term' "$scratch/out.txt"
 expect "CODEOWNERS' comments may not" grep -q -F '.github/CODEOWNERS:2: private term' "$scratch/out.txt"
 unstage LICENSE .github/CODEOWNERS
@@ -337,20 +337,20 @@ unstage LICENSE .github/CODEOWNERS
 # elsewhere or as part of another name.
 printf '# placeholder terms\nplaceholder-private-value\nprivate-value\n' > "$scratch/owner-terms.txt"
 cat > "$repo/install.md" <<'EOF'
-See https://github.com/Placeholder-Private-Value/mobile-agent/releases.
-gh attestation verify mobile-agent.tar.gz -R placeholder-private-value/mobile-agent
-- `gh release verify v1 -R placeholder-private-value/mobile-agent`, signed by placeholder-private-value/mobile-agent/.github/workflows/release.yml.
+See https://github.com/Placeholder-Private-Value/mobipilot/releases.
+gh attestation verify mobipilot.tar.gz -R placeholder-private-value/mobipilot
+- `gh release verify v1 -R placeholder-private-value/mobipilot`, signed by placeholder-private-value/mobipilot/.github/workflows/release.yml.
 EOF
 git -C "$repo" add install.md
-scan MOBILE_AGENT_PRIVATE_TERMS="$scratch/owner-terms.txt"
+scan MOBIPILOT_PRIVATE_TERMS="$scratch/owner-terms.txt"
 expect "the owner in the repository's own name passes, a term inside the handle included" test "$status" = 0
 cat > "$repo/install.md" <<'EOF'
-gh release download -R placeholder-private-value/mobile-agent, by placeholder-private-value.
-See placeholder-private-value/mobile-agent-other.
-Built by xplaceholder-private-value/mobile-agent.
-- From placeholder-private-value/mobile-agent, for the private-value.
+gh release download -R placeholder-private-value/mobipilot, by placeholder-private-value.
+See placeholder-private-value/mobipilot-other.
+Built by xplaceholder-private-value/mobipilot.
+- From placeholder-private-value/mobipilot, for the private-value.
 EOF
-scan MOBILE_AGENT_PRIVATE_TERMS="$scratch/owner-terms.txt"
+scan MOBIPILOT_PRIVATE_TERMS="$scratch/owner-terms.txt"
 expect "the term beside the repository's name is refused" grep -q -F 'install.md:1: private term on line 2' "$scratch/out.txt"
 expect "the term in another repository's name is refused" grep -q -F 'install.md:2: private term on line 2' "$scratch/out.txt"
 expect "the term inside another owner's name is refused" grep -q -F 'install.md:3: private term on line 2' "$scratch/out.txt"
@@ -399,7 +399,7 @@ commit() {
 # out.txt and its status in $status.
 history_scan() {
   status=0
-  (cd "$history" && env HOME="$scratch/home" MOBILE_AGENT_PRIVATE_TERMS= "$@" scripts/check-history.sh) \
+  (cd "$history" && env HOME="$scratch/home" MOBIPILOT_PRIVATE_TERMS= "$@" scripts/check-history.sh) \
     > "$scratch/out.txt" 2>&1 || status=$?
 }
 printf 'Build with `cargo build`.\n' > "$history/notes.md"
@@ -425,18 +425,18 @@ printf 'Written by Placeholder-Private-Value.\n' > "$history/old.md"
 commit "docs: an old line"
 printf 'Written by the maintainer.\n' > "$history/old.md"
 commit "docs: the line without the name"
-history_scan MOBILE_AGENT_PRIVATE_TERMS="$scratch/private-terms.txt"
+history_scan MOBIPILOT_PRIVATE_TERMS="$scratch/private-terms.txt"
 expect "a private term in an old blob is refused by its line in the list" \
   grep -q -F 'old.md:1: private term on line 2 of' "$scratch/out.txt"
 expect "the history scan never prints the term" \
   bash -c '! grep -q -i placeholder-private-value "$1"' _ "$scratch/out.txt"
 
 git -C "$history" reset -q --hard HEAD~2
-printf -- '- gh release download -R Placeholder-Private-Value/mobile-agent\n' > "$history/old.md"
-commit "docs: the repository's name, placeholder-private-value/mobile-agent"
+printf -- '- gh release download -R Placeholder-Private-Value/mobipilot\n' > "$history/old.md"
+commit "docs: the repository's name, placeholder-private-value/mobipilot"
 printf 'gh release download\n' > "$history/old.md"
 commit "docs: the line without the repository's name"
-history_scan MOBILE_AGENT_PRIVATE_TERMS="$scratch/owner-terms.txt"
+history_scan MOBIPILOT_PRIVATE_TERMS="$scratch/owner-terms.txt"
 expect "the owner in the repository's own name passes in an old blob and a message, a term inside the handle included" \
   test "$status" = 0
 

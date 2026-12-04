@@ -1,4 +1,4 @@
-# mobile-agent-android
+# mobipilot-android
 
 Host-side Android driver (design D11). So far it holds:
 
@@ -12,7 +12,7 @@ Host-side Android driver (design D11). So far it holds:
   selection and the status report (task 5.5).
 - `benches/`: the microbenchmark of the emulator frame hash, `FrameHasher::key`
   of a synthetic 540x1200 frame (design D14 of the `microbenchmarks` change).
-  `cargo bench -p mobile-agent-android -- --noplot` runs it, which needs no
+  `cargo bench -p mobipilot-android -- --noplot` runs it, which needs no
   device. The library sets `bench = false`, so its test harness never sees
   criterion's flags. `just micro` runs it with the other suites against
   `reports/micro/baseline.json`.
@@ -55,16 +55,16 @@ The integration tests confirmed four behaviours on the API 36 emulator:
 ## Agent deployment
 
 `agent::Deployer` deploys one agent build on one device. `AgentJar` is the jar
-`agent-android/build.sh` writes (`agent-android/dist/mobile-agent-android.jar`,
-or the path in `MOBILE_AGENT_JAR`), expected to report the version in
+`agent-android/build.sh` writes (`agent-android/dist/mobipilot-android.jar`,
+or the path in `MOBIPILOT_JAR`), expected to report the version in
 `agent-android/VERSION`, which the crate compiles in. `Deployer::attach` lists
 the agent processes with `ps -A -o PID,ARGS`, where the agent shows as
-`mobile-agent <socket>`, then:
+`mobipilot <socket>`, then:
 
 1. **Reuse.** When `Records` hold an agent for the serial and it still runs
    with the recorded pid and socket, the deployer connects with the recorded
    token and completes the handshake. If the host accepts the hello, it
-   names `mobile-agent-android <VERSION>`, and the record says the agent was
+   names `mobipilot-android <VERSION>`, and the record says the agent was
    started from the same build (`AgentJar::build`, the first 12 hex digits of
    an xxh3 digest of the jar), the connection is returned as
    `Outcome::Reused` and no process starts. The agent's previous connection,
@@ -81,7 +81,7 @@ the agent processes with `ps -A -o PID,ARGS`, where the agent shows as
    that does not answer as recorded is killed. Whatever is still there after `exit_timeout` (3 s) is killed by
    pid, after checking that `/proc/<pid>/cmdline` still names its socket.
 3. **Conflict.** Any other agent process serves another host, so it is a
-   `Conflict` naming it (`mobile-agent`, its pid and socket), reported at once
+   `Conflict` naming it (`mobipilot`, its pid and socket), reported at once
    without starting anything. With `DeployOptions::force` the launch passes
    `--force`, and the new agent stops it along with any other known
    automation client.
@@ -91,10 +91,10 @@ the agent processes with `ps -A -o PID,ARGS`, where the agent shows as
      0666), so read-only for everyone is the one mode that arrives unwidened
      and never writable.
    - The socket name is per launch and says which build listens on it:
-     `mobile-agent-<version>-p<protocol>-<build>-<12 random hex digits>`.
+     `mobipilot-<version>-p<protocol>-<build>-<12 random hex digits>`.
      The token is 16 random bytes as hex.
-   - The launch runs `read -r t && (trap '' HUP PIPE; MOBILE_AGENT_TOKEN="$t"
-     CLASSPATH=<jar> exec app_process / dev.mobileagent.agent.Main serve
+   - The launch runs `read -r t && (trap '' HUP PIPE; MOBIPILOT_TOKEN="$t"
+     CLASSPATH=<jar> exec app_process / dev.mobipilot.agent.Main serve
      --socket <socket> --idle-exit-ms <ms> </dev/null &)` on a shell v2
      stream and writes the token to its standard input, so the token is on
      no command line.
@@ -265,7 +265,7 @@ keyboard, the warning, and what failed since. On the API 36 emulator started
 with `-grpc 8554 -grpc-use-token`:
 
 ```
-emulator-5554: mobile-agent-android 0.1.0 over protocol 1, pid 2973, socket mobile-agent-0.1.0-p1-7fec0cb05341-9f3cf6e22dae, launched
+emulator-5554: mobipilot-android 0.1.0 over protocol 1, pid 2973, socket mobipilot-0.1.0-p1-7fec0cb05341-9f3cf6e22dae, launched
 input: emulator controller at http://127.0.0.1:8554 (taps, long presses and swipes)
 frames: emulator controller, 14 received
 screenshots: agent
@@ -325,7 +325,7 @@ restart, `grpc <port>`, sent for example with `adb -s <serial> emu grpc <port>`.
 `build.rs` generates the client from the proto that the installed emulator
 ships, because the AOSP copy is older. It looks for the proto in this order:
 
-1. `MOBILE_AGENT_EMULATOR_PROTO`, the path of a proto file;
+1. `MOBIPILOT_EMULATOR_PROTO`, the path of a proto file;
 2. `$ANDROID_HOME/emulator/lib/emulator_controller.proto`;
 3. the same under `$ANDROID_SDK_ROOT`;
 4. the same under the SDK's default location (`~/Library/Android/sdk` on macOS,
@@ -340,7 +340,7 @@ CI needs the SDK's copy too, since a build without it fails and says how to
 provide one. The actions/runner-images readmes list Android Emulator 37.1.11
 on the macOS 26 image, under `$ANDROID_HOME`. The Ubuntu 24.04 image has the
 SDK but not the emulator package, so the Linux job must install it before
-building, with `sdkmanager emulator`, or point `MOBILE_AGENT_EMULATOR_PROTO` at
+building, with `sdkmanager emulator`, or point `MOBIPILOT_EMULATOR_PROTO` at
 a copy of the SDK's proto.
 
 ### Vendored emulator proto
@@ -357,30 +357,30 @@ the SDK file over it and record the new SHA here.
 Unit tests need no device:
 
 ```sh
-cargo test -p mobile-agent-android
+cargo test -p mobipilot-android
 ```
 
-The integration tests in `tests/` run when `MOBILE_AGENT_ANDROID_SERIAL` names a
+The integration tests in `tests/` run when `MOBIPILOT_ANDROID_SERIAL` names a
 device on the local adb server. Without it, each test prints
 `skipped <test>: ...` and passes, which is what CI does. The emulator tests
 need an emulator started with `-grpc <port> -grpc-use-token`. Two bounds are
 wall-clock, measured on a quiet developer Mac: the shell round trip under
 50 ms at p50 in `adb_device::shell_round_trip`, and the conflict found in
 under 1 s in `agent_deploy::an_agent_another_host_started_is_a_conflict_until_forced`;
-with `MOBILE_AGENT_HOST_GATES=off`, as `.github/workflows/device-tests.yml`
+with `MOBIPILOT_HOST_GATES=off`, as `.github/workflows/device-tests.yml`
 sets it on GitHub's shared runners, each prints what it measured beside its
 bound and asserts the rest.
 
 ```sh
 eval "$(mise env)"   # ANDROID_HOME and the SDK tools
-MOBILE_AGENT_ANDROID_SERIAL=emulator-5554 cargo test -p mobile-agent-android -- --nocapture
+MOBIPILOT_ANDROID_SERIAL=emulator-5554 cargo test -p mobipilot-android -- --nocapture
 ```
 
 What the adb integration tests do on the device:
 
-- They push files named `/data/local/tmp/mobile-agent-it-*` and delete them,
+- They push files named `/data/local/tmp/mobipilot-it-*` and delete them,
   retrying the deletion if the emulator's adb transport reconnects meanwhile.
-- They install forward and reverse rules on sockets named `mobile-agent-it-*`.
+- They install forward and reverse rules on sockets named `mobipilot-it-*`.
   Forward rules are removed first. The reverse rule is removed only after every
   connection through it has closed, because the adb server aborts when a
   device-side connection arrives for a reverse rule it has already dropped
@@ -393,7 +393,7 @@ What the agent deployment tests (`tests/agent_deploy.rs`) do on the device:
 - They start agents from the jar `agent-android/build.sh` wrote, with a 10 s
   idle bound, and stop each one at the end; a test that fails first kills its
   agents by pid, checking `/proc/<pid>/cmdline` against their sockets.
-- The replacement test starts the current dex with every `mobile-agent-android
+- The replacement test starts the current dex with every `mobipilot-android
   0.1.0` rewritten to `0.0.9` and the dex checksum recomputed, pushed as a bare
   dex, which `app_process` loads like a jar. The agent has no option to report
   another version. The build test pushes the jar's own dex bare: the same
@@ -417,7 +417,7 @@ What the agent session tests (`tests/agent_session.rs`) do on the device:
 and run on a quiet device:
 
 ```sh
-MOBILE_AGENT_ANDROID_SERIAL=emulator-5554 cargo test --release -p mobile-agent-android \
+MOBIPILOT_ANDROID_SERIAL=emulator-5554 cargo test --release -p mobipilot-android \
   --test measure -- --ignored --nocapture
 ```
 

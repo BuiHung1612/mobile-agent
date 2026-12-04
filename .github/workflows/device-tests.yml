@@ -54,7 +54,7 @@ env:
   # under a load average of 17 to 19 on 3 cores, a click dispatched in 72 ms against 5 ms. With
   # the variable off, those tests print what they measured and assert only the order of events
   # and the replies' fields.
-  MOBILE_AGENT_HOST_GATES: "off"
+  MOBIPILOT_HOST_GATES: "off"
 
 jobs:
   simulator:
@@ -130,24 +130,24 @@ jobs:
           swiftui=$(fixtures/swiftui/build.sh)
           expo=$(fixtures/expo/build.sh)
           {
-            echo "MOBILE_AGENT_SWIFTUI_APP=$swiftui"
-            echo "MOBILE_AGENT_EXPO_APP=$expo"
+            echo "MOBIPILOT_SWIFTUI_APP=$swiftui"
+            echo "MOBIPILOT_EXPO_APP=$expo"
           } >> "$GITHUB_ENV"
       - name: Boot a Simulator, install the fixtures and open the Expo fixture
         # As benchmarks.yml's harness-simulator boots its Simulator, with the Expo fixture installed
         # beside the SwiftUI one and launched on its Login tab, where the Simulator driver's tests
         # start (crates/simulator/README.md, Tests). Its UDID is the variable that gates the
-        # Simulator tests. MOBILE_AGENT_SIM_FRESH_UDID stays unset: each test binary that needs a
+        # Simulator tests. MOBIPILOT_SIM_FRESH_UDID stays unset: each test binary that needs a
         # device on its first boot creates one with the fixtures above and deletes it when it exits.
         run: |
-          udid=$(xcrun simctl create mobile-agent-device-tests "iPhone 17")
-          echo "MOBILE_AGENT_SIM_UDID=$udid" >> "$GITHUB_ENV"
-          MOBILE_AGENT_SIM_UDID=$udid
-          xcrun simctl bootstatus "$MOBILE_AGENT_SIM_UDID" -b
-          xcrun simctl install "$MOBILE_AGENT_SIM_UDID" "$MOBILE_AGENT_SWIFTUI_APP"
-          xcrun simctl install "$MOBILE_AGENT_SIM_UDID" "$MOBILE_AGENT_EXPO_APP"
-          xcrun simctl launch "$MOBILE_AGENT_SIM_UDID" dev.mobileagent.fixture.expo
-          xcrun simctl list devices "$MOBILE_AGENT_SIM_UDID"
+          udid=$(xcrun simctl create mobipilot-device-tests "iPhone 17")
+          echo "MOBIPILOT_SIM_UDID=$udid" >> "$GITHUB_ENV"
+          MOBIPILOT_SIM_UDID=$udid
+          xcrun simctl bootstatus "$MOBIPILOT_SIM_UDID" -b
+          xcrun simctl install "$MOBIPILOT_SIM_UDID" "$MOBIPILOT_SWIFTUI_APP"
+          xcrun simctl install "$MOBIPILOT_SIM_UDID" "$MOBIPILOT_EXPO_APP"
+          xcrun simctl launch "$MOBIPILOT_SIM_UDID" dev.mobipilot.fixture.expo
+          xcrun simctl list devices "$MOBIPILOT_SIM_UDID"
       - name: Run the workspace's tests, the Simulator's among them
         # The build's messages name each test binary's package for the summary. The scope and the
         # filter are split into words on purpose.
@@ -174,10 +174,10 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Delete the Simulator
-        if: always() && env.MOBILE_AGENT_SIM_UDID != ''
+        if: always() && env.MOBIPILOT_SIM_UDID != ''
         run: |
-          xcrun simctl shutdown "$MOBILE_AGENT_SIM_UDID" || true
-          xcrun simctl delete "$MOBILE_AGENT_SIM_UDID"
+          xcrun simctl shutdown "$MOBIPILOT_SIM_UDID" || true
+          xcrun simctl delete "$MOBIPILOT_SIM_UDID"
 
   emulator:
     name: Android emulator (Compose and Expo)
@@ -190,7 +190,7 @@ jobs:
       # The image's Android SDK, as in ci.yml.
       ANDROID_HOME: /usr/local/lib/android/sdk
       # The emulator the runner's step boots, the variable that gates the Android tests.
-      MOBILE_AGENT_ANDROID_SERIAL: emulator-5554
+      MOBIPILOT_ANDROID_SERIAL: emulator-5554
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

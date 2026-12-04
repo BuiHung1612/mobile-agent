@@ -4,7 +4,7 @@
   "scale": 2.625,
   "windows": [
     {
-      "id": 5, "kind": "application", "layer": 1, "package": "dev.mobileagent.fixture.compose", "title": "FixtureCompose",
+      "id": 5, "kind": "application", "layer": 1, "package": "dev.mobipilot.fixture.compose", "title": "FixtureCompose",
       "bounds": [0, 0, 408, 912], "flags": ["active", "focused"],
       "root": {"class": "android.widget.FrameLayout", "bounds": [0, 0, 408, 912], "children": [
         {"class": "androidx.compose.ui.platform.AndroidComposeView", "bounds": [0, 24, 408, 912], "children": [

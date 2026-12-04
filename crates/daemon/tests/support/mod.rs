@@ -14,14 +14,14 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 use serde_json::{Map, Value, json};
 
 /// The daemon binary under test.
-pub const BIN: &str = env!("CARGO_BIN_EXE_mobile-agent-daemon");
+pub const BIN: &str = env!("CARGO_BIN_EXE_mobipilot-daemon");
 
 pub const SOCKET: &str = "daemon.sock";
 pub const PID: &str = "daemon.pid";
 pub const VERSION: &str = "daemon.version";
 
 /// The fixture app every fake target has installed.
-pub const APP: &str = "dev.mobileagent.fixture.expo";
+pub const APP: &str = "dev.mobipilot.fixture.expo";
 
 /// The line the CLI sends for `snapshot -i` in the default session: its
 /// fields in the order serde_json writes a map's, and an id as the CLI makes
@@ -78,10 +78,10 @@ pub struct Builder {
 }
 
 impl Builder {
-    /// Fake targets as `MOBILE_AGENT_FAKE_TARGETS` lists them.
+    /// Fake targets as `MOBIPILOT_FAKE_TARGETS` lists them.
     pub fn fake(mut self, spec: &str) -> Builder {
         self.env
-            .push(("MOBILE_AGENT_FAKE_TARGETS".into(), spec.into()));
+            .push(("MOBIPILOT_FAKE_TARGETS".into(), spec.into()));
         self
     }
 
@@ -130,9 +130,9 @@ impl Builder {
         if self
             .env
             .iter()
-            .any(|(key, _)| key == "MOBILE_AGENT_FAKE_TARGETS")
+            .any(|(key, _)| key == "MOBIPILOT_FAKE_TARGETS")
         {
-            command.env_remove("MOBILE_AGENT_DRIVERS");
+            command.env_remove("MOBIPILOT_DRIVERS");
         }
         command
             .arg("--socket-dir")
@@ -142,7 +142,7 @@ impl Builder {
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
         // A daemon a failed test leaves behind exits on its own.
-        command.env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "60000");
+        command.env("MOBIPILOT_IDLE_TIMEOUT_MS", "60000");
         for (key, value) in &self.env {
             command.env(key, value);
         }
@@ -165,17 +165,17 @@ impl Builder {
     }
 }
 
-/// Removes every `MOBILE_AGENT_*` variable the developer's shell may carry,
-/// so a test sees only what it sets, except `MOBILE_AGENT_DRIVERS`: a daemon
+/// Removes every `MOBIPILOT_*` variable the developer's shell may carry,
+/// so a test sees only what it sets, except `MOBIPILOT_DRIVERS`: a daemon
 /// that serves the host's devices registers the drivers it names, and
 /// without it every driver the host runs, so a run against the Simulator
-/// alone (`MOBILE_AGENT_DRIVERS=simulator`) would still register the Android
+/// alone (`MOBIPILOT_DRIVERS=simulator`) would still register the Android
 /// driver, whose listing asks the adb server for its devices. A daemon with
 /// fake targets goes without it ([`Builder::spawn`]).
 pub fn clean_env(command: &mut Command) {
     for (key, _) in std::env::vars_os() {
         let name = key.to_string_lossy();
-        if name.starts_with("MOBILE_AGENT_") && name != "MOBILE_AGENT_DRIVERS" {
+        if name.starts_with("MOBIPILOT_") && name != "MOBIPILOT_DRIVERS" {
             command.env_remove(&key);
         }
     }

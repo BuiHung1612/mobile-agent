@@ -1,7 +1,7 @@
 //! The physical iOS driver (`crates/ios`, design D18 to D25) behind the
 //! daemon's driver contract and the mirror's backend traits, as
 //! `crates/ios/README.md`'s Driver contract maps them. The driver registers
-//! only when `MOBILE_AGENT_DRIVERS` names `ios` ([`super::OPT_IN`]).
+//! only when `MOBIPILOT_DRIVERS` names `ios` ([`super::OPT_IN`]).
 //!
 //! - Discovery lists every iPhone attached over USB, ready or in the first
 //!   readiness state it has not passed (`device_locked`,
@@ -11,7 +11,7 @@
 //! - Attaching connects the device (readiness, the developer disk image,
 //!   the CoreDevice tunnel), starts the resident runner `agent-ios` builds,
 //!   of this workspace's `agent-ios/VERSION`, installing the bundle
-//!   `agent-ios/build.sh` wrote, or the one `MOBILE_AGENT_IOS_RUNNER_APP`
+//!   `agent-ios/build.sh` wrote, or the one `MOBIPILOT_IOS_RUNNER_APP`
 //!   names, when the phone's runner is missing or of another version, and
 //!   subscribes to the screen.
 //! - The tree source reads the foreground through the runner's snapshot,
@@ -25,7 +25,7 @@
 //!   (design D23); encoded frames come from the ones the stream holds.
 //! - Input goes through the disk image's `dtuhidd` from the host where the
 //!   device's iOS takes its reports, else through the runner's synthesis
-//!   (`MOBILE_AGENT_IOS_INPUT` picks one way alone); iOS key codes are
+//!   (`MOBIPILOT_IOS_INPUT` picks one way alone); iOS key codes are
 //!   keyboard usages or consumer-page buttons, as on the Simulator. Text goes
 //!   through the runner into the field with keyboard focus, tapping the
 //!   field a ref names first: typed, or set where typing fails, and set when
@@ -78,15 +78,15 @@ pub(crate) const NAME: &str = "ios";
 /// The variable that names the runner bundle an attach installs, a relative
 /// path taken from the workspace's root, as the device tests of
 /// `crates/ios` take it.
-pub(crate) const RUNNER_APP_VAR: &str = "MOBILE_AGENT_IOS_RUNNER_APP";
+pub(crate) const RUNNER_APP_VAR: &str = "MOBIPILOT_IOS_RUNNER_APP";
 
 /// The variable that picks the way touches, buttons and keys go: `auto`,
 /// the default, by the device's iOS; `dtuhidd` or `runner` alone.
-pub(crate) const INPUT_VAR: &str = "MOBILE_AGENT_IOS_INPUT";
+pub(crate) const INPUT_VAR: &str = "MOBIPILOT_IOS_INPUT";
 
 /// Where `agent-ios/build.sh` writes the runner bundle, from the workspace's
 /// root.
-pub(crate) const RUNNER_BUNDLE: &str = "agent-ios/dist/MobileAgentRunner-Runner.app";
+pub(crate) const RUNNER_BUNDLE: &str = "agent-ios/dist/MobipilotRunner-Runner.app";
 
 /// The screenshots a second a physical iPhone serves over the two
 /// connections the frames poll: 19.0 and 19.2 on the iPhone SE (3rd
@@ -739,7 +739,7 @@ fn workspace() -> &'static Path {
         .expect("crates/daemon sits two levels below the workspace's root")
 }
 
-/// The runner bundle an attach installs: the one `MOBILE_AGENT_IOS_RUNNER_APP`
+/// The runner bundle an attach installs: the one `MOBIPILOT_IOS_RUNNER_APP`
 /// (`variable`) names, a relative path taken from the workspace's root, else
 /// the one `agent-ios/build.sh` writes in the workspace this daemon was
 /// built in, as the Android driver finds its jar.
@@ -760,7 +760,7 @@ pub(crate) fn runner_doctor(bundle: &Path) -> Value {
     })
 }
 
-/// The way input goes, from `MOBILE_AGENT_IOS_INPUT`'s value: `auto` (or
+/// The way input goes, from `MOBIPILOT_IOS_INPUT`'s value: `auto` (or
 /// none), `dtuhidd` or `runner`, whatever the case.
 pub(crate) fn input_choice(variable: Option<&str>) -> Result<InputChoice, DriverError> {
     match variable
@@ -1293,7 +1293,7 @@ mod tests {
             Readiness::DiskImageUnmounted,
             Readiness::Locked,
             Readiness::NoSigningIdentity {
-                reason: "MOBILE_AGENT_IOS_TEAM is not set".into(),
+                reason: "MOBIPILOT_IOS_TEAM is not set".into(),
             },
         ] {
             let target = target_info(device(readiness.clone()));
@@ -1333,7 +1333,7 @@ mod tests {
             services_open: vec!["com.apple.instruments.server.services.processcontrol"],
             runner: Some(RunnerStatus {
                 state: RunnerState::Ready,
-                agent: Some("mobile-agent-ios-runner 0.2.0".into()),
+                agent: Some("mobipilot-ios-runner 0.2.0".into()),
                 capabilities: protocol::Capabilities::TREE
                     | protocol::Capabilities::INPUT
                     | protocol::Capabilities::SCREENSHOT
@@ -1358,7 +1358,7 @@ mod tests {
             pollers: Vec::new(),
             frame_error: None,
             bundle: Some(PathBuf::from(
-                "/placeholder/agent-ios/dist/MobileAgentRunner-Runner.app",
+                "/placeholder/agent-ios/dist/MobipilotRunner-Runner.app",
             )),
             battery: None,
         }
@@ -1497,7 +1497,7 @@ mod tests {
         assert_eq!(data["captureRate"], 19.1, "{data}");
         assert_eq!(data["framesReceived"], 34, "{data}");
         assert_eq!(
-            data["runner"]["agent"], "mobile-agent-ios-runner 0.2.0",
+            data["runner"]["agent"], "mobipilot-ios-runner 0.2.0",
             "{data}"
         );
         assert_eq!(data["runner"]["state"], "ready", "{data}");
@@ -1511,7 +1511,7 @@ mod tests {
             "frames: screenshots",
             "19.1 captures a second",
             "34 received",
-            "runner: mobile-agent-ios-runner 0.2.0",
+            "runner: mobipilot-ios-runner 0.2.0",
             "1 restart",
             "412",
         ] {
@@ -1597,7 +1597,7 @@ mod tests {
     }
 
     /// Task 5.1: the runner bundle is the one `agent-ios/build.sh` writes in
-    /// this workspace, unless `MOBILE_AGENT_IOS_RUNNER_APP` names another, a
+    /// this workspace, unless `MOBIPILOT_IOS_RUNNER_APP` names another, a
     /// relative path taken from the workspace's root, as the device tests of
     /// `crates/ios` take it.
     #[test]
@@ -1605,7 +1605,7 @@ mod tests {
         let built = runner_bundle(None);
         assert!(built.is_absolute(), "{}", built.display());
         assert!(
-            built.ends_with("agent-ios/dist/MobileAgentRunner-Runner.app"),
+            built.ends_with("agent-ios/dist/MobipilotRunner-Runner.app"),
             "{}",
             built.display()
         );
@@ -1624,7 +1624,7 @@ mod tests {
         assert_eq!(doctor["version"], agent_ios::VERSION);
     }
 
-    /// Task 5.1: `MOBILE_AGENT_IOS_INPUT` picks the way input goes: `auto`,
+    /// Task 5.1: `MOBIPILOT_IOS_INPUT` picks the way input goes: `auto`,
     /// the default, by the device's iOS; `dtuhidd` or `runner` alone.
     #[test]
     fn the_input_variable_takes_auto_dtuhidd_or_runner() {
@@ -1664,15 +1664,15 @@ mod tests {
         assert!(late.retryable);
         let missing = app_error(&ios::Error::AppNotInstalled {
             target: PHONE.into(),
-            bundle_id: "dev.mobileagent.placeholder".into(),
+            bundle_id: "dev.mobipilot.placeholder".into(),
         });
         assert_eq!(missing.code, "app_not_found");
         assert!(
-            missing.message.contains("dev.mobileagent.placeholder"),
+            missing.message.contains("dev.mobipilot.placeholder"),
             "{missing:?}"
         );
         let refused = app_error(&ios::Error::LaunchFailed {
-            bundle_id: "dev.mobileagent.placeholder".into(),
+            bundle_id: "dev.mobipilot.placeholder".into(),
             reason: "denied".into(),
         });
         assert_eq!(refused.code, "launch_failed");

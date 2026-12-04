@@ -48,7 +48,7 @@ fn script(swiftui_warm_p95: f64) -> FakeScript {
     use Primitive::*;
     use Screen::{Big, List};
     FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![
@@ -129,7 +129,7 @@ fn gate_table(text: &str) -> common::Table {
 }
 
 fn bench(args: &[&str], paths: &[&Path]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"));
     command.args(args);
     command.args(paths);
     command.output().unwrap()
@@ -140,7 +140,7 @@ fn run_binary(name: &str, script: &FakeScript) -> (Output, std::path::PathBuf) {
     let script_path = dir.join("script.json");
     fs::write(&script_path, serde_json::to_string(script).unwrap()).unwrap();
     let out = dir.join("report");
-    let output = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"))
+    let output = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
         .arg("run")
         .arg("--fake")
         .arg(&script_path)
@@ -193,7 +193,7 @@ fn iphone_script() -> FakeScript {
     use Primitive::*;
     use Screen::{Big, List};
     FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.2.0".into()),
         role: Role::UnderTest,
         targets: vec![Target::new("IPHONE-1", TargetClass::IosDevice)],
@@ -368,7 +368,7 @@ fn an_iphone_runs_gate_table_shows_the_reads_beside_the_replicas_for_its_snapsho
     let warm = read(Primitive::WarmSnapshot);
     assert_eq!(
         (warm.tool.as_str(), warm.target.as_str()),
-        ("mobile-agent", "IPHONE-1")
+        ("mobipilot", "IPHONE-1")
     );
     assert_eq!(
         (warm.fixture, warm.screen),
@@ -743,7 +743,7 @@ fn only_the_tool_under_test_is_gated() {
         verdict
             .rows
             .iter()
-            .all(|r| r.tool.as_deref() == Some("mobile-agent"))
+            .all(|r| r.tool.as_deref() == Some("mobipilot"))
     );
 }
 

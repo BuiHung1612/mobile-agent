@@ -11,8 +11,8 @@ Spike S1, task 2.4 of `mobile-automation-foundation`. A throwaway Kotlin program
 | Emulator | Android Emulator 37.1.11.0, AVD `pixel_api36`, `google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys`, API 36, arm64-v8a, 1080x2400 at 420 dpi. Shared: other work drove it during these runs, at times with the emulator process above 400% CPU. |
 | Physical device | None attached. Not measured. |
 | Toolchain | Kotlin 2.4.20 on Temurin 21.0.12.1, `d8` from build-tools 37.0.0, `platforms/android-36/android.jar`, adb 37.0.1, Rust 1.95.0 for the host tool |
-| Program | One `classes.dex` of 2.36 MB (the Kotlin stdlib included) in `s1-spike.jar`, started as `CLASSPATH=/data/local/tmp/s1-spike.jar app_process /data/local/tmp dev.mobileagent.spike.s1.Main <subcommand>` through `adb shell`, so it runs as uid 2000 |
-| Screens | Settings home; the Pixel launcher home; the Compose fixture `dev.mobileagent.fixture.compose` 1.0 (Compose UI 1.11.4, debug build) on Big, List, Anim and Login; the Expo fixture `dev.mobileagent.fixture.expo` 1.0.0 (React Native, release build with Hermes) on the same tabs |
+| Program | One `classes.dex` of 2.36 MB (the Kotlin stdlib included) in `s1-spike.jar`, started as `CLASSPATH=/data/local/tmp/s1-spike.jar app_process /data/local/tmp dev.mobipilot.spike.s1.Main <subcommand>` through `adb shell`, so it runs as uid 2000 |
+| Screens | Settings home; the Pixel launcher home; the Compose fixture `dev.mobipilot.fixture.compose` 1.0 (Compose UI 1.11.4, debug build) on Big, List, Anim and Login; the Expo fixture `dev.mobipilot.fixture.expo` 1.0.0 (React Native, release build with Hermes) on the same tabs |
 | Spike code | branch `spike/s1-android-ownership`: `f44d033` (check, red), `d4e6935` (ownership, tree), `b697144` (tap, events, screenshot, staleness), `07a80a0` (socket), `c32c770` (service stream), `168d677` (cleanup), `7df158f` (rotation note); `measure.sh` and the raw results come with this report |
 | Rerun | from the private copy: `cd spikes/s1-android-ownership && ./build.sh && (cd host && cargo build --release) && ./check.sh && ./measure.sh` |
 

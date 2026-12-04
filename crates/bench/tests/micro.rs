@@ -1,4 +1,4 @@
-//! Tasks 3.1 and 3.3: `mobile-agent-bench micro`, the runner of the host
+//! Tasks 3.1 and 3.3: `mobipilot-bench micro`, the runner of the host
 //! microbenchmarks (design D15): the quiet-host guard, the reader of
 //! criterion's files and of the suites' allocation lines, the comparison
 //! against the committed baseline, its threshold and the interval the
@@ -103,7 +103,7 @@ const LISTING: &str = "    1     0   0.1 /sbin/launchd
   500     1  13.3 /Applications/Placeholder Terminal.app/Contents/MacOS/stable
   600   500   0.0 -zsh
   700   600   0.4 just
-  800   700  25.0 /opt/rust/target/release/mobile-agent-bench
+  800   700  25.0 /opt/rust/target/release/mobipilot-bench
   801   800  96.0 /opt/rust/toolchains/1.98.1/bin/cargo
   802   801 310.0 /opt/rust/toolchains/1.98.1/bin/rustc
   900     1  17.2 /opt/android-sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless
@@ -289,7 +289,7 @@ fn the_guard_watches_the_builders_and_devices_the_reports_waited_for() {
         "javac",
         "SimulatorTrampoline",
         "placeholder scanner",
-        "mobile-agent-bench",
+        "mobipilot-bench",
     ] {
         assert!(!guard::watched(name), "{name} is not watched");
     }

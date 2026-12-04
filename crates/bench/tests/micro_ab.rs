@@ -1,4 +1,4 @@
-//! Task 3.1 of `ci-benchmarks`: `mobile-agent-bench micro --ab <base>`, two
+//! Task 3.1 of `ci-benchmarks`: `mobipilot-bench micro --ab <base>`, two
 //! refs compared on one host (design D2). The base is checked out beside
 //! the checkout and built in a target directory of its own, the suites run
 //! in rounds with the sides alternating, and each benchmark is judged by the

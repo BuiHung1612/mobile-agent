@@ -170,14 +170,14 @@ jobs:
       - name: Install the Rust toolchain from rust-toolchain.toml
         run: rustup toolchain install --no-self-update
       - name: Build the runner
-        run: cargo build --release -p mobile-agent-bench
+        run: cargo build --release -p mobipilot-bench
       - name: Compare base with head
         id: micro
         env:
           BASE: ${{ needs.resolve.outputs.base }}
         run: |
           status=0
-          target/release/mobile-agent-bench micro --ab "$BASE" --wait 10 \
+          target/release/mobipilot-bench micro --ab "$BASE" --wait 10 \
             --filter '^(protocol|mirror|daemon|android|mcp)/' --out "$OUT" || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
       - name: Write the summary
@@ -191,7 +191,7 @@ jobs:
           PREVIOUS: ${{ needs.resolve.outputs.previous }}
         run: |
           if [ -f "$OUT/report.json" ] && scripts/previous-artifact.sh "$PREVIOUS" micro-linux "$RUNNER_TEMP/previous"; then
-            target/release/mobile-agent-bench trend "$RUNNER_TEMP/previous/report.json" "$OUT/report.json" >> "$GITHUB_STEP_SUMMARY"
+            target/release/mobipilot-bench trend "$RUNNER_TEMP/previous/report.json" "$OUT/report.json" >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -236,14 +236,14 @@ jobs:
         # TODO: Socket Firewall does not wrap Homebrew.
         run: brew install jpeg-turbo
       - name: Build the runner
-        run: cargo build --release -p mobile-agent-bench
+        run: cargo build --release -p mobipilot-bench
       - name: Compare base with head
         id: micro
         env:
           BASE: ${{ needs.resolve.outputs.base }}
         run: |
           status=0
-          target/release/mobile-agent-bench micro --ab "$BASE" --wait 10 \
+          target/release/mobipilot-bench micro --ab "$BASE" --wait 10 \
             --filter '^simulator/' --out "$OUT" || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
       - name: Write the summary
@@ -257,7 +257,7 @@ jobs:
           PREVIOUS: ${{ needs.resolve.outputs.previous }}
         run: |
           if [ -f "$OUT/report.json" ] && scripts/previous-artifact.sh "$PREVIOUS" micro-macos "$RUNNER_TEMP/previous"; then
-            target/release/mobile-agent-bench trend "$RUNNER_TEMP/previous/report.json" "$OUT/report.json" >> "$GITHUB_STEP_SUMMARY"
+            target/release/mobipilot-bench trend "$RUNNER_TEMP/previous/report.json" "$OUT/report.json" >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -296,7 +296,7 @@ jobs:
         run: |
           {
             echo "OUT=$RUNNER_TEMP/bench/harness-simulator"
-            echo "MOBILE_AGENT_SOCKET_DIR=$RUNNER_TEMP/mobile-agent"
+            echo "MOBIPILOT_SOCKET_DIR=$RUNNER_TEMP/mobipilot"
             echo "AGENT_DEVICE_STATE_DIR=$RUNNER_TEMP/agent-device"
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -311,8 +311,8 @@ jobs:
       - name: Install libjpeg-turbo for the Simulator driver's frame encoder
         # TODO: Socket Firewall does not wrap Homebrew.
         run: brew install jpeg-turbo
-      - name: Build mobile-agent, its daemon and the harness
-        run: cargo build --release -p mobile-agent -p mobile-agent-daemon -p mobile-agent-bench
+      - name: Build mobipilot, its daemon and the harness
+        run: cargo build --release -p mobipilot -p mobipilot-daemon -p mobipilot-bench
       - name: Build the SwiftUI fixture
         run: |
           xcodebuild -version
@@ -320,7 +320,7 @@ jobs:
           echo "SWIFTUI_APP=$app" >> "$GITHUB_ENV"
       - name: Boot a Simulator and install the fixture
         run: |
-          udid=$(xcrun simctl create mobile-agent-bench "iPhone 17")
+          udid=$(xcrun simctl create mobipilot-bench "iPhone 17")
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" "$SWIFTUI_APP"
           xcrun simctl list devices "$udid"
@@ -353,9 +353,9 @@ jobs:
         env:
           ITERATIONS: ${{ needs.resolve.outputs.iterations }}
         run: |
-          mkdir -p "$MOBILE_AGENT_SOCKET_DIR" "$AGENT_DEVICE_STATE_DIR"
-          target/release/mobile-agent-bench baselines
-          target/release/mobile-agent-bench run --plan ci --gates none --target "$UDID" \
+          mkdir -p "$MOBIPILOT_SOCKET_DIR" "$AGENT_DEVICE_STATE_DIR"
+          target/release/mobipilot-bench baselines
+          target/release/mobipilot-bench run --plan ci --gates none --target "$UDID" \
             ${ITERATIONS:+--iterations "$ITERATIONS"} --out "$OUT"
       - name: Write the summary
         if: always()
@@ -368,7 +368,7 @@ jobs:
           PREVIOUS: ${{ needs.resolve.outputs.previous }}
         run: |
           if [ -f "$OUT/report.json" ] && scripts/previous-artifact.sh "$PREVIOUS" harness-simulator "$RUNNER_TEMP/previous"; then
-            target/release/mobile-agent-bench trend "$RUNNER_TEMP/previous/report.json" "$OUT/report.json" >> "$GITHUB_STEP_SUMMARY"
+            target/release/mobipilot-bench trend "$RUNNER_TEMP/previous/report.json" "$OUT/report.json" >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -402,7 +402,7 @@ jobs:
         run: |
           {
             echo "OUT=$RUNNER_TEMP/bench/harness-emulator"
-            echo "MOBILE_AGENT_SOCKET_DIR=$RUNNER_TEMP/mobile-agent"
+            echo "MOBIPILOT_SOCKET_DIR=$RUNNER_TEMP/mobipilot"
             echo "AGENT_DEVICE_STATE_DIR=$RUNNER_TEMP/agent-device"
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -435,8 +435,8 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "platforms;android-36" "build-tools;36.0.0" "build-tools;37.0.0" platform-tools
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - name: Build mobile-agent, its daemon with the Android agent, and the harness
-        run: cargo build --release -p mobile-agent -p mobile-agent-daemon -p mobile-agent-bench
+      - name: Build mobipilot, its daemon with the Android agent, and the harness
+        run: cargo build --release -p mobipilot -p mobipilot-daemon -p mobipilot-bench
       - name: Build the Compose fixture
         run: |
           apk=$(fixtures/compose/build.sh)
@@ -476,10 +476,10 @@ jobs:
           disable-animations: false
           # Each line runs in a shell of its own.
           script: |
-            mkdir -p "$MOBILE_AGENT_SOCKET_DIR" "$AGENT_DEVICE_STATE_DIR"
+            mkdir -p "$MOBIPILOT_SOCKET_DIR" "$AGENT_DEVICE_STATE_DIR"
             adb -s emulator-5554 install -r "$COMPOSE_APK"
-            target/release/mobile-agent-bench baselines
-            target/release/mobile-agent-bench run --plan ci --gates none --target emulator-5554 ${ITERATIONS:+--iterations "$ITERATIONS"} --out "$OUT"
+            target/release/mobipilot-bench baselines
+            target/release/mobipilot-bench run --plan ci --gates none --target emulator-5554 ${ITERATIONS:+--iterations "$ITERATIONS"} --out "$OUT"
       - name: Write the summary
         if: always()
         run: |
@@ -491,7 +491,7 @@ jobs:
           PREVIOUS: ${{ needs.resolve.outputs.previous }}
         run: |
           if [ -f "$OUT/report.json" ] && scripts/previous-artifact.sh "$PREVIOUS" harness-emulator "$RUNNER_TEMP/previous"; then
-            target/release/mobile-agent-bench trend "$RUNNER_TEMP/previous/report.json" "$OUT/report.json" >> "$GITHUB_STEP_SUMMARY"
+            target/release/mobipilot-bench trend "$RUNNER_TEMP/previous/report.json" "$OUT/report.json" >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

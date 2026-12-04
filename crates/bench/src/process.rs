@@ -157,14 +157,11 @@ mod tests {
     #[test]
     fn a_missing_program_is_an_error_naming_it() {
         let error = run(
-            &mut Command::new("mobile-agent-bench-no-such-program"),
+            &mut Command::new("mobipilot-bench-no-such-program"),
             Duration::from_secs(1),
         )
         .unwrap_err();
-        assert!(
-            error.contains("mobile-agent-bench-no-such-program"),
-            "{error}"
-        );
+        assert!(error.contains("mobipilot-bench-no-such-program"), "{error}");
     }
 
     #[test]

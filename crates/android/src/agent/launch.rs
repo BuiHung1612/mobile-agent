@@ -8,15 +8,15 @@ use std::io::Read;
 use std::time::Duration;
 
 /// The class `app_process` starts.
-pub const MAIN_CLASS: &str = "dev.mobileagent.agent.Main";
+pub const MAIN_CLASS: &str = "dev.mobipilot.agent.Main";
 
 /// The name the agent gives itself in the process list, followed by its
-/// socket name: `mobile-agent <socket>`.
-pub const PROCESS_NAME: &str = "mobile-agent";
+/// socket name: `mobipilot <socket>`.
+pub const PROCESS_NAME: &str = "mobipilot";
 
 /// The environment variable that carries the per-launch token, which keeps
 /// it out of the process list.
-pub const TOKEN_VARIABLE: &str = "MOBILE_AGENT_TOKEN";
+pub const TOKEN_VARIABLE: &str = "MOBIPILOT_TOKEN";
 
 /// Mode of the pushed jar: read-only for everyone. adbd copies the owner's
 /// bits to group and other, so 0o444 is the one mode that arrives unwidened
@@ -24,7 +24,7 @@ pub const TOKEN_VARIABLE: &str = "MOBILE_AGENT_TOKEN";
 pub const JAR_MODE: u32 = 0o444;
 
 /// Lists every process with its command line, where the agent appears as
-/// `mobile-agent <socket>`.
+/// `mobipilot <socket>`.
 pub const PS_COMMAND: &str = "ps -A -o PID,ARGS";
 
 /// Where the jar of the launch whose socket is `socket` is pushed.
@@ -74,7 +74,7 @@ fn quote(text: &str) -> String {
 }
 
 /// A per-launch socket name that also says which agent listens on it:
-/// `mobile-agent-<version>-p<protocol>-<build>-<id>`. The process list shows
+/// `mobipilot-<version>-p<protocol>-<build>-<id>`. The process list shows
 /// it, so the agent state of a target is known without connecting, which
 /// would take the agent's connection away from whoever holds it. The build
 /// tells apart two builds that report the same version.
@@ -110,7 +110,7 @@ impl SocketName {
 
     /// Parses a name this driver made; `None` for any other name.
     pub fn parse(name: &str) -> Option<SocketName> {
-        let rest = name.strip_prefix("mobile-agent-")?;
+        let rest = name.strip_prefix("mobipilot-")?;
         let mut parts = rest.rsplitn(4, '-');
         let id = parts.next()?;
         let build = parts.next()?;
@@ -146,7 +146,7 @@ impl fmt::Display for SocketName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "mobile-agent-{}-p{}-{}-{}",
+            "mobipilot-{}-p{}-{}-{}",
             self.version, self.protocol, self.build, self.id
         )
     }
@@ -219,7 +219,7 @@ fn present(value: Option<&str>) -> Option<&str> {
 /// A process named in an agent's report: `uiautomator` and its pid.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Holder {
-    /// A short name such as `uiautomator`, `mobile-agent` or `am-instrument`.
+    /// A short name such as `uiautomator`, `mobipilot` or `am-instrument`.
     pub name: String,
     pub pid: Option<u32>,
 }
@@ -325,7 +325,7 @@ pub struct RunningAgent {
     pub name: Option<SocketName>,
 }
 
-/// The agents in [`PS_COMMAND`]'s output: processes named `mobile-agent
+/// The agents in [`PS_COMMAND`]'s output: processes named `mobipilot
 /// <socket>`, and `app_process` running the agent's main class where the
 /// process could not rename itself. Wrappers such as `timeout` and the shell
 /// that started them are left out.
@@ -370,7 +370,7 @@ mod tests {
         let name = SocketName::new("0.1.0", 1, BUILD, "3f9a1c2b7d4e");
         assert_eq!(
             name.to_string(),
-            "mobile-agent-0.1.0-p1-0123456789ab-3f9a1c2b7d4e"
+            "mobipilot-0.1.0-p1-0123456789ab-3f9a1c2b7d4e"
         );
         assert_eq!(SocketName::parse(&name.to_string()), Some(name.clone()));
         assert!(name.is("0.1.0", 1, BUILD));
@@ -383,7 +383,7 @@ mod tests {
     fn versions_with_hyphens_and_build_metadata_survive_the_name() {
         let name = SocketName::new("1.2.0-rc.1+abc", 12, "00aa", "00ff");
         let text = name.to_string();
-        assert_eq!(text, "mobile-agent-1.2.0-rc.1_abc-p12-00aa-00ff");
+        assert_eq!(text, "mobipilot-1.2.0-rc.1_abc-p12-00aa-00ff");
         assert!(
             text.chars()
                 .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)),
@@ -397,13 +397,13 @@ mod tests {
     #[test]
     fn names_other_launchers_chose_do_not_parse() {
         for other in [
-            "mobile-agent-3f9a1c2b7d4e",
-            "mobile-agent-it-foo-1-2",
-            "mobile-agent-0.1.0-px-00aa-1a",
+            "mobipilot-3f9a1c2b7d4e",
+            "mobipilot-it-foo-1-2",
+            "mobipilot-0.1.0-px-00aa-1a",
             "scrcpy",
-            "mobile-agent--p1-00aa-1a",
+            "mobipilot--p1-00aa-1a",
             // A name without a build, from a driver before builds were named.
-            "mobile-agent-0.1.0-p1-3f9a1c2b7d4e",
+            "mobipilot-0.1.0-p1-3f9a1c2b7d4e",
         ] {
             assert_eq!(SocketName::parse(other), None, "{other}");
         }
@@ -434,8 +434,8 @@ mod tests {
     #[test]
     fn the_jar_goes_to_a_per_launch_path_in_data_local_tmp() {
         assert_eq!(
-            remote_jar("mobile-agent-0.1.0-p1-00ff"),
-            "/data/local/tmp/mobile-agent-0.1.0-p1-00ff.jar"
+            remote_jar("mobipilot-0.1.0-p1-00ff"),
+            "/data/local/tmp/mobipilot-0.1.0-p1-00ff.jar"
         );
     }
 
@@ -443,21 +443,21 @@ mod tests {
     fn the_launch_command_keeps_the_token_off_the_command_line_and_detaches() {
         let command = launch_command(
             "/data/local/tmp/a.jar",
-            "mobile-agent-0.1.0-p1-00ff",
+            "mobipilot-0.1.0-p1-00ff",
             Duration::from_secs(30),
             false,
             &[],
         );
         // The token comes from standard input into a variable.
         assert!(command.starts_with("read -r t && "), "{command}");
-        assert!(command.contains("MOBILE_AGENT_TOKEN=\"$t\""), "{command}");
+        assert!(command.contains("MOBIPILOT_TOKEN=\"$t\""), "{command}");
         // SIGHUP and SIGPIPE ignored, reparented to init, stdin from /dev/null.
         assert!(command.contains("trap '' HUP PIPE"), "{command}");
         assert!(command.contains("</dev/null &)"), "{command}");
         assert!(
             command.contains(
                 "CLASSPATH='/data/local/tmp/a.jar' exec app_process / \
-                 dev.mobileagent.agent.Main serve --socket 'mobile-agent-0.1.0-p1-00ff' \
+                 dev.mobipilot.agent.Main serve --socket 'mobipilot-0.1.0-p1-00ff' \
                  --idle-exit-ms 30000"
             ),
             "{command}"
@@ -482,14 +482,14 @@ mod tests {
 
     #[test]
     fn a_ready_line_gives_the_pid_socket_and_forced_holder() {
-        let line = "ready socket=mobile-agent-0.1.0-p1-00ff pid=812 uid=2000 protocol=1 \
+        let line = "ready socket=mobipilot-0.1.0-p1-00ff pid=812 uid=2000 protocol=1 \
                     capabilities=0x37 ownership=held connect_ms=12 window_wait_ms=66 windows=2 \
                     active=com.google.android.apps.nexuslauncher forced=-";
         let ready = parse_ready(line).unwrap();
         assert_eq!(
             ready,
             ReadyLine {
-                socket: "mobile-agent-0.1.0-p1-00ff".into(),
+                socket: "mobipilot-0.1.0-p1-00ff".into(),
                 pid: 812,
                 uid: Some(2000),
                 protocol: Some(1),
@@ -565,25 +565,25 @@ mod tests {
     fn agents_are_found_in_the_process_list_by_name_or_main_class() {
         let ps = "  PID ARGS\n\
                   \x20   1 init second_stage\n\
-                  \x20 812 mobile-agent mobile-agent-0.1.0-p1-0123456789ab-00ff\n\
-                  \x20 900 mobile-agent mobile-agent-3f9a1c2b7d4e\n\
-                  \x20 901 app_process / dev.mobileagent.agent.Main serve --socket s1 --idle-exit-ms 10\n\
-                  \x20 902 timeout -s KILL 600 app_process / dev.mobileagent.agent.Main serve --socket s2\n\
-                  \x20 903 sh -c read -r t && (trap '' HUP PIPE; exec app_process / dev.mobileagent.agent.Main serve --socket s3 &)\n\
+                  \x20 812 mobipilot mobipilot-0.1.0-p1-0123456789ab-00ff\n\
+                  \x20 900 mobipilot mobipilot-3f9a1c2b7d4e\n\
+                  \x20 901 app_process / dev.mobipilot.agent.Main serve --socket s1 --idle-exit-ms 10\n\
+                  \x20 902 timeout -s KILL 600 app_process / dev.mobipilot.agent.Main serve --socket s2\n\
+                  \x20 903 sh -c read -r t && (trap '' HUP PIPE; exec app_process / dev.mobipilot.agent.Main serve --socket s3 &)\n\
                   \x20 904 uiautomator events\n\
-                  \x20 905 grep mobile-agent\n";
+                  \x20 905 grep mobipilot\n";
         let agents = parse_agents(ps);
         assert_eq!(
             agents,
             vec![
                 RunningAgent {
                     pid: 812,
-                    socket: "mobile-agent-0.1.0-p1-0123456789ab-00ff".into(),
+                    socket: "mobipilot-0.1.0-p1-0123456789ab-00ff".into(),
                     name: Some(SocketName::new("0.1.0", 1, BUILD, "00ff")),
                 },
                 RunningAgent {
                     pid: 900,
-                    socket: "mobile-agent-3f9a1c2b7d4e".into(),
+                    socket: "mobipilot-3f9a1c2b7d4e".into(),
                     name: None,
                 },
                 RunningAgent {

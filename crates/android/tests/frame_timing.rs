@@ -2,7 +2,7 @@
 //! ignored by default and run with
 //!
 //! ```sh
-//! MOBILE_AGENT_ANDROID_SERIAL=emulator-5554 cargo test --release -p mobile-agent-android \
+//! MOBIPILOT_ANDROID_SERIAL=emulator-5554 cargo test --release -p mobipilot-android \
 //!   --test frame_timing -- --ignored --nocapture --test-threads 1
 //! ```
 //!
@@ -24,13 +24,13 @@
 //!   the change, and the `seq` step to it, show whether the stream was busy
 //!   when the changed frame was posted. `detail-back` brings the list back.
 //!
-//! `MOBILE_AGENT_FRAME_TIMING_FIXTURES` (default `compose,expo`),
-//! `MOBILE_AGENT_FRAME_TIMING_WIDTHS` (`540`),
-//! `MOBILE_AGENT_FRAME_TIMING_TAPS` (50, after 3 warm-up taps) and
-//! `MOBILE_AGENT_FRAME_TIMING_INPUTS` (`touch`; `touch,stream` alternates the
+//! `MOBIPILOT_FRAME_TIMING_FIXTURES` (default `compose,expo`),
+//! `MOBIPILOT_FRAME_TIMING_WIDTHS` (`540`),
+//! `MOBIPILOT_FRAME_TIMING_TAPS` (50, after 3 warm-up taps) and
+//! `MOBIPILOT_FRAME_TIMING_INPUTS` (`touch`; `touch,stream` alternates the
 //! session's two `sendTouch` calls with one `streamInputEvent` call carrying
 //! both, tap by tap) choose what `measure_tap_to_frame` runs.
-//! `MOBILE_AGENT_FRAME_TIMING_OUT` names a directory for a CSV of each series,
+//! `MOBIPILOT_FRAME_TIMING_OUT` names a directory for a CSV of each series,
 //! in host epoch microseconds, to line up with a trace of the guest.
 
 mod common;
@@ -64,8 +64,8 @@ use tonic::service::interceptor::InterceptedService;
 use tonic::transport::Channel;
 use xxhash_rust::xxh3::xxh3_64;
 
-const COMPOSE: &str = "dev.mobileagent.fixture.compose";
-const EXPO: &str = "dev.mobileagent.fixture.expo";
+const COMPOSE: &str = "dev.mobipilot.fixture.compose";
+const EXPO: &str = "dev.mobipilot.fixture.expo";
 
 /// No hash change for this long counts as settled.
 const QUIET: Duration = Duration::from_millis(400);
@@ -869,19 +869,19 @@ fn measure_tap_to_frame() {
     };
     let _device = device_lock();
     let device = AdbServer::from_env().device(&serial);
-    let fixtures = setting("MOBILE_AGENT_FRAME_TIMING_FIXTURES", "compose,expo");
-    let widths: Vec<u32> = setting("MOBILE_AGENT_FRAME_TIMING_WIDTHS", "540")
+    let fixtures = setting("MOBIPILOT_FRAME_TIMING_FIXTURES", "compose,expo");
+    let widths: Vec<u32> = setting("MOBIPILOT_FRAME_TIMING_WIDTHS", "540")
         .split(',')
         .map(|w| w.trim().parse().expect("widths in whole pixels"))
         .collect();
-    let taps: usize = setting("MOBILE_AGENT_FRAME_TIMING_TAPS", "50")
+    let taps: usize = setting("MOBIPILOT_FRAME_TIMING_TAPS", "50")
         .parse()
         .expect("a number of taps");
-    let inputs: Vec<Input> = setting("MOBILE_AGENT_FRAME_TIMING_INPUTS", "touch")
+    let inputs: Vec<Input> = setting("MOBIPILOT_FRAME_TIMING_INPUTS", "touch")
         .split(',')
         .map(Input::parse)
         .collect();
-    let out = std::env::var_os("MOBILE_AGENT_FRAME_TIMING_OUT").map(PathBuf::from);
+    let out = std::env::var_os("MOBIPILOT_FRAME_TIMING_OUT").map(PathBuf::from);
     for fixture in fixtures.split(',').map(str::trim) {
         let package = match fixture {
             "compose" => COMPOSE,

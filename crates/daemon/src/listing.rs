@@ -175,7 +175,7 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(10);
         attachment
             .apps
-            .launch("dev.mobileagent.fixture.expo", &big, deadline)
+            .launch("dev.mobipilot.fixture.expo", &big, deadline)
             .unwrap();
         let mut mirror = Mirror::new(attachment.backend, attachment.config);
         let options = SnapshotOptions::interactive();

@@ -4,7 +4,7 @@
   "scale": 3,
   "windows": [
     {
-      "id": 1, "kind": "application", "layer": 0, "package": "dev.mobileagent.placeholder", "title": "Placeholder",
+      "id": 1, "kind": "application", "layer": 0, "package": "dev.mobipilot.placeholder", "title": "Placeholder",
       "bounds": [0, 0, 402, 874], "flags": ["active", "focused"], "events": false,
       "root": {"class": "XCUIElementTypeApplication", "desc": "Placeholder", "bounds": [0, 0, 402, 874], "children": [
         {"class": "XCUIElementTypeWindow", "bounds": [0, 0, 402, 874], "children": [

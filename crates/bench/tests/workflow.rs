@@ -232,7 +232,7 @@ fn the_validation_workflow_runs_no_benchmark_and_says_where_they_are() {
         "ci.yml names benchmarks.yml"
     );
     assert!(
-        !text.contains("mobile-agent-bench"),
+        !text.contains("mobipilot-bench"),
         "ci.yml runs no benchmark"
     );
     assert!(!text.contains("just micro"), "ci.yml runs no benchmark");
@@ -298,7 +298,7 @@ fn the_device_tests_run_on_fresh_devices_on_a_schedule_or_a_dispatch_with_their_
     );
     // A shared runner is not the host the tests' millisecond bounds were set
     // for: both jobs record those measurements without judging them.
-    assert_eq!(workflow.at("env/MOBILE_AGENT_HOST_GATES").text(), "off");
+    assert_eq!(workflow.at("env/MOBIPILOT_HOST_GATES").text(), "off");
 
     // One job per device, on the runner of the benchmarks' harness job that
     // provisions the same device. The Simulator's tests boot devices of their
@@ -352,13 +352,13 @@ fn the_device_tests_run_on_fresh_devices_on_a_schedule_or_a_dispatch_with_their_
     let created = step_with(&simulator, &["xcrun simctl create"]);
     assert!(created.contains("\"iPhone 17\""), "{created}");
     assert!(
-        created.contains("MOBILE_AGENT_SIM_UDID=") && created.contains("$GITHUB_ENV"),
+        created.contains("MOBIPILOT_SIM_UDID=") && created.contains("$GITHUB_ENV"),
         "{created}"
     );
-    for fixture in ["$MOBILE_AGENT_SWIFTUI_APP", "$MOBILE_AGENT_EXPO_APP"] {
+    for fixture in ["$MOBIPILOT_SWIFTUI_APP", "$MOBIPILOT_EXPO_APP"] {
         assert!(
             created.contains(&format!(
-                "xcrun simctl install \"$MOBILE_AGENT_SIM_UDID\" \"{fixture}\""
+                "xcrun simctl install \"$MOBIPILOT_SIM_UDID\" \"{fixture}\""
             )),
             "{created}"
         );
@@ -367,7 +367,7 @@ fn the_device_tests_run_on_fresh_devices_on_a_schedule_or_a_dispatch_with_their_
         &simulator,
         &[
             "if: always()",
-            "xcrun simctl delete \"$MOBILE_AGENT_SIM_UDID\"",
+            "xcrun simctl delete \"$MOBIPILOT_SIM_UDID\"",
         ],
     );
 
@@ -392,7 +392,7 @@ fn the_device_tests_run_on_fresh_devices_on_a_schedule_or_a_dispatch_with_their_
         );
     }
     assert_eq!(
-        jobs.at("emulator/env/MOBILE_AGENT_ANDROID_SERIAL").text(),
+        jobs.at("emulator/env/MOBIPILOT_ANDROID_SERIAL").text(),
         "emulator-5554"
     );
     // The runner's step stops the emulator when its script ends, and adb can
@@ -697,16 +697,16 @@ fn the_release_workflow_builds_attests_and_verifies_the_binaries_on_a_dispatch()
     // The version reaches the CLI through the environment, never inline.
     let compile = step_with(&build, &["cargo build --release --locked"]);
     for wanted in [
-        "-p mobile-agent -p mobile-agent-daemon -p mobile-agent-mcp",
+        "-p mobipilot -p mobipilot-daemon -p mobipilot-mcp",
         "--target \"$TARGET\"",
-        "MOBILE_AGENT_RELEASE: ${{ inputs.version }}",
-        "MOBILE_AGENT_JAR:",
+        "MOBIPILOT_RELEASE: ${{ inputs.version }}",
+        "MOBIPILOT_JAR:",
     ] {
         assert!(compile.contains(wanted), "{wanted} in {compile}");
     }
     let pack = step_with(&build, &["tar -czf"]);
     for wanted in [
-        "mobile-agent-$VERSION-$TARGET",
+        "mobipilot-$VERSION-$TARGET",
         "THIRD-PARTY-NOTICES.md",
         "shasum -a 256",
         "SHA256SUMS",
@@ -729,10 +729,7 @@ fn the_release_workflow_builds_attests_and_verifies_the_binaries_on_a_dispatch()
     let verify = steps(&text, "verify");
     step_with(
         &verify,
-        &[
-            "uses: actions/download-artifact@",
-            "pattern: mobile-agent-*",
-        ],
+        &["uses: actions/download-artifact@", "pattern: mobipilot-*"],
     );
     let attested = step_with(&verify, &["gh attestation verify"]);
     for wanted in [
@@ -747,7 +744,7 @@ fn the_release_workflow_builds_attests_and_verifies_the_binaries_on_a_dispatch()
         attested.contains("shasum -a 256 -c \"$tarball.sha256\""),
         "{attested}"
     );
-    let ran = step_with(&verify, &["./mobile-agent --version"]);
+    let ran = step_with(&verify, &["./mobipilot --version"]);
     assert!(ran.contains("shasum -a 256 -c SHA256SUMS"), "{ran}");
 
     // No cache: none of the cache actions, and every tool's own cache off.
@@ -810,10 +807,7 @@ fn the_release_workflow_publishes_a_draft_pre_release_after_the_release_gate_unl
     };
     let checkout = position(&["uses: actions/checkout@"]);
     let check = position(&["scripts/release-notes.sh \"$VERSION\" > \"$RUNNER_TEMP/notes.md\""]);
-    let download = position(&[
-        "uses: actions/download-artifact@",
-        "pattern: mobile-agent-*",
-    ]);
+    let download = position(&["uses: actions/download-artifact@", "pattern: mobipilot-*"]);
     let draft =
         position(&["gh release create \"$TAG\" --draft --prerelease --target \"$GITHUB_SHA\""]);
     let undraft = position(&["gh release edit \"$TAG\" --draft=false"]);
@@ -833,9 +827,9 @@ fn the_release_workflow_publishes_a_draft_pre_release_after_the_release_gate_unl
     let assets = &publishing[download + 1..=draft].join("");
     let created = &publishing[draft];
     for wanted in [
-        "--title \"mobile-agent $VERSION\"",
+        "--title \"mobipilot $VERSION\"",
         "--notes-file \"$RUNNER_TEMP/notes.md\"",
-        "mobile-agent-*.tar.gz mobile-agent-*.tar.gz.sha256",
+        "mobipilot-*.tar.gz mobipilot-*.tar.gz.sha256",
         "THIRD-PARTY-NOTICES.md",
     ] {
         assert!(created.contains(wanted), "{wanted} in {created}");
@@ -918,10 +912,7 @@ fn the_release_workflow_packs_the_npm_packages_from_the_attested_tarballs_and_pu
     node(&packing);
     step_with(
         &packing,
-        &[
-            "uses: actions/download-artifact@",
-            "pattern: mobile-agent-*",
-        ],
+        &["uses: actions/download-artifact@", "pattern: mobipilot-*"],
     );
     let attested = step_with(&packing, &["gh attestation verify"]);
     for wanted in [
@@ -1050,17 +1041,17 @@ fn the_release_workflow_publishes_the_crates_after_the_release_with_crates_io_tr
     assert_eq!(
         release_crates(&text),
         [
-            "mobile-agent-protocol",
-            "mobile-agent-wire",
-            "mobile-agent-simulator-reader",
-            "mobile-agent-mirror",
-            "mobile-agent-ios-runner",
-            "mobile-agent-android",
-            "mobile-agent-simulator",
-            "mobile-agent-ios",
-            "mobile-agent-daemon",
-            "mobile-agent",
-            "mobile-agent-mcp",
+            "mobipilot-protocol",
+            "mobipilot-wire",
+            "mobipilot-simulator-reader",
+            "mobipilot-mirror",
+            "mobipilot-ios-runner",
+            "mobipilot-android",
+            "mobipilot-simulator",
+            "mobipilot-ios",
+            "mobipilot-daemon",
+            "mobipilot",
+            "mobipilot-mcp",
         ]
     );
 

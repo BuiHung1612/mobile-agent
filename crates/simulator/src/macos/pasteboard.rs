@@ -344,9 +344,9 @@ mod tests {
     /// runtime's own.
     fn listing() -> Vec<(String, bool)> {
         vec![
-            ("dev.mobileagent.fixture.swiftui".to_string(), true),
+            ("dev.mobipilot.fixture.swiftui".to_string(), true),
             ("com.apple.mobilesafari".to_string(), false),
-            ("dev.mobileagent.fixture.expo".to_string(), true),
+            ("dev.mobipilot.fixture.expo".to_string(), true),
         ]
     }
 
@@ -386,8 +386,8 @@ mod tests {
         assert_eq!(
             *device.grants.borrow(),
             [
-                "dev.mobileagent.fixture.swiftui",
-                "dev.mobileagent.fixture.expo"
+                "dev.mobipilot.fixture.swiftui",
+                "dev.mobipilot.fixture.expo"
             ],
             "each user application once, the runtime's own left alone"
         );
@@ -420,7 +420,7 @@ mod tests {
     #[test]
     fn the_application_directory_changes_with_an_install_and_is_none_when_missing() {
         let data = std::env::temp_dir().join(format!(
-            "mobile-agent-pasteboard-{}-{:?}",
+            "mobipilot-pasteboard-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));

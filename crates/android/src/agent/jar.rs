@@ -12,15 +12,14 @@ use std::sync::Arc;
 pub const AGENT_VERSION: &str = include_str!("../../AGENT_VERSION").trim_ascii();
 
 /// The name every agent build puts before its version in its hello.
-pub const AGENT_NAME: &str = "mobile-agent-android";
+pub const AGENT_NAME: &str = "mobipilot-android";
 
 /// Environment variable naming the jar to deploy instead of the default.
-pub const JAR_VAR: &str = "MOBILE_AGENT_JAR";
+pub const JAR_VAR: &str = "MOBIPILOT_JAR";
 
 /// Where `agent-android/build.sh` writes the jar in this source tree.
 pub fn default_jar_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../agent-android/dist/mobile-agent-android.jar")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../agent-android/dist/mobipilot-android.jar")
 }
 
 /// The jar could not be read.
@@ -67,7 +66,7 @@ impl fmt::Debug for AgentJar {
 }
 
 impl AgentJar {
-    /// The jar at `$MOBILE_AGENT_JAR`, else at [`default_jar_path`], expected
+    /// The jar at `$MOBIPILOT_JAR`, else at [`default_jar_path`], expected
     /// to report [`AGENT_VERSION`].
     pub fn locate() -> Result<AgentJar, JarError> {
         let path = std::env::var_os(JAR_VAR)
@@ -113,7 +112,7 @@ impl AgentJar {
     }
 
     /// The agent name and version its hello carries:
-    /// `mobile-agent-android <version>`.
+    /// `mobipilot-android <version>`.
     pub fn agent_name(&self) -> String {
         format!("{AGENT_NAME} {}", self.version)
     }
@@ -143,7 +142,7 @@ mod tests {
         let jar = AgentJar::from_bytes(vec![1, 2, 3], AGENT_VERSION);
         assert_eq!(
             jar.agent_name(),
-            format!("mobile-agent-android {AGENT_VERSION}")
+            format!("mobipilot-android {AGENT_VERSION}")
         );
         assert_eq!(jar.bytes(), &[1, 2, 3]);
         assert_eq!(jar.path(), None);
@@ -162,11 +161,10 @@ mod tests {
 
     #[test]
     fn a_missing_jar_says_how_to_build_it() {
-        let err =
-            AgentJar::from_path(Path::new("/nonexistent/mobile-agent-android.jar")).unwrap_err();
+        let err = AgentJar::from_path(Path::new("/nonexistent/mobipilot-android.jar")).unwrap_err();
         let text = err.to_string();
         assert!(
-            text.contains("/nonexistent/mobile-agent-android.jar"),
+            text.contains("/nonexistent/mobipilot-android.jar"),
             "{text}"
         );
         assert!(text.contains("agent-android/build.sh"), "{text}");
@@ -190,7 +188,7 @@ mod tests {
     fn the_default_path_is_the_build_output() {
         let path = default_jar_path();
         assert!(
-            path.ends_with("agent-android/dist/mobile-agent-android.jar"),
+            path.ends_with("agent-android/dist/mobipilot-android.jar"),
             "{}",
             path.display()
         );

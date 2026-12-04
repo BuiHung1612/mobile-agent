@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The four npm packages of a version, from the release's three tarballs
 # (design D7 of the alpha-release change): one platform package per target,
-# @mobileagent/cli-<platform>-<arch>, holding the tarball's three binaries in
-# bin/ and its THIRD-PARTY-NOTICES.md, and @mobileagent/cli, the launcher
+# @mobipilot/cli-<platform>-<arch>, holding the tarball's three binaries in
+# bin/ and its THIRD-PARTY-NOTICES.md, and @mobipilot/cli, the launcher
 # whose optional dependencies they are. The release workflow's npm-package
 # job runs it on the tarballs its build jobs attested, after verifying their
 # attestations again; the maintainer runs it the same way on a release's
@@ -10,7 +10,7 @@
 #
 #   npm/pack.sh <version> <directory of the tarballs> <output directory>
 #
-# The directory holds mobile-agent-<version>-<target>.tar.gz and its
+# The directory holds mobipilot-<version>-<target>.tar.gz and its
 # .sha256 for each target, as the build jobs write them. Every tarball is
 # checked against its sum and its binaries against its SHA256SUMS before
 # anything is packed, so that a missing or altered one packs nothing. Each
@@ -42,7 +42,7 @@ fi
 # Each platform package and the release's target whose tarball fills it, in
 # the order the packages are published, the launcher last.
 platforms=(darwin-arm64:aarch64-apple-darwin linux-x64:x86_64-unknown-linux-gnu linux-arm64:aarch64-unknown-linux-gnu)
-commands=(mobile-agent mobile-agent-daemon mobile-agent-mcp)
+commands=(mobipilot mobipilot-daemon mobipilot-mcp)
 
 stage=$(mktemp -d "${TMPDIR:-/tmp}/npm-pack.XXXXXX")
 trap 'rm -rf "${stage:?}"' EXIT
@@ -55,7 +55,7 @@ fail() {
 # 1. Every tarball, its sum and its binaries' sums, before anything is packed.
 for entry in "${platforms[@]}"; do
   target=${entry#*:}
-  name="mobile-agent-$version-$target"
+  name="mobipilot-$version-$target"
   [ -f "$dist/$name.tar.gz" ] || fail "$dist/$name.tar.gz is missing"
   [ -f "$dist/$name.tar.gz.sha256" ] || fail "$dist/$name.tar.gz.sha256 is missing"
   (cd "$dist" && shasum -a 256 -c "$name.tar.gz.sha256" >&2) ||
@@ -108,7 +108,7 @@ tarballs=()
 for entry in "${platforms[@]}"; do
   platform=${entry%%:*}
   target=${entry#*:}
-  from="$stage/$target/mobile-agent-$version-$target"
+  from="$stage/$target/mobipilot-$version-$target"
   dir="$stage/cli-$platform"
   cp -R "$here/cli-$platform" "$dir"
   mkdir "$dir/bin"
@@ -119,8 +119,8 @@ for entry in "${platforms[@]}"; do
   cp "$from/THIRD-PARTY-NOTICES.md" "$root/LICENSE" "$dir/"
   (cd "$dir" && npm pkg set "version=$version")
   pack "$dir" LICENSE README.md THIRD-PARTY-NOTICES.md package.json \
-    "bin/mobile-agent *" "bin/mobile-agent-daemon *" "bin/mobile-agent-mcp *"
-  tarballs+=("mobileagent-cli-$platform-$version.tgz")
+    "bin/mobipilot *" "bin/mobipilot-daemon *" "bin/mobipilot-mcp *"
+  tarballs+=("mobipilot-cli-$platform-$version.tgz")
 done
 
 # 3. The launcher, its optional dependencies at the same version.
@@ -129,12 +129,12 @@ cp -R "$here/cli" "$dir"
 cp "$root/LICENSE" "$dir/"
 dependencies=()
 for entry in "${platforms[@]}"; do
-  dependencies+=("optionalDependencies.@mobileagent/cli-${entry%%:*}=$version")
+  dependencies+=("optionalDependencies.@mobipilot/cli-${entry%%:*}=$version")
 done
 (cd "$dir" && npm pkg set "version=$version" "${dependencies[@]}")
 pack "$dir" LICENSE README.md package.json shim.js \
-  "bin/mobile-agent.js *" "bin/mobile-agent-daemon.js *" "bin/mobile-agent-mcp.js *"
-tarballs+=("mobileagent-cli-$version.tgz")
+  "bin/mobipilot.js *" "bin/mobipilot-daemon.js *" "bin/mobipilot-mcp.js *"
+tarballs+=("mobipilot-cli-$version.tgz")
 
 # 4. The sums of the four.
 cd "$out"

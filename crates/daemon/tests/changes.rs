@@ -18,7 +18,7 @@ use support::{APP, Daemon};
 fn opened(spec: &str, latency_ms: u64) -> Daemon {
     let daemon = Daemon::builder()
         .fake(spec)
-        .env("MOBILE_AGENT_FAKE_LATENCY_MS", &latency_ms.to_string())
+        .env("MOBIPILOT_FAKE_LATENCY_MS", &latency_ms.to_string())
         .start();
     let opened = daemon.request(json!({"action": "open", "app": APP}));
     assert_eq!(opened["success"], true, "{opened}");

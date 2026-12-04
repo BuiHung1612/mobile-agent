@@ -1,11 +1,11 @@
-mobile-agent: a guide for agents
+mobipilot: a guide for agents
 
-mobile-agent drives Android devices and emulators, iOS Simulators and iPhones.
+mobipilot drives Android devices and emulators, iOS Simulators and iPhones.
 A daemon mirrors each screen; the grammar, refs and JSON follow agent-browser.
 
 The loop
-  1. mobile-agent snapshot -i       list actionable elements with their refs
-  2. mobile-agent click @e3         act on a ref; an action answers with the
+  1. mobipilot snapshot -i       list actionable elements with their refs
+  2. mobipilot click @e3         act on a ref; an action answers with the
      screen's delta once it settled (--no-delta: its line alone)
   3. act on a ref from the listing or the delta; snapshot again on a stale_ref
 
@@ -110,7 +110,7 @@ Targets, sessions and batch
   else expectation_failed and the screen stop it; --bail stops at any failure.
 
 iPhones
-  A phone on USB is a target when MOBILE_AGENT_DRIVERS names ios. A command on
+  A phone on USB is a target when MOBIPILOT_DRIVERS names ios. A command on
   one that is not ready fails with its state as the code: device_locked (unlock
   it), developer_mode_off, not_trusted, disk_image_unmounted,
   no_signing_identity or automation_not_enabled (approve Enable UI Automation);

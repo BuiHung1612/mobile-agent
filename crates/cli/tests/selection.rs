@@ -131,7 +131,7 @@ fn the_device_and_platform_flags_have_environment_twins() {
     let by_device = env
         .cli_env(
             &["--json", "snapshot", "-i"],
-            &[("MOBILE_AGENT_DEVICE", "FAKE-IOS-1")],
+            &[("MOBIPILOT_DEVICE", "FAKE-IOS-1")],
         )
         .ok()
         .json();
@@ -139,7 +139,7 @@ fn the_device_and_platform_flags_have_environment_twins() {
     let by_platform = env
         .cli_env(
             &["--json", "snapshot", "-i"],
-            &[("MOBILE_AGENT_PLATFORM", "android")],
+            &[("MOBIPILOT_PLATFORM", "android")],
         )
         .ok()
         .json();

@@ -72,7 +72,7 @@ pub struct Options {
     pub socket_dir: PathBuf,
     /// `None` never exits for idleness.
     pub idle_timeout: Option<Duration>,
-    /// Fake targets, as `MOBILE_AGENT_FAKE_TARGETS` lists them.
+    /// Fake targets, as `MOBIPILOT_FAKE_TARGETS` lists them.
     pub fake: Option<String>,
     /// How long fake targets take to show a change.
     pub fake_latency: Duration,
@@ -90,7 +90,7 @@ pub struct Options {
     /// How fake targets' fields take text whose method the target may
     /// choose.
     pub fake_typing: Typing,
-    /// Device drivers to register, as `MOBILE_AGENT_DRIVERS` lists them;
+    /// Device drivers to register, as `MOBIPILOT_DRIVERS` lists them;
     /// `None` registers the host's device drivers unless fake targets are
     /// named (see [`driver::device_drivers`]).
     pub drivers: Option<String>,
@@ -105,14 +105,14 @@ impl Options {
     /// `--fake-stop <time>`, `--fake-fling`, `--fake-typing <mode>`,
     /// `--drivers <names>` and
     /// `--emulator-controller <auto|off>`, each falling back to its
-    /// environment variable: `MOBILE_AGENT_SOCKET_DIR` (then the runtime
-    /// directory, see [`paths::default_dir`]), `MOBILE_AGENT_IDLE_TIMEOUT_MS`,
-    /// `MOBILE_AGENT_FAKE_TARGETS`, `MOBILE_AGENT_FAKE_LATENCY_MS`,
-    /// `MOBILE_AGENT_FAKE_FRAME_DELAY_MS`, `MOBILE_AGENT_FAKE_SPLASH_MS`,
-    /// `MOBILE_AGENT_FAKE_ACTIVATION_MS`, `MOBILE_AGENT_FAKE_STOP_MS`,
-    /// `MOBILE_AGENT_FAKE_FLING` (`1`, `true`, `yes` or `on`),
-    /// `MOBILE_AGENT_FAKE_TYPING`, `MOBILE_AGENT_DRIVERS` and
-    /// `MOBILE_AGENT_EMULATOR_CONTROLLER`.
+    /// environment variable: `MOBIPILOT_SOCKET_DIR` (then the runtime
+    /// directory, see [`paths::default_dir`]), `MOBIPILOT_IDLE_TIMEOUT_MS`,
+    /// `MOBIPILOT_FAKE_TARGETS`, `MOBIPILOT_FAKE_LATENCY_MS`,
+    /// `MOBIPILOT_FAKE_FRAME_DELAY_MS`, `MOBIPILOT_FAKE_SPLASH_MS`,
+    /// `MOBIPILOT_FAKE_ACTIVATION_MS`, `MOBIPILOT_FAKE_STOP_MS`,
+    /// `MOBIPILOT_FAKE_FLING` (`1`, `true`, `yes` or `on`),
+    /// `MOBIPILOT_FAKE_TYPING`, `MOBIPILOT_DRIVERS` and
+    /// `MOBIPILOT_EMULATOR_CONTROLLER`.
     pub fn from_args(args: impl IntoIterator<Item = OsString>) -> Result<Options, String> {
         let mut socket_dir = None;
         let mut idle = None;
@@ -164,13 +164,13 @@ impl Options {
             }
         }
         let env = |key: &str| std::env::var(key).ok().filter(|v| !v.is_empty());
-        let idle = match idle.or_else(|| env("MOBILE_AGENT_IDLE_TIMEOUT_MS")) {
+        let idle = match idle.or_else(|| env("MOBIPILOT_IDLE_TIMEOUT_MS")) {
             Some(text) => {
                 parse_duration(&text).map_err(|e| format!("idle timeout {text:?}: {e}"))?
             }
             None => DEFAULT_IDLE_TIMEOUT,
         };
-        let fake_latency = match latency.or_else(|| env("MOBILE_AGENT_FAKE_LATENCY_MS")) {
+        let fake_latency = match latency.or_else(|| env("MOBIPILOT_FAKE_LATENCY_MS")) {
             Some(text) => {
                 parse_duration(&text).map_err(|e| format!("fake latency {text:?}: {e}"))?
             }
@@ -183,36 +183,36 @@ impl Options {
             };
         let fake_frame_delay = fake_time(
             frame_delay,
-            "MOBILE_AGENT_FAKE_FRAME_DELAY_MS",
+            "MOBIPILOT_FAKE_FRAME_DELAY_MS",
             "fake frame delay",
         )?;
-        let fake_splash = fake_time(splash, "MOBILE_AGENT_FAKE_SPLASH_MS", "fake splash")?;
+        let fake_splash = fake_time(splash, "MOBIPILOT_FAKE_SPLASH_MS", "fake splash")?;
         let fake_activation = fake_time(
             activation,
-            "MOBILE_AGENT_FAKE_ACTIVATION_MS",
+            "MOBIPILOT_FAKE_ACTIVATION_MS",
             "fake activation",
         )?;
-        let fake_stop = fake_time(stop, "MOBILE_AGENT_FAKE_STOP_MS", "fake stop")?;
+        let fake_stop = fake_time(stop, "MOBIPILOT_FAKE_STOP_MS", "fake stop")?;
         let fake_fling = fling
-            || env("MOBILE_AGENT_FAKE_FLING").is_some_and(|text| {
+            || env("MOBIPILOT_FAKE_FLING").is_some_and(|text| {
                 matches!(
                     text.trim().to_ascii_lowercase().as_str(),
                     "1" | "true" | "yes" | "on"
                 )
             });
-        let fake_typing = match typing.or_else(|| env("MOBILE_AGENT_FAKE_TYPING")) {
+        let fake_typing = match typing.or_else(|| env("MOBIPILOT_FAKE_TYPING")) {
             Some(text) => Typing::parse(&text)?,
             None => Typing::Whole,
         };
-        let emulator_controller =
-            match controller.or_else(|| env("MOBILE_AGENT_EMULATOR_CONTROLLER")) {
-                Some(text) => EmulatorController::parse(&text)?,
-                None => EmulatorController::Auto,
-            };
+        let emulator_controller = match controller.or_else(|| env("MOBIPILOT_EMULATOR_CONTROLLER"))
+        {
+            Some(text) => EmulatorController::parse(&text)?,
+            None => EmulatorController::Auto,
+        };
         Ok(Options {
             socket_dir: socket_dir.unwrap_or_else(paths::default_dir),
             idle_timeout: (!idle.is_zero()).then_some(idle),
-            fake: fake.or_else(|| env("MOBILE_AGENT_FAKE_TARGETS")),
+            fake: fake.or_else(|| env("MOBIPILOT_FAKE_TARGETS")),
             fake_latency,
             fake_frame_delay,
             fake_splash,
@@ -220,7 +220,7 @@ impl Options {
             fake_stop,
             fake_fling,
             fake_typing,
-            drivers: drivers.or_else(|| env("MOBILE_AGENT_DRIVERS")),
+            drivers: drivers.or_else(|| env("MOBIPILOT_DRIVERS")),
             emulator_controller,
         })
     }
@@ -434,7 +434,7 @@ pub fn run(options: Options) -> Result<Exit, String> {
         halt_changed: Condvar::new(),
     });
     eprintln!(
-        "mobile-agent-daemon: serving {} (pid {}, version {version})",
+        "mobipilot-daemon: serving {} (pid {}, version {version})",
         paths.socket().display(),
         std::process::id()
     );
@@ -447,7 +447,7 @@ pub fn run(options: Options) -> Result<Exit, String> {
             Ok(Ready::Woken) => break,
             Ok(Ready::Connection) => {}
             Err(error) => {
-                eprintln!("mobile-agent-daemon: waiting for connections failed: {error}");
+                eprintln!("mobipilot-daemon: waiting for connections failed: {error}");
                 break;
             }
         }
@@ -460,7 +460,7 @@ pub fn run(options: Options) -> Result<Exit, String> {
                 std::thread::spawn(move || serve(&served, stream));
             }
             Err(error) if error.kind() == ErrorKind::WouldBlock => {}
-            Err(error) => eprintln!("mobile-agent-daemon: accept failed: {error}"),
+            Err(error) => eprintln!("mobipilot-daemon: accept failed: {error}"),
         }
     }
     // The listener stays open, accepting nothing, while the targets stop: a
@@ -469,7 +469,7 @@ pub fn run(options: Options) -> Result<Exit, String> {
     let unstopped = daemon.registry().stop();
     if !unstopped.is_empty() {
         eprintln!(
-            "mobile-agent-daemon: {} had not stopped within {} s; exiting without waiting further",
+            "mobipilot-daemon: {} had not stopped within {} s; exiting without waiting further",
             unstopped.join(", "),
             STOP_WAIT.as_secs()
         );
@@ -631,7 +631,7 @@ fn wait_for(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
 /// for it to finish its cleanup; signals it if it does not.
 fn replace(paths: &Paths, mut stream: UnixStream, pid: Option<u32>, recorded: &str) {
     eprintln!(
-        "mobile-agent-daemon: replacing the daemon of version {recorded:?} (pid {})",
+        "mobipilot-daemon: replacing the daemon of version {recorded:?} (pid {})",
         pid.map_or_else(|| "unknown".to_owned(), |pid| pid.to_string())
     );
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
@@ -679,7 +679,7 @@ fn watch_idle(daemon: &Daemon, idle: Duration) {
             // it stops the daemon, which would then serve on forever.
             let _ = writeln!(
                 std::io::stderr(),
-                "mobile-agent-daemon: no requests for {} ms, exiting",
+                "mobipilot-daemon: no requests for {} ms, exiting",
                 idle.as_millis()
             );
             daemon.stop();

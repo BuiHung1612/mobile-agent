@@ -1,26 +1,26 @@
-# mobile-agent
+# mobipilot
 
-`mobile-agent`, the command line of spec `agent-cli` (design D1 and D9): a
+`mobipilot`, the command line of spec `agent-cli` (design D1 and D9): a
 thin client of the daemon in `crates/daemon` that speaks agent-browser's
 grammar, ref syntax and JSON envelope, so skills and prompts written for the
 web tool carry over where devices have the same concepts. It links nothing
 of the daemon; each command is one JSON request over the daemon's Unix
 socket, built from the request types of `crates/wire`, and the first
 command starts the daemon. It is one of the two agent surfaces: the MCP
-server `mobile-agent-mcp` (`crates/mcp/README.md`) serves the same
+server `mobipilot-mcp` (`crates/mcp/README.md`) serves the same
 actions, refs and replies to a client that calls tools, through this
 crate's library, so the agent guide holds for either.
 
 ```sh
-cargo build --release -p mobile-agent -p mobile-agent-daemon    # mobile-agent and mobile-agent-daemon, side by side
-target/release/mobile-agent help agent    # the guide for an agent's prompt
+cargo build --release -p mobipilot -p mobipilot-daemon    # mobipilot and mobipilot-daemon, side by side
+target/release/mobipilot help agent    # the guide for an agent's prompt
 ```
 
 ## Layout
 
 ```
 src/
-  main.rs            the mobile-agent binary
+  main.rs            the mobipilot binary
   lib.rs             run(): parse, settings, dispatch; help topics; doctor; the code module
   args.rs            the grammar, with each command's examples and defaults
   request.rs         a parsed command to its daemon request, built from crates/wire's request types
@@ -46,7 +46,7 @@ tests/               one file per concern: snapshot, errors, commands, sessions,
 | `snapshot [-i] [-d N] [--delta [--full]]` | lists elements, one per line with role, name and ref, marking with `visible=NN%` what a tap reaches part of; `-i` leaves out what a tap reaches none of, which the full listing keeps at `visible=0%`, a view covering it whole or not, unless a dialog covers it; `-i`'s hint lines count what it leaves out for a cover beside what is scrolled away, naming the cover as a refused action does (`2 of them behind the header`, a view listed before a list across its top being its header whatever it holds), and the full listing's count only what it leaves out, so that `-i`'s counts of covered elements are the full listing's `visible=0%` elements; the keyboard covers what it draws, not the band across the top of its window that its host keeps, holding nothing, for the input accessory view of the field in focus, which the app draws in its own window, as a browser's address bar above the keys; a keyboard window that draws no keys, as under a hardware keyboard, covers nothing and gets no `- keyboard` line, and iOS's edit menu covers only the strip it draws on |
 | `click <target>` or `click <x> <y>` (alias `tap`) `[--hold MS]` | taps a ref, a selector or a point in device points and names the element its tap landed on as the replica held it at dispatch, `hit`, with a warning naming both when that is not the element named (Output); a point off the screen fails with `invalid_argument`, naming the screen's size in points and saying that a screenshot's pixels are scaled; on a Simulator a switch takes a press held 40 ms on the control a labelled switch holds, unless `--hold` names another, and so does an element that holds a switch sharing its identifier or lies in one, as the table cell or the label of a settings row, whichever selector named it |
 | `fill <target> <text>` | replaces a field's text and reads it back, from the field's value or, for a field without one, from what lies inside it, as a code field's boxes hold its digits, or else from the part of its name the entry changed, separators left out, as a code field that names its boxes, each its digit or a dash, before its label (`readFrom`: `value`, `descendants`, `name`); text typed as keys, as on a Simulator, into a field that holds text, or known only by its name a name that spells the text already, goes in once the field has been emptied and reads empty, and is read back against the emptied field, so a refill of the code a code field holds reads back through its name; the value of a field that is not a text field counts only when it changed with the entry and is no placeholder, as long as the entry and more than dashes, so a code field that shows a box's placeholder as its value reads back through its boxes or its name; an identifier on a view that takes no text but holds exactly one field fills that field, which a warning names, and one on such a view that holds no field and has no ref taps it, waits up to 1 s for the keyboard, or for its window drawing nothing while a hardware keyboard serves the input, and enters the text where the tap put the focus, reading it back through the view, with `ref: null` and a warning saying the keyboard carried the text, or fails with `invalid_argument` when no keyboard comes up: text typed that the field took otherwise is entered again in one piece, with a warning naming what the keys left; a field that still holds other text fails with `text_mismatch`, naming what it holds, the part of a name that changed for a name, and one that shows nothing to read back succeeds with `verified: false`, `reason: no_value_to_read` and a warning; iOS's edit menu that a paste landing nothing leaves up, opened by the tap readying the paste, is closed with a tap on the field near its left end before the reply; a field whose node the app replaces while the text goes in, as a sheet laid out again, is read back where the screen holds it now, found by its identifier and role, else by its bounds and role, and one the tap readying it puts in a new node, as a search card that tap raises, takes the text in its twin, whose ref the reply gives (action-verdicts, design D3). `method` is `keys` for typed text and `direct` for text entered in one piece: on iOS a paste, which replaces the device's pasteboard and can show iOS's paste banner, on Android a set |
-| `type [<target>] <text>` | types key events into a field, or into the focused one, and reads that field back as `fill` does, the text verified once the field shows it added to what it held: `text` is what the field holds, and one that holds other text, as a field that dropped keys, is named in a warning that advises `fill`, the text not typed again, since `type` adds to what a field holds, and its line is marked ⚠ rather than ✓; a field that does not show the text is read until 1 s and the time the keys took after them, so a last key an app slower than the keys shows late is read back, and one that holds the start of the text then has `reason: shorter_than_typed`, its line `⚠ Done (read back "mobileagent.de", shorter than typed, typed)` (pass-4-fixes, design D3); with no field in the tree holding the focus the text is not read back (`reason: no_focused_field`), with a warning; an identifier takes the field inside a view, or the view's keyboard, as `fill`'s does |
+| `type [<target>] <text>` | types key events into a field, or into the focused one, and reads that field back as `fill` does, the text verified once the field shows it added to what it held: `text` is what the field holds, and one that holds other text, as a field that dropped keys, is named in a warning that advises `fill`, the text not typed again, since `type` adds to what a field holds, and its line is marked ⚠ rather than ✓; a field that does not show the text is read until 1 s and the time the keys took after them, so a last key an app slower than the keys shows late is read back, and one that holds the start of the text then has `reason: shorter_than_typed`, its line `⚠ Done (read back "mobipilot.de", shorter than typed, typed)` (pass-4-fixes, design D3); with no field in the tree holding the focus the text is not read back (`reason: no_focused_field`), with a warning; an identifier takes the field inside a view, or the view's keyboard, as `fill`'s does |
 | `press <key>` (alias `key`) | presses a key: `Enter`, `Back`, `Home`, `Control+a`, a letter or digit |
 | `swipe <direction> [distance]` or `swipe <x1> <y1> <x2> <y2>` | moves the finger |
 | `scroll [direction] [amount] [-s <target>] [--until <target>]` | moves the content, in strokes longer than a tap (more than 8 points on Android, 10 on iOS, else `stroke_too_short`) that keep off the keyboard and the system bars and, with the keyboard up, inside what shows of the list (`covered_by_keyboard` when the keyboard leaves less than 120 points of what it scrolls); without `--until` each stroke lifts moving, as a swipe does, so the list glides on after the last, and the reply comes once the screen has come to rest, at most 3000 ms after the last stroke, `settled` saying whether it did and `movedOnMs` how long the content moved on after the last stroke's lift, since a list still gliding takes a tap as a stop (action-verdicts, design D6); with `--until`, stroke by stroke until the element is mostly in view, each stroke at rest before the finger lifts and short enough that the element cannot pass unseen, `visible` giving the share of it in view, and a scroll that stops naming its last stroke's start and end, also as `data.from` and `data.to`, and what moved after it |
@@ -168,22 +168,22 @@ beat the environment, which beats the settings files.
 
 | Flag | Environment | Default |
 |---|---|---|
-| `--json` | `MOBILE_AGENT_JSON` | off |
-| `--session <name>` | `MOBILE_AGENT_SESSION` | `default` |
-| `--platform <ios\|android>` | `MOBILE_AGENT_PLATFORM` | any |
-| `--device <id>` | `MOBILE_AGENT_DEVICE` | the only target, or the one the session holds |
-| `--force` | `MOBILE_AGENT_FORCE` | off |
-| `--default-timeout <ms>` | `MOBILE_AGENT_DEFAULT_TIMEOUT` | 10000 |
-| `--config <path>` | `MOBILE_AGENT_CONFIG` | see below |
-| `--idle-timeout <time>` | `MOBILE_AGENT_IDLE_TIMEOUT_MS` | `1h` (for a daemon this command starts) |
-| `--emulator-controller <auto\|off>` | `MOBILE_AGENT_EMULATOR_CONTROLLER` | `auto` (for a daemon this command starts): taps, swipes and frames on an Android emulator go through its gRPC controller when it answers; `off` sends them through the agent, as on a device |
-| `--socket-dir <dir>` | `MOBILE_AGENT_SOCKET_DIR` | `$XDG_RUNTIME_DIR/mobile-agent`, else `~/.mobile-agent` |
-| `--daemon-bin <path>` (hidden) | `MOBILE_AGENT_DAEMON_BIN` | `mobile-agent-daemon` beside `mobile-agent`, else on `PATH` |
+| `--json` | `MOBIPILOT_JSON` | off |
+| `--session <name>` | `MOBIPILOT_SESSION` | `default` |
+| `--platform <ios\|android>` | `MOBIPILOT_PLATFORM` | any |
+| `--device <id>` | `MOBIPILOT_DEVICE` | the only target, or the one the session holds |
+| `--force` | `MOBIPILOT_FORCE` | off |
+| `--default-timeout <ms>` | `MOBIPILOT_DEFAULT_TIMEOUT` | 10000 |
+| `--config <path>` | `MOBIPILOT_CONFIG` | see below |
+| `--idle-timeout <time>` | `MOBIPILOT_IDLE_TIMEOUT_MS` | `1h` (for a daemon this command starts) |
+| `--emulator-controller <auto\|off>` | `MOBIPILOT_EMULATOR_CONTROLLER` | `auto` (for a daemon this command starts): taps, swipes and frames on an Android emulator go through its gRPC controller when it answers; `off` sends them through the agent, as on a device |
+| `--socket-dir <dir>` | `MOBIPILOT_SOCKET_DIR` | `$XDG_RUNTIME_DIR/mobipilot`, else `~/.mobipilot` |
+| `--daemon-bin <path>` (hidden) | `MOBIPILOT_DAEMON_BIN` | `mobipilot-daemon` beside `mobipilot`, else on `PATH` |
 
 Boolean variables take `1`, `true`, `yes` or `on`. Settings files are read
-as agent-browser reads its own: `--config` or `MOBILE_AGENT_CONFIG` alone,
-else `~/.mobile-agent/config.json` overlaid key by key by
-`./mobile-agent.json`. Their keys are `json`, `session`, `platform`,
+as agent-browser reads its own: `--config` or `MOBIPILOT_CONFIG` alone,
+else `~/.mobipilot/config.json` overlaid key by key by
+`./mobipilot.json`. Their keys are `json`, `session`, `platform`,
 `device`, `defaultTimeout`, `idleTimeout` and `emulatorController`; others
 are ignored.
 
@@ -194,7 +194,7 @@ takes the agent's path, the path every physical device takes. Like the idle
 timeout it applies to a daemon the command starts: a running daemon keeps
 its own, which `status` names on the daemon's line (`emulator controller
 off`) and in each emulator's lines, and `doctor` in its `emulator-control`
-check; `mobile-agent shutdown` lets the next command start one with the new
+check; `mobipilot shutdown` lets the next command start one with the new
 setting.
 
 ## Output
@@ -241,7 +241,7 @@ screen's points, `✓ Screenshot saved to /tmp/shot.jpg (460x1000 of a
 402x874-point screen)`. `open` prints `✓ Opened <app> on <target>`, and
 the warning names a dialog of system UI in front of the app, `⚠ alert
 "Allow “FixtureSwiftUI” to use your location?" stands in front of
-dev.mobileagent.fixture.swiftui; answer it before you act on the app: a
+dev.mobipilot.fixture.swiftui; answer it before you act on the app: a
 snapshot lists its buttons`. An action or a `get` on a ref whose element is
 gone acts on its twin when the replica holds one, the element the app
 rebuilt in its place, of the ref's role and identifier, else of its role,
@@ -301,12 +301,12 @@ output does not print (action-verdicts, design D5); the refs it added or
 renamed show in its lines. A fill and a Back on the fixture's Login tab:
 
 ```
-$ mobile-agent snapshot -i --delta > /dev/null
-$ mobile-agent fill '#login-username' agent
+$ mobipilot snapshot -i --delta > /dev/null
+$ mobipilot fill '#login-username' agent
 ✓ Done (read back "agent", entered in one piece)
-$ mobile-agent press Back
+$ mobipilot press Back
 ✓ Done
-$ mobile-agent snapshot -i --delta
+$ mobipilot snapshot -i --delta
 delta (revision 2 from 1): line 2 replaced by
 - textbox "Username" [id=login-username, ref=e2]: agent
 ```
@@ -320,17 +320,17 @@ after line 4`, or `before line 1`, for lines that replace none, and `lines
 leave it waiting, and with `--frames` end it with the listing `unchanged`:
 
 ```
-$ mobile-agent click '#tab-list'
+$ mobipilot click '#tab-list'
 ✓ Done (hit button "List", dispatch 0.9 ms, first frame change 0.1 ms, first tree delta 1.0 ms)
-$ mobile-agent wait --change
+$ mobipilot wait --change
 ✓ The tree and frames changed after 0.02 ms
 - button "Row 1" [id=row-1, ref=e10]
 - button "Row 2" [id=row-2, ref=e11]
 …
-$ mobile-agent click '#tab-anim'
+$ mobipilot click '#tab-anim'
 ✓ Done (hit button "Anim", dispatch 3.2 ms, first frame change 2.9 ms, first tree delta 4.7 ms)
-$ mobile-agent snapshot -i --delta > /dev/null
-$ mobile-agent wait --change --frames
+$ mobipilot snapshot -i --delta > /dev/null
+$ mobipilot wait --change --frames
 ✓ Frames changed after 0.04 ms
 unchanged (revision 5)
 ```
@@ -343,7 +343,7 @@ With `--json` the data is `{"waited": "change", "endedBy": "tree|frame|both",
 "elapsedMs", "snapshot": <the delta object>}`, `tree` naming a change of the
 listing, and a listing that holds still fails with `wait_timeout` at the
 wait's timeout. `close --keep` prints `✓ Released
-emulator-5554; dev.mobileagent.fixture.expo keeps running` and its data
+emulator-5554; dev.mobipilot.fixture.expo keeps running` and its data
 gains `"kept": true`; `cancel` prints `✓ Cancelled the wait in flight on
 emulator-5554`, or `✓ Nothing in flight to cancel`, its data
 `{"cancelled", "action", "target"}`.
@@ -402,7 +402,7 @@ quiet window:
 | `timeout` | the screen did not settle in time; `settled` is false, `stillChanging` names the signals, `tree` and `frame`, that changed in the last quiet window, `stoppedAfterMs` how long the settle waited and `reason` why, `frames_kept_changing`, `tree_kept_changing`, `tree_and_frames_kept_changing`, or `screen_kept_changing` when it names neither; a success with a warning, and with `--strict` the failure `settle_timeout` |
 
 With a fake target that shows every change 120 ms late
-(`MOBILE_AGENT_FAKE_LATENCY_MS=120`, see `crates/daemon/README.md`):
+(`MOBIPILOT_FAKE_LATENCY_MS=120`, see `crates/daemon/README.md`):
 
 ```json
 {"success":true,"data":{"accepted":true,"clicked":"@e2","dispatchMs":0.133,"frameChangeMs":120.026,"hit":{"name":"Fixture","ref":"@e2","role":"button"},"ref":"@e2","treeDeltaMs":122.274,"watchedMs":122.495,"x":204.0,"y":120.0},"error":null}
@@ -465,7 +465,7 @@ ceiling.
 Waiting commands take `--timeout <ms>`: `wait` for an element, text or a
 change, and `click`, `fill`, `type`, `get` and `scroll` on a selector. Without one,
 the session's default applies (`set timeout`), else `--default-timeout`,
-`MOBILE_AGENT_DEFAULT_TIMEOUT` or the config's `defaultTimeout`, else 10000
+`MOBIPILOT_DEFAULT_TIMEOUT` or the config's `defaultTimeout`, else 10000
 ms. `wait --settle` waits at most 3000 ms unless given `--timeout`, after
 it waited, within a second of the session's last action, until a second
 after the action at most for its first effect; `scroll` without `--until`
@@ -505,7 +505,7 @@ compatibility table. Only the daemon check fails doctor.
 | `drivers` | the daemon's registered drivers |
 | `xcode` | `xcode-select -p` and `xcodebuild -version`; macOS only |
 | `simulator-runtimes` | the available iOS runtimes in `xcrun simctl list runtimes --json` |
-| `ios-signing` | `MOBILE_AGENT_IOS_TEAM` and the valid Apple Development identities `security find-identity -v -p codesigning` lists, naming neither; a warning with the step (the team's certificate in Xcode, the variable exported) when either is missing; macOS only |
+| `ios-signing` | `MOBIPILOT_IOS_TEAM` and the valid Apple Development identities `security find-identity -v -p codesigning` lists, naming neither; a warning with the step (the team's certificate in Xcode, the variable exported) when either is missing; macOS only |
 | `ios-runner` | the runner bundle the daemon installs on a phone, as its `doctor` names it (`iosRunner`: the bundle and the version it expects), present with that version (`plutil` reads its `CFBundleShortVersionString`); a warning with `just agent-ios-build` when it is missing or of another version |
 | `ios-devices` | each iPhone the daemon's `devices` lists (class `ios-device`) in its readiness state; for a phone that is not ready, the hint carries the daemon's advice, the step `crates/ios`'s readiness states name (trust, Developer Mode, the disk image, the lock, the signing identity); a warning when no iPhone is attached |
 | `android-sdk` | `ANDROID_HOME`, `ANDROID_SDK_ROOT` or the default location, and `adb version` |
@@ -534,7 +534,7 @@ Xcode compatibility:
   Xcode 27.0 (27A266a)  Xcode 26.0 up to but not including 28  validated  validated on Xcode 27.0; the CI matrix also builds on Xcode 26
   CoreSimulator 1171.7  1155.4 or later for dtuhidd  validated  input through dtuhidd
   input transport dtuhidd, then Indigo  dtuhidd from CoreSimulator 1155.4, Indigo before  validated  CoreSimulator 1171.7 injects dtuhidd, ...
-  tree reader simulator-reader 0.1.0 at ~/Library/Caches/dev.mobileagent.simulator/simulator-reader-f95422e26c0f566b  built for aarch64-apple-ios-sim into this binary  validated  spawned into each booted Simulator, nothing installed
+  tree reader simulator-reader 0.1.0 at ~/Library/Caches/dev.mobipilot.simulator/simulator-reader-f95422e26c0f566b  built for aarch64-apple-ios-sim into this binary  validated  spawned into each booted Simulator, nothing installed
   ...
   Xcode 27.0, CoreSimulator 1171.7, iOS 26.5: spike S3 and tests/dtuhid.rs  -[SimDevice lookup:error:] (CoreSimulator)  validated
   ...
@@ -543,7 +543,7 @@ Xcode compatibility:
 A daemon that serves only fake targets registers no device driver, so its
 `drivers` check names `fake` and the table stays empty.
 
-The checks of a device driver that the run's `MOBILE_AGENT_DRIVERS` leaves
+The checks of a device driver that the run's `MOBIPILOT_DRIVERS` leaves
 out ask the host nothing: both outputs keep them in place as skips whose
 message says they were not consulted. They are `xcode`,
 `simulator-runtimes` and `xcode-compatibility` for the Simulator's driver,
@@ -554,7 +554,7 @@ does (a daemon the CLI starts inherits it): comma-separated names,
 `simulator`, `ios` (physical iPhones) and `android`, or `none`; unset or
 blank, every check runs but the iPhone's, whose driver registers only when
 named (`not consulted: the physical iOS driver registers only when
-MOBILE_AGENT_DRIVERS names ios`). With `MOBILE_AGENT_DRIVERS=simulator` no
+MOBIPILOT_DRIVERS names ios`). With `MOBIPILOT_DRIVERS=simulator` no
 adb runs and the adb server is not asked:
 
 ```
@@ -562,36 +562,36 @@ adb runs and the adb server is not asked:
 ✓ drivers              simulator
 ✓ xcode                Xcode 27.0 (27A266a) at /Applications/Xcode.app/Contents/Developer
 ✓ simulator-runtimes   iOS 26.5
-- ios-signing          not consulted: MOBILE_AGENT_DRIVERS=simulator leaves out the physical iOS driver
-- ios-runner           not consulted: MOBILE_AGENT_DRIVERS=simulator leaves out the physical iOS driver
-- ios-devices          not consulted: MOBILE_AGENT_DRIVERS=simulator leaves out the physical iOS driver
-- android-sdk          not consulted: MOBILE_AGENT_DRIVERS=simulator leaves out the Android driver
-- adb-server           not consulted: MOBILE_AGENT_DRIVERS=simulator leaves out the Android driver
-- emulator-control     not consulted: MOBILE_AGENT_DRIVERS=simulator leaves out the Android driver
+- ios-signing          not consulted: MOBIPILOT_DRIVERS=simulator leaves out the physical iOS driver
+- ios-runner           not consulted: MOBIPILOT_DRIVERS=simulator leaves out the physical iOS driver
+- ios-devices          not consulted: MOBIPILOT_DRIVERS=simulator leaves out the physical iOS driver
+- android-sdk          not consulted: MOBIPILOT_DRIVERS=simulator leaves out the Android driver
+- adb-server           not consulted: MOBIPILOT_DRIVERS=simulator leaves out the Android driver
+- emulator-control     not consulted: MOBIPILOT_DRIVERS=simulator leaves out the Android driver
 ✓ sfw                  Socket Firewall Free, version 1.15.4
 ✓ just                 just 1.58.0
 ✓ xcode-compatibility  29 validated combinations, listed below
 ```
 
 In `--json` each such check reads `{"name": "adb-server", "status": "skip",
-"message": "not consulted: MOBILE_AGENT_DRIVERS=simulator leaves out the
+"message": "not consulted: MOBIPILOT_DRIVERS=simulator leaves out the
 Android driver", "hint": null}`.
 
-With `MOBILE_AGENT_DRIVERS=ios`, the runner bundle built and the iPhone SE
+With `MOBIPILOT_DRIVERS=ios`, the runner bundle built and the iPhone SE
 (3rd generation) attached, ready (2026-10-10; the identifier stands in for
 the phone's, and the 37 call rows are cut):
 
 ```
 ✓ daemon               running, pid 98802, version 0.1.0+e7d530.18dcfc48e4f67822
 ✓ drivers              ios
-- xcode                not consulted: MOBILE_AGENT_DRIVERS=ios leaves out the Simulator driver
-- simulator-runtimes   not consulted: MOBILE_AGENT_DRIVERS=ios leaves out the Simulator driver
-✓ ios-signing          MOBILE_AGENT_IOS_TEAM is set, and the keychain holds 1 valid Apple Development identity; each iPhone's readiness below tells whether one is the team's
-✓ ios-runner           <workspace>/agent-ios/dist/MobileAgentRunner-Runner.app, version 0.2.0
+- xcode                not consulted: MOBIPILOT_DRIVERS=ios leaves out the Simulator driver
+- simulator-runtimes   not consulted: MOBIPILOT_DRIVERS=ios leaves out the Simulator driver
+✓ ios-signing          MOBIPILOT_IOS_TEAM is set, and the keychain holds 1 valid Apple Development identity; each iPhone's readiness below tells whether one is the team's
+✓ ios-runner           <workspace>/agent-ios/dist/MobipilotRunner-Runner.app, version 0.2.0
 ✓ ios-devices          <udid> (iPhone14,6, iOS 26.6.2): ready
-- android-sdk          not consulted: MOBILE_AGENT_DRIVERS=ios leaves out the Android driver
-- adb-server           not consulted: MOBILE_AGENT_DRIVERS=ios leaves out the Android driver
-- emulator-control     not consulted: MOBILE_AGENT_DRIVERS=ios leaves out the Android driver
+- android-sdk          not consulted: MOBIPILOT_DRIVERS=ios leaves out the Android driver
+- adb-server           not consulted: MOBIPILOT_DRIVERS=ios leaves out the Android driver
+- emulator-control     not consulted: MOBIPILOT_DRIVERS=ios leaves out the Android driver
 ✓ sfw                  Socket Firewall Free, version 1.15.4
 ✓ just                 just 1.58.0
 ✓ xcode-compatibility  38 validated combinations, listed below
@@ -639,24 +639,24 @@ running daemon on a fake target, the daemon's reply included, so it bounds
 that overhead from above:
 
 ```sh
-cargo build --release -p mobile-agent -p mobile-agent-daemon
-export MOBILE_AGENT_SOCKET_DIR="$(mktemp -d)" MOBILE_AGENT_FAKE_TARGETS=android
-target/release/mobile-agent status > /dev/null    # starts the daemon
-hyperfine --warmup 5 --runs 300 -N --export-json overhead.json 'target/release/mobile-agent status'
-target/release/mobile-agent shutdown
+cargo build --release -p mobipilot -p mobipilot-daemon
+export MOBIPILOT_SOCKET_DIR="$(mktemp -d)" MOBIPILOT_FAKE_TARGETS=android
+target/release/mobipilot status > /dev/null    # starts the daemon
+hyperfine --warmup 5 --runs 300 -N --export-json overhead.json 'target/release/mobipilot status'
+target/release/mobipilot shutdown
 ```
 
 On an Apple M1 Max (10 cores) under macOS 26.6.2, with a load average of 5.6
 from parallel builds:
 
 ```
-Benchmark 1: target/release/mobile-agent status
+Benchmark 1: target/release/mobipilot status
   Time (mean ± σ):       7.3 ms ±   1.4 ms    [User: 1.7 ms, System: 1.4 ms]
   Range (min … max):     5.2 ms …  14.1 ms    300 runs
 ```
 
 The exported samples give a median of 6.88 ms and a p95 of 10.00 ms. On the
-same host `/usr/bin/true` took 4.6 ms ± 4.2 ms and `mobile-agent --version`,
+same host `/usr/bin/true` took 4.6 ms ± 4.2 ms and `mobipilot --version`,
 which parses the command line and contacts no daemon, 5.3 ms ± 1.8 ms: process
 creation is most of the cost.
 
@@ -733,7 +733,7 @@ with hyperfine when it is on `PATH` and timed by the test otherwise.
 | Queries reach elements out of view | Box of a row scrolled above | the daemon's `handlers::act::tests::get_and_a_wait_for_presence_resolve_a_row_scrolled_above_at_once_and_say_it_is_out_of_view` and `handlers::act::tests::only_an_element_the_tree_does_not_hold_is_not_found_and_a_wait_for_one_in_view_still_waits` (rn-app-fixes, design D51); end to end, `commands::get_reads_an_element_out_of_view_and_says_so` |
 | Typed text is read back (real-app-fixes, design D3) | Keys dropped | `output::tests::type_says_what_it_read_back_from_the_field`, `commands::fill_replaces_a_field_and_type_appends_to_it` (the line end to end, the focused field's too); the daemon's `handlers::act::tests::type_reads_back_the_field_it_typed_into_the_focused_one_without_a_target`, `handlers::act::tests::type_into_a_field_that_drops_keys_warns_naming_what_it_holds_and_types_once` and `handlers::act::tests::type_with_no_focused_field_in_the_tree_says_it_did_not_read_its_text_back` |
 | Replies name what the screen holds (real-app-fixes, design D5) | An alert in front of the opened app; Pixels taken for points (a timeout's refs, a switch's value, the element a wait found) | `commands::the_lines_name_what_the_screen_holds`, `commands::wait_returns_when_an_element_or_text_appears_and_when_the_screen_settles`, `output::tests::get_value_prints_a_switch_s_state_and_says_when_there_is_no_value`, `output::tests::a_wait_names_the_element_it_found`, `output::tests::a_screenshot_says_its_pixels_and_the_screen_s_points`; the daemon's `screen::*` |
-| Replies verify the action (action-verdicts, designs D1 to D6) | Open behind the home screen (the daemon's, on the fake's home returns); A tap that lands elsewhere (the line naming the element hit); A click right after a scroll (on fakes whose lists glide, `MOBILE_AGENT_FAKE_FLING`: the line saying when the list came to rest, and the row the click opens); A menu's items after a pause (on a fake Simulator's menu board: the listing right after the settle names the items); A settle right after a press (at a 300 ms latency: the effect waited for, nothing within 1 s of a click that changed nothing, the quiet window alone with no input in the last second, open's settle after its launch's first effect); A rebuilt field (the line naming both refs); (a delta's changes as listing lines) | `output::tests::a_settle_after_an_input_says_when_nothing_changed_within_1_s_of_it`, `spans::a_settle_right_after_a_click_waits_for_its_effect_and_names_what_changed_last`, `spans::a_settle_after_a_click_that_changes_nothing_says_nothing_changed_within_1_s_of_it`, `spans::a_settle_with_no_input_in_the_last_second_ends_at_once_on_a_quiet_screen`, `spans::open_s_settle_waits_for_its_launch_s_first_effect`; `output::tests::a_plain_scroll_says_when_the_content_came_to_rest_after_its_strokes`, `commands::a_click_right_after_a_scroll_opens_a_row_of_the_list_at_rest`; `spans::a_listing_right_after_a_settle_names_the_items_a_menu_took_after_a_pause`; `output::tests::a_click_names_what_its_tap_hit_before_its_spans`, `commands::a_click_reports_where_it_landed_and_its_dispatch_time`, `spans::a_click_prints_its_spans`; `output::tests::an_action_on_a_stale_ref_resolved_to_its_twin_names_both_refs`, `errors::a_ref_whose_field_the_app_rebuilt_acts_on_its_twin_and_names_it`, `errors::clicking_a_ref_from_before_navigation_fails_with_a_stale_ref_error_and_guidance` (no twin); `output::tests::a_delta_prints_a_header_its_lines_and_the_refs_it_removed`, `output::tests::the_json_line_keeps_a_delta_object_byte_for_byte`, `snapshot::a_delta_snapshot_prints_the_lines_that_changed_under_a_header_naming_them`; the daemon's `handlers::act::tests::open_launches_again_a_running_app_the_home_screen_took_the_front_back_from`, `handlers::act::tests::open_of_an_app_the_home_screen_keeps_behind_fails_not_in_front_naming_what_is`, `handlers::act::tests::a_click_whose_tap_lands_on_a_view_over_its_target_names_it_and_warns`, `handlers::act::tests::a_stale_ref_acts_on_its_twin_by_identifier_and_role_else_by_name_role_and_bounds`, `handlers::act::tests::a_fill_whose_focus_tap_puts_the_field_in_a_new_node_enters_the_text_into_its_twin` and `handlers::act::tests::a_stale_ref_without_a_twin_fails_stale_ref`, `handlers::act::tests::a_plain_scroll_answers_once_a_gliding_list_came_to_rest_so_a_click_right_after_opens_a_row` and `handlers::act::tests::a_plain_scroll_without_a_glide_answers_one_quiet_window_after_its_stroke`, `handlers::act::tests::a_settle_right_after_a_tap_ends_once_the_tree_holds_what_its_frames_showed`, the mirror's `refs::a_stale_ref_s_twin_is_the_element_of_its_role_and_identifier_else_of_its_name_and_bounds`, and the server's `tools::a_snapshot_after_a_change_answers_with_the_lines_that_changed` |
+| Replies verify the action (action-verdicts, designs D1 to D6) | Open behind the home screen (the daemon's, on the fake's home returns); A tap that lands elsewhere (the line naming the element hit); A click right after a scroll (on fakes whose lists glide, `MOBIPILOT_FAKE_FLING`: the line saying when the list came to rest, and the row the click opens); A menu's items after a pause (on a fake Simulator's menu board: the listing right after the settle names the items); A settle right after a press (at a 300 ms latency: the effect waited for, nothing within 1 s of a click that changed nothing, the quiet window alone with no input in the last second, open's settle after its launch's first effect); A rebuilt field (the line naming both refs); (a delta's changes as listing lines) | `output::tests::a_settle_after_an_input_says_when_nothing_changed_within_1_s_of_it`, `spans::a_settle_right_after_a_click_waits_for_its_effect_and_names_what_changed_last`, `spans::a_settle_after_a_click_that_changes_nothing_says_nothing_changed_within_1_s_of_it`, `spans::a_settle_with_no_input_in_the_last_second_ends_at_once_on_a_quiet_screen`, `spans::open_s_settle_waits_for_its_launch_s_first_effect`; `output::tests::a_plain_scroll_says_when_the_content_came_to_rest_after_its_strokes`, `commands::a_click_right_after_a_scroll_opens_a_row_of_the_list_at_rest`; `spans::a_listing_right_after_a_settle_names_the_items_a_menu_took_after_a_pause`; `output::tests::a_click_names_what_its_tap_hit_before_its_spans`, `commands::a_click_reports_where_it_landed_and_its_dispatch_time`, `spans::a_click_prints_its_spans`; `output::tests::an_action_on_a_stale_ref_resolved_to_its_twin_names_both_refs`, `errors::a_ref_whose_field_the_app_rebuilt_acts_on_its_twin_and_names_it`, `errors::clicking_a_ref_from_before_navigation_fails_with_a_stale_ref_error_and_guidance` (no twin); `output::tests::a_delta_prints_a_header_its_lines_and_the_refs_it_removed`, `output::tests::the_json_line_keeps_a_delta_object_byte_for_byte`, `snapshot::a_delta_snapshot_prints_the_lines_that_changed_under_a_header_naming_them`; the daemon's `handlers::act::tests::open_launches_again_a_running_app_the_home_screen_took_the_front_back_from`, `handlers::act::tests::open_of_an_app_the_home_screen_keeps_behind_fails_not_in_front_naming_what_is`, `handlers::act::tests::a_click_whose_tap_lands_on_a_view_over_its_target_names_it_and_warns`, `handlers::act::tests::a_stale_ref_acts_on_its_twin_by_identifier_and_role_else_by_name_role_and_bounds`, `handlers::act::tests::a_fill_whose_focus_tap_puts_the_field_in_a_new_node_enters_the_text_into_its_twin` and `handlers::act::tests::a_stale_ref_without_a_twin_fails_stale_ref`, `handlers::act::tests::a_plain_scroll_answers_once_a_gliding_list_came_to_rest_so_a_click_right_after_opens_a_row` and `handlers::act::tests::a_plain_scroll_without_a_glide_answers_one_quiet_window_after_its_stroke`, `handlers::act::tests::a_settle_right_after_a_tap_ends_once_the_tree_holds_what_its_frames_showed`, the mirror's `refs::a_stale_ref_s_twin_is_the_element_of_its_role_and_identifier_else_of_its_name_and_bounds`, and the server's `tools::a_snapshot_after_a_change_answers_with_the_lines_that_changed` |
 | Hits are named without a ref (android-pass-fixes, design D2; pass-4-fixes, design D5) | A tap on a plain text (the line saying `(no ref)` after an element other than the keyboard that the session holds no ref for); A tap through a generic container | `output::tests::a_click_whose_hit_has_no_ref_says_so`, the server's `tools::a_click_answers_with_the_cli_line_and_keeps_its_warning` (a click by selector before a snapshot); the daemon's `handlers::act::tests::a_click_by_coordinates_on_a_plain_text_names_it_without_a_ref` and `handlers::act::tests::a_click_by_coordinates_names_the_deepest_labeled_element_under_the_point` |
 | A text wait prefers the whole text (pass-4-fixes, design D8) | A city beside its airport | the daemon's `handlers::act::tests::a_text_wait_prefers_the_element_whose_text_is_the_whole_text` (the wait, and a click by `text=`, which resolves its selector the same way) |
 | Typed text is read back (pass-4-fixes, design D3) | The last key lands late; Keys dropped (the line marked ⚠ for a field holding other text, `shorter than typed` for its start) | `output::tests::type_says_what_it_read_back_from_the_field`; the daemon's `handlers::act::tests::type_and_fill_read_back_the_whole_text_when_the_last_key_lands_after_the_first_read` and `handlers::act::tests::type_into_a_field_that_drops_keys_warns_naming_what_it_holds_and_types_once` |
@@ -772,11 +772,11 @@ Task 10.15 adds `commands::scroll_until_stops_only_once_the_element_is_mostly_in
 and `commands::a_click_on_an_element_mostly_out_of_view_warns`.
 Task 10.16 adds `commands::scroll_until_finds_a_row_that_a_flinging_stroke_would_carry_through_the_list`
 and `commands::scroll_until_strokes_come_to_rest_so_a_row_stops_where_they_aim`,
-on fakes whose lists fling (`MOBILE_AGENT_FAKE_FLING`).
+on fakes whose lists fling (`MOBIPILOT_FAKE_FLING`).
 Task 10.23 adds `commands::fill_reads_the_field_back_and_pastes_text_whose_keys_went_in_out_of_order`
 and `errors::a_fill_whose_field_keeps_other_text_fails_with_text_mismatch`,
 on fakes whose fields take keys out of order or cut text short
-(`MOBILE_AGENT_FAKE_TYPING`). Tasks 6.4 and 6.5 of the `mcp-server` change
+(`MOBIPILOT_FAKE_TYPING`). Tasks 6.4 and 6.5 of the `mcp-server` change
 add `output::tests::fill_says_what_it_read_back_and_how_the_text_went_in`
 and
 `output::tests::scroll_counts_its_strokes_and_says_where_until_s_element_ended`,
@@ -790,7 +790,7 @@ Task 3.4 of `action-verdicts` adds
 `output::tests::a_plain_scroll_says_when_the_content_came_to_rest_after_its_strokes`
 and `commands::a_click_right_after_a_scroll_opens_a_row_of_the_list_at_rest`,
 on fakes whose lists glide as long as their platform's fling lasts and
-stop at a tap (`MOBILE_AGENT_FAKE_FLING`).
+stop at a tap (`MOBIPILOT_FAKE_FLING`).
 
 Doctor (task 8.7) has no spec scenario of its own; `doctor::*` tests each
 check against scripted command outputs and
@@ -814,10 +814,10 @@ and `ios` naming that driver rather than the Simulator's in
 `doctor::the_run_s_drivers_choose_which_checks_ask_the_host`.
 
 The tests start their daemons with fake targets and
-`MOBILE_AGENT_DRIVERS=none` and give every CLI run the same, so a Simulator
+`MOBIPILOT_DRIVERS=none` and give every CLI run the same, so a Simulator
 or emulator running on the host never shows up in their listings, and
 doctor asks neither the host's Xcode nor its adb.
 
 ```sh
-cargo test -p mobile-agent     # builds mobile-agent-daemon through cargo when it is missing
+cargo test -p mobipilot     # builds mobipilot-daemon through cargo when it is missing
 ```

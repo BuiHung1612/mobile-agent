@@ -780,7 +780,7 @@ mod tests {
     #[test]
     fn devices_list_each_target_with_its_state_and_what_makes_it_usable() {
         let reply = ok(json!({"devices": [
-            {"id": "7B292E1E", "platform": "ios", "class": "simulator", "name": "mobile-agent-spike",
+            {"id": "7B292E1E", "platform": "ios", "class": "simulator", "name": "mobipilot-spike",
              "state": "booted", "claimedBy": null},
             {"id": "R58M123", "platform": "android", "class": "android-device", "name": "R58M123",
              "state": "unauthorized", "advice": "accept the prompt on the device", "claimedBy": null},
@@ -790,7 +790,7 @@ mod tests {
         let lines: Vec<&str> = out.lines().collect();
         assert_eq!(lines.len(), 3, "{out}");
         assert!(
-            lines[0].starts_with("7B292E1E") && lines[0].ends_with("mobile-agent-spike  booted"),
+            lines[0].starts_with("7B292E1E") && lines[0].ends_with("mobipilot-spike  booted"),
             "{out}"
         );
         assert!(
@@ -808,7 +808,7 @@ mod tests {
                 {"id": "emulator-5554", "platform": "android", "name": "sdk_gphone64_arm64",
                  "state": "device", "attached": true, "app": null, "claimedBy": "default",
                  "driver": {"input": "agent", "lines": ["input: agent (taps, long presses and swipes)", "screenshots: agent"]}},
-                {"id": "7B292E1E", "platform": "ios", "name": "mobile-agent-spike",
+                {"id": "7B292E1E", "platform": "ios", "name": "mobipilot-spike",
                  "state": "booted", "attached": false, "app": null, "claimedBy": null},
             ],
             "sessions": [],

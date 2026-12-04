@@ -271,11 +271,11 @@ mod tests {
     #[test]
     fn an_application_is_owned_by_its_bundle_and_springboard_is_system_ui() {
         let app = element(&json(BIG));
-        let owner = owner(812, "dev.mobileagent.fixture.swiftui", &app);
+        let owner = owner(812, "dev.mobipilot.fixture.swiftui", &app);
         assert_eq!(owner.pid, 812);
         assert_eq!(
             owner.bundle_id.as_deref(),
-            Some("dev.mobileagent.fixture.swiftui")
+            Some("dev.mobipilot.fixture.swiftui")
         );
         assert_eq!(owner.name, "FixtureSwiftUI", "the application's label");
         assert!(!owner.system);
@@ -298,7 +298,7 @@ mod tests {
     fn the_device_tree_goes_through_the_readers_conversion() {
         let root = element(&json(BIG));
         let read = Read {
-            owner: owner(812, "dev.mobileagent.fixture.swiftui", &root),
+            owner: owner(812, "dev.mobipilot.fixture.swiftui", &root),
             root,
             scale: 2.0,
             limits: Limits::default(),
@@ -336,7 +336,7 @@ mod tests {
     /// The read of `root` by pid 812, the SwiftUI fixture, at scale 2.
     fn read_of(root: Element) -> Read {
         Read {
-            owner: owner(812, "dev.mobileagent.fixture.swiftui", &root),
+            owner: owner(812, "dev.mobipilot.fixture.swiftui", &root),
             root,
             scale: 2.0,
             limits: Limits::default(),
@@ -445,7 +445,7 @@ mod tests {
                 {"t":49,"tr":0,"f":[16,100,343,34],"i":"login-username","p":"Username","kf":true}]}"#,
         ));
         let read = Read {
-            owner: owner(812, "dev.mobileagent.fixture.swiftui", &root),
+            owner: owner(812, "dev.mobipilot.fixture.swiftui", &root),
             root,
             scale: 2.0,
             limits: Limits::default(),

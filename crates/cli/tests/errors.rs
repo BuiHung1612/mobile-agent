@@ -67,7 +67,7 @@ fn clicking_a_ref_from_before_navigation_fails_with_a_stale_ref_error_and_guidan
 fn a_ref_whose_field_the_app_rebuilt_acts_on_its_twin_and_names_it() {
     let env = TestEnv::start("ios");
     let screen = "PLACEHOLDER_SCREEN=rebuilt";
-    env.cli(&["open", "dev.mobileagent.placeholder", "--env", screen])
+    env.cli(&["open", "dev.mobipilot.placeholder", "--env", screen])
         .ok();
     let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
     let field = ref_of(&listing, "placeholder-id-1");
@@ -134,7 +134,7 @@ fn every_failure_carries_a_snake_case_code() {
 /// whose message names what the field holds.
 #[test]
 fn a_fill_whose_field_keeps_other_text_fails_with_text_mismatch() {
-    let env = TestEnv::start_with("ios", &[("MOBILE_AGENT_FAKE_TYPING", "max:4")]);
+    let env = TestEnv::start_with("ios", &[("MOBIPILOT_FAKE_TYPING", "max:4")]);
     env.cli(&["open", APP]).ok();
     let reply = env
         .cli(&["--json", "fill", "#login-username", "nobel"])
@@ -158,10 +158,7 @@ fn an_unreachable_daemon_is_reported_with_a_code() {
     let run = env
         .cli_env(
             &["--json", "status"],
-            &[(
-                "MOBILE_AGENT_DAEMON_BIN",
-                "/nonexistent/mobile-agent-daemon",
-            )],
+            &[("MOBIPILOT_DAEMON_BIN", "/nonexistent/mobipilot-daemon")],
         )
         .failed();
     let reply = run.json();

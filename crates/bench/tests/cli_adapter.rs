@@ -1,4 +1,4 @@
-//! Task 9.4: the adapter for `mobile-agent`, the tool under test. It drives the
+//! Task 9.4: the adapter for `mobipilot`, the tool under test. It drives the
 //! daemon in `--json` mode through the documented commands and maps each spec
 //! primitive onto the CLI's timings, the tap spans onto the fields a click's
 //! reply carries; a span the target cannot produce is not measured, with the
@@ -91,9 +91,9 @@ fn every_listed_primitive_appears_through_the_cli_adapter_on_a_fake_emulator() {
     assert_eq!(
         (tool.name.as_str(), tool.role, tool.version.clone()),
         (
-            "mobile-agent",
+            "mobipilot",
             Role::UnderTest,
-            Some(common::mobile_agent_version())
+            Some(common::mobipilot_version())
         )
     );
     let measured = [
@@ -204,11 +204,11 @@ fn a_tap_on_an_android_device_has_no_frame_change_and_is_listed_as_not_measured(
         .iter()
         .find(|r| comparison.cell(r, "Subject") == "tap-to-frame-change")
         .unwrap_or_else(|| panic!("no tap-to-frame-change row in {md}"));
-    assert_eq!(comparison.cell(row, "mobile-agent"), "not measured");
+    assert_eq!(comparison.cell(row, "mobipilot"), "not measured");
     assert!(
         md.contains("Series not measured:")
             && md.contains(&format!(
-                "- mobile-agent on R58M123, tap-to-frame-change: {reason}"
+                "- mobipilot on R58M123, tap-to-frame-change: {reason}"
             )),
         "{md}"
     );
@@ -273,12 +273,12 @@ fn click_replies_that_carry_frame_and_tree_spans_fill_them_in() {
     }
     // Global flags come first, then the command, its flags, `--` and its
     // operands, as the CLI's grammar reads them.
-    let log = fs::read_to_string(dir.join("mobile-agent.log")).unwrap();
+    let log = fs::read_to_string(dir.join("mobipilot.log")).unwrap();
     let lines: Vec<&str> = log.lines().collect();
     assert_eq!(lines[0], "--version");
-    let session = "--json --session mobile-agent-bench --device emulator-5554";
+    let session = "--json --session mobipilot-bench --device emulator-5554";
     for command in [
-        "open --relaunch --env initial_tab=list -- dev.mobileagent.fixture.expo",
+        "open --relaunch --env initial_tab=list -- dev.mobipilot.fixture.expo",
         "wait --timeout 10000 -- id=row-1",
         "click --timeout 10000 -- id=row-1",
         "click --timeout 10000 -- id=detail-back",
@@ -385,7 +385,7 @@ fn a_failed_command_is_an_error_naming_the_command_its_code_and_its_message() {
     assert!(!error.not_measured);
     assert_eq!(
         error.message,
-        "mobile-agent click --timeout 10000 -- id=row-1: element_not_found: no element matches \
+        "mobipilot click --timeout 10000 -- id=row-1: element_not_found: no element matches \
          id row-1 after 10000 ms; the screen shows revision 3:"
     );
 }
@@ -458,9 +458,9 @@ fn scroll_until_reply(visible: Option<f64>) -> String {
 /// reports it, the share of the row in view.
 #[test]
 fn a_scroll_to_is_one_scroll_until_as_an_agent_runs_it() {
-    let session = "--json --session mobile-agent-bench --device emulator-5554";
+    let session = "--json --session mobipilot-bench --device emulator-5554";
     let expected: Vec<String> = [
-        "open --relaunch -- dev.mobileagent.fixture.expo",
+        "open --relaunch -- dev.mobipilot.fixture.expo",
         "click --timeout 10000 -- id=tab-list",
         "scroll --timeout 90000 --until id=row-200 -- down 600",
         "click --timeout 10000 -- id=row-200",
@@ -497,7 +497,7 @@ fn a_scroll_to_is_one_scroll_until_as_an_agent_runs_it() {
         let sample = adapter
             .run_flow(&emulator(), &flow::list_scroll(Fixture::Expo))
             .unwrap();
-        let log = fs::read_to_string(dir.join("mobile-agent.log")).unwrap();
+        let log = fs::read_to_string(dir.join("mobipilot.log")).unwrap();
         let lines: Vec<&str> = log.lines().collect();
         assert_eq!(lines[0], "--version");
         assert_eq!(lines[1..], expected, "{name}");
@@ -517,7 +517,7 @@ fn the_reference_flows_run_through_the_cli_adapter_on_a_fake_simulator() {
     flows_run_on("ios", simulator(), "cli-flows-ios");
 }
 
-/// A wrapper around the real `mobile-agent` that refuses an `open` while a
+/// A wrapper around the real `mobipilot` that refuses an `open` while a
 /// daemon's socket is in `devices`' directory, as the agent's attach refuses
 /// while the old daemon's agent still holds UI automation.
 fn refusing_open_beside_a_daemon(
@@ -525,7 +525,7 @@ fn refusing_open_beside_a_daemon(
     dir: &std::path::Path,
 ) -> std::path::PathBuf {
     use std::os::unix::fs::PermissionsExt;
-    let path = dir.join("mobile-agent");
+    let path = dir.join("mobipilot");
     fs::write(
         &path,
         format!(
@@ -533,14 +533,14 @@ fn refusing_open_beside_a_daemon(
 case " $* " in
 *" open "*)
   if [ -S '{socket}' ]; then
-    echo '{{"success":false,"data":null,"error":"another process holds UI automation, likely mobile-agent-daemon","code":"automation_conflict"}}'
+    echo '{{"success":false,"data":null,"error":"another process holds UI automation, likely mobipilot-daemon","code":"automation_conflict"}}'
     exit 1
   fi ;;
 esac
 exec '{cli}' "$@"
 "#,
             socket = devices.dir.join("daemon.sock").display(),
-            cli = common::mobile_agent().display()
+            cli = common::mobipilot().display()
         ),
     )
     .unwrap();
@@ -643,7 +643,7 @@ fn a_first_snapshot_follows_a_relaunch_on_the_big_screen_and_counts_its_refs() {
     adapter.detect();
     devices.cli(&in_session(
         &target,
-        &["open", "dev.mobileagent.fixture.expo"],
+        &["open", "dev.mobipilot.fixture.expo"],
     ));
     devices.cli(&in_session(&target, &["click", "id=tab-list"]));
     let sample = adapter
@@ -662,7 +662,7 @@ fn a_first_snapshot_follows_a_relaunch_on_the_big_screen_and_counts_its_refs() {
 /// cell, with what the snapshot cost the daemon.
 fn snapshot_reply(read_ms: f64, served_from_replica: bool) -> String {
     format!(
-        r#"{{"success":true,"data":{{"snapshot":"- cell \"500\" [id=cell-500, ref=e1]","refs":{{"e1":{{"role":"cell","name":"500"}}}},"removedRefs":[],"origin":"dev.mobileagent.fixture.swiftui","readMs":{read_ms},"servedFromReplica":{served_from_replica},"replicaRevision":3,"target":"IPHONE-1","verdict":{{"backend":"fake","fallback":false,"degraded":false,"reasons":[]}}}},"error":null}}"#
+        r#"{{"success":true,"data":{{"snapshot":"- cell \"500\" [id=cell-500, ref=e1]","refs":{{"e1":{{"role":"cell","name":"500"}}}},"removedRefs":[],"origin":"dev.mobipilot.fixture.swiftui","readMs":{read_ms},"servedFromReplica":{served_from_replica},"replicaRevision":3,"target":"IPHONE-1","verdict":{{"backend":"fake","fallback":false,"degraded":false,"reasons":[]}}}},"error":null}}"#
     )
 }
 
@@ -762,8 +762,8 @@ fn a_text_entry_that_did_not_land_fails() {
         error.message,
         "login-username holds \"abcdefghijklm\" after the fill, not the fixed string"
     );
-    let log = fs::read_to_string(dir.join("mobile-agent.log")).unwrap();
-    let session = "--json --session mobile-agent-bench --device FAKE-IOS-1";
+    let log = fs::read_to_string(dir.join("mobipilot.log")).unwrap();
+    let session = "--json --session mobipilot-bench --device FAKE-IOS-1";
     for command in [
         format!("fill --timeout 10000 -- id=login-username {TEXT_ENTRY}"),
         format!("wait --timeout 10000 --text={TEXT_ENTRY}"),
@@ -872,17 +872,17 @@ fn the_login_flow_notes_how_each_fill_read_its_field_back() {
 }
 
 #[test]
-fn an_absent_mobile_agent_is_skipped_with_a_note() {
+fn an_absent_mobipilot_is_skipped_with_a_note() {
     let work = common::scratch("cli-absent");
     let mut settings = CliConfig::new(&work);
     settings.search_path = vec![work.clone()];
     assert_eq!(
         CliAdapter::new(settings.clone()).detect(),
         Detection::Absent {
-            note: "mobile-agent not found on PATH".into()
+            note: "mobipilot not found on PATH".into()
         }
     );
-    settings.program = work.join("nowhere").join("mobile-agent");
+    settings.program = work.join("nowhere").join("mobipilot");
     assert_eq!(
         CliAdapter::new(settings.clone()).detect(),
         Detection::Absent {

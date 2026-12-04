@@ -1,17 +1,17 @@
 //! Helpers shared by the integration tests.
 //!
 //! Every integration test drives a real Simulator, so each one first checks
-//! `MOBILE_AGENT_SIM_UDID`. When it is unset, as in CI, the test prints why it
+//! `MOBIPILOT_SIM_UDID`. When it is unset, as in CI, the test prints why it
 //! skipped and passes. Set it to the UDID of a booted iPhone 17 Simulator with
 //! both fixtures installed and on the Expo fixture's Login tab:
 //!
 //! ```sh
-//! MOBILE_AGENT_SIM_UDID=<udid> cargo test -p mobile-agent-simulator
+//! MOBIPILOT_SIM_UDID=<udid> cargo test -p mobipilot-simulator
 //! ```
 //!
 //! Tests that create their own devices install the fixtures from
 //! `fixtures/*/build`, which `just fixtures-build` produces, or from the paths
-//! in `MOBILE_AGENT_SWIFTUI_APP` and `MOBILE_AGENT_EXPO_APP`. Those devices are
+//! in `MOBIPILOT_SWIFTUI_APP` and `MOBIPILOT_EXPO_APP`. Those devices are
 //! deleted when the test ends, whether it passed or not.
 
 #![allow(dead_code)]
@@ -28,20 +28,20 @@ use simulator::{
 };
 
 /// The variable that enables the integration tests.
-pub const UDID_VARIABLE: &str = "MOBILE_AGENT_SIM_UDID";
+pub const UDID_VARIABLE: &str = "MOBIPILOT_SIM_UDID";
 
-pub const SWIFTUI_BUNDLE: &str = "dev.mobileagent.fixture.swiftui";
-pub const EXPO_BUNDLE: &str = "dev.mobileagent.fixture.expo";
+pub const SWIFTUI_BUNDLE: &str = "dev.mobipilot.fixture.swiftui";
+pub const EXPO_BUNDLE: &str = "dev.mobipilot.fixture.expo";
 
 /// The prefix of every device a test creates, so leftovers are easy to find.
-pub const DEVICE_PREFIX: &str = "mobile-agent-simtest";
+pub const DEVICE_PREFIX: &str = "mobipilot-simtest";
 
 /// The variable that says whether this host holds the tests' wall-clock
 /// bounds, the milliseconds and frame rates measured on a quiet developer
 /// Mac: `off` on a shared runner, whose load and coalesced timers they were
 /// not set for, as `.github/workflows/device-tests.yml` sets it; unset or
 /// `on` elsewhere.
-pub const HOST_GATES_VARIABLE: &str = "MOBILE_AGENT_HOST_GATES";
+pub const HOST_GATES_VARIABLE: &str = "MOBIPILOT_HOST_GATES";
 
 /// Whether the tests judge their wall-clock bounds on this host.
 pub fn host_gates() -> bool {
@@ -115,7 +115,7 @@ fn fixture_app(variable: &str, relative: &str) -> PathBuf {
 /// The SwiftUI fixture's application bundle.
 pub fn swiftui_app() -> PathBuf {
     fixture_app(
-        "MOBILE_AGENT_SWIFTUI_APP",
+        "MOBIPILOT_SWIFTUI_APP",
         "fixtures/swiftui/build/Build/Products/Debug-iphonesimulator/FixtureSwiftUI.app",
     )
 }
@@ -123,7 +123,7 @@ pub fn swiftui_app() -> PathBuf {
 /// The Expo fixture's application bundle.
 pub fn expo_app() -> PathBuf {
     fixture_app(
-        "MOBILE_AGENT_EXPO_APP",
+        "MOBIPILOT_EXPO_APP",
         "fixtures/expo/build/Build/Products/Release-iphonesimulator/FixtureExpo.app",
     )
 }
@@ -164,7 +164,7 @@ pub fn plist_value(file: &Path, key: &str) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// The device `MOBILE_AGENT_SIM_UDID` names, whose runtime the devices the
+/// The device `MOBIPILOT_SIM_UDID` names, whose runtime the devices the
 /// tests create run: the newest runtime installed may not take an iPhone 17.
 fn tested_device() -> String {
     std::env::var(UDID_VARIABLE)
@@ -569,7 +569,7 @@ extern "C" fn delete_fresh_device() {
 /// An iPhone 17 booted for the first time with both fixtures installed, on
 /// the runtime of the device the tests drive, shared by the tests of one
 /// binary and deleted when it exits.
-/// `MOBILE_AGENT_SIM_FRESH_UDID` names an existing one to use instead, which
+/// `MOBIPILOT_SIM_FRESH_UDID` names an existing one to use instead, which
 /// is then left alone.
 pub fn fresh_device(driver: &SimulatorDriver) -> String {
     let mut fresh = FRESH
@@ -578,7 +578,7 @@ pub fn fresh_device(driver: &SimulatorDriver) -> String {
     if let Some((udid, _)) = fresh.as_ref() {
         return udid.clone();
     }
-    if let Ok(udid) = std::env::var("MOBILE_AGENT_SIM_FRESH_UDID")
+    if let Ok(udid) = std::env::var("MOBIPILOT_SIM_FRESH_UDID")
         && !udid.trim().is_empty()
     {
         *fresh = Some((udid.trim().to_string(), false));

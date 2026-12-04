@@ -50,7 +50,7 @@
       ]}
     },
     {
-      "id": 1, "kind": "application", "layer": 1, "package": "dev.mobileagent.fixture.expo", "title": "FixtureExpo",
+      "id": 1, "kind": "application", "layer": 1, "package": "dev.mobipilot.fixture.expo", "title": "FixtureExpo",
       "bounds": [0, 0, 411.43, 914.29], "flags": ["active", "focused"], "events": true,
       "root": {"class": "android.widget.FrameLayout", "bounds": [0, 0, 411.43, 914.29], "children": [
         {"class": "android.widget.LinearLayout", "bounds": [0, 0, 411.43, 914.29], "children": [

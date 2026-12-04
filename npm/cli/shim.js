@@ -1,7 +1,7 @@
 'use strict';
-// The launcher of @mobileagent/cli's commands, mobile-agent, mobile-agent-daemon
-// and mobile-agent-mcp (design D7 of the alpha-release change). The binaries
-// are in one platform package per target, @mobileagent/cli-<platform>-<arch>,
+// The launcher of @mobipilot/cli's commands, mobipilot, mobipilot-daemon
+// and mobipilot-mcp (design D7 of the alpha-release change). The binaries
+// are in one platform package per target, @mobipilot/cli-<platform>-<arch>,
 // which npm installs as an optional dependency where its os, cpu and libc
 // match the host, so that nothing runs or downloads at install. A command
 // finds its binary in the platform package of Node's platform and
@@ -29,13 +29,13 @@ const SUPPORTED = 'darwin-arm64 (macOS on Apple silicon), linux-x64 and linux-ar
 
 const FORWARDED = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
-/** A host @mobileagent/cli has no binary for, or whose binary is not installed. */
+/** A host @mobipilot/cli has no binary for, or whose binary is not installed. */
 class Unavailable extends Error {}
 
 /** The platform package for Node's `platform` and `arch`, or null when there is none. */
 function platformPackage(platform, arch) {
   const key = `${platform}-${arch}`;
-  return Object.hasOwn(PLATFORMS, key) ? `@mobileagent/cli-${key}` : null;
+  return Object.hasOwn(PLATFORMS, key) ? `@mobipilot/cli-${key}` : null;
 }
 
 /** The path of the binary `name` in the platform package of `platform` and
@@ -44,19 +44,19 @@ function binaryPath(name, { platform = process.platform, arch = process.arch, fr
   const host = `${platform}-${arch}`;
   const pkg = platformPackage(platform, arch);
   if (pkg === null) {
-    throw new Unavailable(`${name}: no binary for ${host}; @mobileagent/cli supports ${SUPPORTED}`);
+    throw new Unavailable(`${name}: no binary for ${host}; @mobipilot/cli supports ${SUPPORTED}`);
   }
   let manifest;
   try {
     manifest = require.resolve(`${pkg}/package.json`, { paths: [from] });
   } catch {
     throw new Unavailable(
-      `${name}: ${pkg}, the binaries for ${host}, is not installed; npm installs it with @mobileagent/cli unless optional dependencies are omitted, and @mobileagent/cli supports ${SUPPORTED}`,
+      `${name}: ${pkg}, the binaries for ${host}, is not installed; npm installs it with @mobipilot/cli unless optional dependencies are omitted, and @mobipilot/cli supports ${SUPPORTED}`,
     );
   }
   const binary = path.join(path.dirname(manifest), 'bin', name);
   if (!fs.existsSync(binary)) {
-    throw new Unavailable(`${name}: ${pkg} has no bin/${name}; install @mobileagent/cli again (it supports ${SUPPORTED})`);
+    throw new Unavailable(`${name}: ${pkg} has no bin/${name}; install @mobipilot/cli again (it supports ${SUPPORTED})`);
   }
   return binary;
 }

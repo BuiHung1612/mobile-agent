@@ -9,7 +9,7 @@
   {"argv": ["shutdown"], "line": {"action": "shutdown", "id": "r123456", "session": "default"}},
   {"argv": ["doctor"], "line": {"action": "doctor", "id": "r123456", "session": "default"}},
   {"argv": ["set", "timeout", "5000"], "line": {"action": "set_timeout", "id": "r123456", "ms": 5000, "session": "default"}},
-  {"argv": ["open", "dev.mobileagent.fixture.expo"], "line": {"action": "open", "app": "dev.mobileagent.fixture.expo", "id": "r123456", "session": "default"}},
+  {"argv": ["open", "dev.mobipilot.fixture.expo"], "line": {"action": "open", "app": "dev.mobipilot.fixture.expo", "id": "r123456", "session": "default"}},
   {"argv": ["open", "com.example.app", "--relaunch", "--env", "A=1", "--env", "B=two words", "--timeout", "8000"], "line": {"action": "open", "app": "com.example.app", "env": ["A=1", "B=two words"], "id": "r123456", "relaunch": true, "session": "default", "timeout": 8000}},
   {"argv": ["link", "myapp://orders"], "line": {"action": "link", "id": "r123456", "session": "default", "url": "myapp://orders"}},
   {"argv": ["link", "https://example.com/a?b=1", "--app", "com.example.app", "--no-confirm", "--timeout", "5000"], "line": {"action": "link", "app": "com.example.app", "id": "r123456", "noConfirm": true, "session": "default", "timeout": 5000, "url": "https://example.com/a?b=1"}},

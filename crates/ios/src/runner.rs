@@ -5,7 +5,7 @@
 use crate::model::RunnerSpec;
 
 /// The version a hello's agent names after `name`, such as `0.1.0` for
-/// `mobile-agent-ios-runner 0.1.0`; `None` when it names another agent.
+/// `mobipilot-ios-runner 0.1.0`; `None` when it names another agent.
 pub fn reported_version<'a>(name: &str, agent: &'a str) -> Option<&'a str> {
     agent
         .strip_prefix(name)?
@@ -81,17 +81,17 @@ mod tests {
     #[test]
     fn the_hello_names_the_runner_and_its_version() {
         let spec = RunnerSpec::new("0.1.0");
-        assert_eq!(spec.agent(), "mobile-agent-ios-runner 0.1.0");
-        assert!(is_expected(&spec, "mobile-agent-ios-runner 0.1.0"));
-        assert!(!is_expected(&spec, "mobile-agent-ios-runner 0.0.9"));
-        assert!(!is_expected(&spec, "mobile-agent-android 0.1.0"));
-        assert!(!is_expected(&spec, "mobile-agent-ios-runner"));
+        assert_eq!(spec.agent(), "mobipilot-ios-runner 0.1.0");
+        assert!(is_expected(&spec, "mobipilot-ios-runner 0.1.0"));
+        assert!(!is_expected(&spec, "mobipilot-ios-runner 0.0.9"));
+        assert!(!is_expected(&spec, "mobipilot-android 0.1.0"));
+        assert!(!is_expected(&spec, "mobipilot-ios-runner"));
         assert_eq!(
-            reported_version("mobile-agent-ios-runner", "mobile-agent-ios-runner 0.0.9"),
+            reported_version("mobipilot-ios-runner", "mobipilot-ios-runner 0.0.9"),
             Some("0.0.9")
         );
         assert_eq!(
-            reported_version("mobile-agent-ios-runner", "mobile-agent-ios-runnerx 1"),
+            reported_version("mobipilot-ios-runner", "mobipilot-ios-runnerx 1"),
             None
         );
     }

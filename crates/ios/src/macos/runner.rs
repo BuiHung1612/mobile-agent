@@ -1071,7 +1071,7 @@ mod tests {
         assert_eq!(attached.runner.state, RunnerState::Ready);
         assert_eq!(
             attached.runner.agent.as_deref(),
-            Some("mobile-agent-ios-runner 0.1.0")
+            Some("mobipilot-ios-runner 0.1.0")
         );
         assert!(
             attached
@@ -1147,7 +1147,7 @@ mod tests {
         let attached = core.attach(PHONE, &options).expect("attaches");
         assert_eq!(
             attached.runner.agent.as_deref(),
-            Some("mobile-agent-ios-runner 0.1.0")
+            Some("mobipilot-ios-runner 0.1.0")
         );
         assert!(attached.runner.replaced);
         assert_eq!(core.host.device.installs(), vec![bundle.path.clone()]);

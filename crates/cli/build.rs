@@ -1,7 +1,7 @@
-//! The version `mobile-agent --version` prints, as `MOBILE_AGENT_VERSION`:
+//! The version `mobipilot --version` prints, as `MOBIPILOT_VERSION`:
 //! the release the build was made for, then the commit it was built from,
 //! the first 12 digits of its hash in parentheses, when it is known. The
-//! release workflow names the release in `MOBILE_AGENT_RELEASE`. A build of
+//! release workflow names the release in `MOBIPILOT_RELEASE`. A build of
 //! the crate's package, as `cargo install` makes from crates.io, is of the
 //! package's version and of the commit its `.cargo_vcs_info.json` records,
 //! which cargo writes into a package it makes in a git checkout. Any other
@@ -13,10 +13,10 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn main() {
-    println!("cargo:rerun-if-env-changed=MOBILE_AGENT_RELEASE");
+    println!("cargo:rerun-if-env-changed=MOBIPILOT_RELEASE");
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets it"));
     let packaged = fs::read_to_string(manifest.join(".cargo_vcs_info.json")).ok();
-    let release = env::var("MOBILE_AGENT_RELEASE")
+    let release = env::var("MOBIPILOT_RELEASE")
         .ok()
         .filter(|release| !release.is_empty())
         .or_else(|| {
@@ -42,7 +42,7 @@ fn main() {
         Some(sha) if sha.len() >= 12 => format!("{release} ({})", &sha[..12]),
         _ => release,
     };
-    println!("cargo:rustc-env=MOBILE_AGENT_VERSION={version}");
+    println!("cargo:rustc-env=MOBIPILOT_VERSION={version}");
 }
 
 /// The commit in a package's `.cargo_vcs_info.json`, its `"sha1"`, as in

@@ -244,7 +244,7 @@ pub fn read_sync_status<R: Read>(r: &mut R) -> io::Result<Result<(), String>> {
 pub struct Rule {
     /// The host-side socket spec, such as `tcp:40123`.
     pub host: String,
-    /// The device-side socket spec, such as `localabstract:mobile-agent`.
+    /// The device-side socket spec, such as `localabstract:mobipilot`.
     pub device: String,
 }
 
@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn forward_listing_keeps_this_serials_rules() {
-        let listing = "emulator-5554 tcp:40123 localabstract:mobile-agent\n\
+        let listing = "emulator-5554 tcp:40123 localabstract:mobipilot\n\
                        emulator-5556 tcp:40124 localabstract:other\n\
                        emulator-5554 tcp:8081 tcp:8081\n";
         assert_eq!(
@@ -502,7 +502,7 @@ mod tests {
             [
                 Rule {
                     host: "tcp:40123".into(),
-                    device: "localabstract:mobile-agent".into()
+                    device: "localabstract:mobipilot".into()
                 },
                 Rule {
                     host: "tcp:8081".into(),

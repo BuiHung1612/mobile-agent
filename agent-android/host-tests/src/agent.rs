@@ -16,19 +16,19 @@ use crate::client::Client;
 use crate::random_hex;
 
 /// The class `app_process` starts.
-pub const MAIN_CLASS: &str = "dev.mobileagent.agent.Main";
+pub const MAIN_CLASS: &str = "dev.mobipilot.agent.Main";
 
 /// The tag of the agent's lines in logcat.
-pub const LOG_TAG: &str = "mobile-agent";
+pub const LOG_TAG: &str = "mobipilot";
 
 /// How long the device keeps an agent a test started before killing it, so a
 /// test that dies cannot leave it holding UI automation.
 const DEVICE_TIMEOUT_S: u32 = 600;
 
-/// The agent jar build.sh writes, or `$MOBILE_AGENT_JAR`.
+/// The agent jar build.sh writes, or `$MOBIPILOT_JAR`.
 pub fn jar_path() -> PathBuf {
-    std::env::var_os("MOBILE_AGENT_JAR").map_or_else(
-        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../dist/mobile-agent-android.jar"),
+    std::env::var_os("MOBIPILOT_JAR").map_or_else(
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../dist/mobipilot-android.jar"),
         PathBuf::from,
     )
 }
@@ -104,18 +104,18 @@ impl Agent {
         let id = random_hex(6);
         // A jar left by a run whose adb transport dropped before it cleaned
         // up, once no agent runs that could still use it.
-        if device.processes_matching("mobile-agent ").is_empty() {
-            let _ = device.shell_output("rm -f /data/local/tmp/mobile-agent-host-tests-*.jar");
+        if device.processes_matching("mobipilot ").is_empty() {
+            let _ = device.shell_output("rm -f /data/local/tmp/mobipilot-host-tests-*.jar");
         }
-        let remote_jar = format!("/data/local/tmp/mobile-agent-host-tests-{id}.jar");
+        let remote_jar = format!("/data/local/tmp/mobipilot-host-tests-{id}.jar");
         device.push(&jar, &remote_jar);
-        let socket = format!("mobile-agent-{id}");
+        let socket = format!("mobipilot-{id}");
         let mut command = String::new();
         for (k, v) in &launch.env {
             command.push_str(&format!("{k}={v} "));
         }
         if let Some(token) = &launch.token {
-            command.push_str(&format!("MOBILE_AGENT_TOKEN={token} "));
+            command.push_str(&format!("MOBIPILOT_TOKEN={token} "));
         }
         command.push_str(&format!(
             "CLASSPATH={remote_jar} exec timeout -s KILL {DEVICE_TIMEOUT_S} app_process / {MAIN_CLASS} serve --socket {socket}"

@@ -1,6 +1,6 @@
 [package]
-name = "mobile-agent-daemon"
-description = "The mobile-agent daemon: one process that holds every device connection and a mirror per attached target, and answers the CLI"
+name = "mobipilot-daemon"
+description = "The mobipilot daemon: one process that holds every device connection and a mirror per attached target, and answers the CLI"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,7 +15,7 @@ name = "daemon"
 bench = false
 
 [[bin]]
-name = "mobile-agent-daemon"
+name = "mobipilot-daemon"
 path = "src/main.rs"
 bench = false
 
@@ -25,13 +25,13 @@ workspace = true
 [dependencies]
 base64 = "0.23.1"
 libc = "0.2"
-mobile-agent-android = { version = "0.1.0-alpha.1", path = "../android" }
-mobile-agent-ios = { version = "0.1.0-alpha.1", path = "../ios" }
-mobile-agent-ios-runner = { version = "0.1.0-alpha.1", path = "../../agent-ios" }
-mobile-agent-mirror = { version = "0.1.0-alpha.1", path = "../mirror" }
-mobile-agent-protocol = { version = "0.1.0-alpha.1", path = "../protocol" }
-mobile-agent-simulator = { version = "0.1.0-alpha.1", path = "../simulator" }
-mobile-agent-wire = { version = "0.1.0-alpha.1", path = "../wire" }
+mobipilot-android = { version = "0.1.0-alpha.1", path = "../android" }
+mobipilot-ios = { version = "0.1.0-alpha.1", path = "../ios" }
+mobipilot-ios-runner = { version = "0.1.0-alpha.1", path = "../../agent-ios" }
+mobipilot-mirror = { version = "0.1.0-alpha.1", path = "../mirror" }
+mobipilot-protocol = { version = "0.1.0-alpha.1", path = "../protocol" }
+mobipilot-simulator = { version = "0.1.0-alpha.1", path = "../simulator" }
+mobipilot-wire = { version = "0.1.0-alpha.1", path = "../wire" }
 serde_json = "1.0.151"
 
 [build-dependencies]
@@ -40,7 +40,7 @@ xxhash-rust = { version = "0.8.18", features = ["xxh3"] }
 [dev-dependencies]
 criterion = { version = "0.8.2", default-features = false }
 
-# The microbenchmarks of the JSON wire and a snapshot through the socket of a daemon on a fake target (benches/daemon.rs), run by mobile-agent-bench micro; criterion's own harness is off.
+# The microbenchmarks of the JSON wire and a snapshot through the socket of a daemon on a fake target (benches/daemon.rs), run by mobipilot-bench micro; criterion's own harness is off.
 [[bench]]
 name = "daemon"
 harness = false

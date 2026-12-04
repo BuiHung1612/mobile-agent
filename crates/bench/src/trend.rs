@@ -1,4 +1,4 @@
-//! `mobile-agent-bench trend <previous> <report>`, the comparison of design
+//! `mobipilot-bench trend <previous> <report>`, the comparison of design
 //! D5 of `ci-benchmarks`: a scheduled run's report beside the previous
 //! scheduled run's, both of the same job. For two microbenchmark A/B reports
 //! it lists each benchmark's head median in both and the change between them,

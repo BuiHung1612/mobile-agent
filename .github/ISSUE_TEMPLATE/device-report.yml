@@ -1,5 +1,5 @@
 name: Device report
-description: A device, OS or Xcode version mobile-agent ran on, or failed to, so the supported list can grow.
+description: A device, OS or Xcode version mobipilot ran on, or failed to, so the supported list can grow.
 labels: ["device report"]
 body:
   - type: markdown
@@ -35,13 +35,13 @@ body:
     id: version
     attributes:
       label: Commit or version
-      description: The commit mobile-agent was built from (`git rev-parse --short HEAD`).
+      description: The commit mobipilot was built from (`git rev-parse --short HEAD`).
     validations:
       required: true
   - type: textarea
     id: doctor
     attributes:
-      label: mobile-agent doctor --json
+      label: mobipilot doctor --json
       description: Its output, with the identifiers replaced by placeholders.
       render: json
     validations:

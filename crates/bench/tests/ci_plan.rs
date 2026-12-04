@@ -32,10 +32,10 @@ fn hermetic_path(bin: &Path) -> String {
     format!("{}:/usr/bin:/bin:/usr/sbin:/sbin", bin.display())
 }
 
-/// `mobile-agent-bench run <args>` in `devices`' environment with `path` as
+/// `mobipilot-bench run <args>` in `devices`' environment with `path` as
 /// `PATH`.
 fn bench_run(devices: &FakeDevices, path: &str, args: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"));
     for (key, value) in devices.env() {
         match value {
             Some(value) => command.env(key, value),
@@ -77,7 +77,7 @@ fn the_ci_plan_measures_swiftui_on_a_simulator_and_compose_on_an_emulator_and_ju
     let devices = FakeDevices::new("ios:FAKE-IOS-9,android:emulator-5590");
     let bin = empty_bin("ci-plan-two-targets");
     let out = bin.parent().unwrap().join("report");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let output = bench_run(
         &devices,
         &hermetic_path(&bin),
@@ -146,7 +146,7 @@ fn the_ci_plan_measures_swiftui_on_a_simulator_and_compose_on_an_emulator_and_ju
     // No baseline is on PATH, and none drives a physical iPhone: each is
     // skipped, with why, in both reports and in what the run prints.
     let ratios = report.ratios.as_ref().expect("the run's ratios");
-    assert_eq!(ratios.tool.as_deref(), Some("mobile-agent"));
+    assert_eq!(ratios.tool.as_deref(), Some("mobipilot"));
     assert!(ratios.rows.is_empty(), "{:?}", ratios.rows);
     let skipped: Vec<&str> = ratios.skipped.iter().map(|s| s.tool.as_str()).collect();
     assert_eq!(
@@ -174,7 +174,7 @@ fn the_ci_plan_measures_swiftui_on_a_simulator_and_compose_on_an_emulator_and_ju
 /// flow, each at a constant 4 ms and 4.1 s.
 fn fake_script() -> FakeScript {
     FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![Target::new("SIM-1", TargetClass::Simulator)],
@@ -204,7 +204,7 @@ fn run_fake(name: &str, script: &FakeScript, args: &[&str]) -> (Output, PathBuf)
     let path = dir.join("script.json");
     fs::write(&path, serde_json::to_string(script).unwrap()).unwrap();
     let out = dir.join("report");
-    let output = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"))
+    let output = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
         .arg("run")
         .arg("--fake")
         .arg(&path)
@@ -291,7 +291,7 @@ fn gates_none_judges_no_gate_where_the_defaults_fail_the_run() {
     );
     assert!(!stdout.contains("gate checks"), "{stdout}");
     // The report can still be judged afterwards.
-    let judged = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"))
+    let judged = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
         .arg("gates")
         .arg(out.join("report.json"))
         .output()
@@ -303,7 +303,7 @@ fn gates_none_judges_no_gate_where_the_defaults_fail_the_run() {
 fn the_ci_plan_picks_its_fixtures_and_refuses_others() {
     let devices = FakeDevices::new("ios:FAKE-IOS-9");
     let bin = empty_bin("ci-plan-fixture");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let output = bench_run(
         &devices,
         &hermetic_path(&bin),
@@ -412,7 +412,7 @@ fn targets() -> Vec<Target> {
 }
 
 /// A run of the login and list-scroll flows on a Simulator's SwiftUI fixture
-/// and an emulator's Compose fixture: mobile-agent; Maestro, whose second
+/// and an emulator's Compose fixture: mobipilot; Maestro, whose second
 /// measured iteration of each flow passes only on its retry; agent-device,
 /// whose list-scroll ends short of the golden; and WebDriverAgent, skipped.
 fn ratio_run() -> Report {
@@ -430,14 +430,14 @@ fn ratio_run() -> Report {
             .map(|(&(target, fixture, flow), ms)| (target, fixture, flow, ms))
             .collect()
     };
-    let mobile_agent = flows_tool(
-        "mobile-agent",
+    let mobipilot = flows_tool(
+        "mobipilot",
         Role::UnderTest,
         &at([4100.0, 16300.0, 3370.0, 15334.0]),
         &[],
         None,
     );
-    let series = mobile_agent.series();
+    let series = mobipilot.series();
     let maestro = flows_tool(
         "maestro",
         Role::Baseline,
@@ -464,7 +464,7 @@ fn ratio_run() -> Report {
         series,
     )
     .flows(plan::flows(&fixtures))
-    .tool(Box::new(mobile_agent))
+    .tool(Box::new(mobipilot))
     .tool(Box::new(maestro))
     .tool(Box::new(agent_device))
     .tool(Box::new(Absent))
@@ -477,7 +477,7 @@ fn ratio_run() -> Report {
 fn the_ratios_give_how_many_times_faster_the_tool_under_test_was_than_each_baseline() {
     let report = ratio_run();
     let ratios: Ratios = ratio::of(&report);
-    assert_eq!(ratios.tool.as_deref(), Some("mobile-agent"));
+    assert_eq!(ratios.tool.as_deref(), Some("mobipilot"));
     let rows: Vec<RatioKey> = ratios
         .rows
         .iter()
@@ -587,7 +587,7 @@ fn both_reports_list_the_ratios_per_flow_and_platform_with_the_skipped_baselines
     assert_eq!(table.cell(first, "Class"), "simulator");
     assert_eq!(table.cell(first, "Fixture"), "swiftui");
     assert_eq!(table.cell(first, "Flow"), "login");
-    assert_eq!(table.cell(first, "mobile-agent p50 ms"), "4100.000");
+    assert_eq!(table.cell(first, "mobipilot p50 ms"), "4100.000");
     assert_eq!(table.cell(first, "Baseline"), "maestro");
     assert_eq!(table.cell(first, "Baseline p50 ms"), "25010.000");
     assert_eq!(table.cell(first, "Ratio"), "6.10x");
@@ -613,7 +613,7 @@ fn a_ci_run_on_an_emulator_prints_its_ratios_against_the_installed_baselines() {
     let devices = FakeDevices::new("android:emulator-5590");
     let tools = Tools::new("ci-plan-ratios", Platform::Android, end_screen);
     let out = tools.dir.join("report");
-    let cli = common::mobile_agent();
+    let cli = common::mobipilot();
     let output = bench_run(
         &devices,
         &hermetic_path(&tools.bin),

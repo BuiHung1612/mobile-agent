@@ -190,10 +190,10 @@ mod tests {
     fn record(serial: &str, pid: u32) -> Record {
         Record {
             serial: serial.into(),
-            socket: "mobile-agent-0.1.0-p1-00ff".into(),
+            socket: "mobipilot-0.1.0-p1-00ff".into(),
             pid,
             token: "0123456789abcdef".into(),
-            agent: "mobile-agent-android 0.1.0".into(),
+            agent: "mobipilot-android 0.1.0".into(),
             protocol: 1,
             build: "0123456789ab".into(),
         }
@@ -229,8 +229,8 @@ mod tests {
 
     #[test]
     fn a_record_written_before_builds_were_recorded_has_an_unknown_build() {
-        let old = "serial=emulator-5554\nsocket=mobile-agent-0.1.0-p1-00ff\npid=812\n\
-                   token=0123456789abcdef\nagent=mobile-agent-android 0.1.0\nprotocol=1\n";
+        let old = "serial=emulator-5554\nsocket=mobipilot-0.1.0-p1-00ff\npid=812\n\
+                   token=0123456789abcdef\nagent=mobipilot-android 0.1.0\nprotocol=1\n";
         let record = Record::from_text(old).unwrap();
         assert_eq!(record.build, "");
         assert_eq!(record.pid, 812);

@@ -31,7 +31,7 @@ fn taps(fail: Vec<u32>) -> FakeScript {
     );
     series.fail = fail;
     FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![Target::new("SIM-1", TargetClass::Simulator)],
@@ -234,7 +234,7 @@ fn the_rates_reach_both_outputs_through_the_binary() {
     let script = dir.join("script.json");
     fs::write(&script, serde_json::to_string(&taps(vec![10, 30])).unwrap()).unwrap();
     let out = dir.join("report");
-    let output = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"))
+    let output = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
         .arg("run")
         .arg("--fake")
         .arg(&script)

@@ -13,10 +13,10 @@
 # DESTINATION=device builds for a physical iPhone in a copy of the project under build/device/,
 # which gets its own node_modules/, ios/, pods and derived data, so the project itself is not
 # edited. It signs manually, so xcodebuild registers nothing with the account: the identity, the
-# profile, which must include the device and cover dev.mobileagent.fixture.expo, and the team come
-# from MOBILE_AGENT_IOS_TEAM (required), MOBILE_AGENT_IOS_IDENTITY (default "Apple Development")
-# and MOBILE_AGENT_IOS_PROFILE (default "mobile-agent development"), and the team never enters a
-# tracked file. codesign verifies the bundle once it is built. Without MOBILE_AGENT_IOS_TEAM the
+# profile, which must include the device and cover dev.mobipilot.fixture.expo, and the team come
+# from MOBIPILOT_IOS_TEAM (required), MOBIPILOT_IOS_IDENTITY (default "Apple Development")
+# and MOBIPILOT_IOS_PROFILE (default "mobipilot development"), and the team never enters a
+# tracked file. codesign verifies the bundle once it is built. Without MOBIPILOT_IOS_TEAM the
 # script builds nothing and exits with status 3.
 #
 # Android needs an SDK holding the packages the README lists, at ANDROID_HOME (default
@@ -59,9 +59,9 @@ case "$platform/$destination" in
 esac
 
 if [ "$destination" = device ]; then
-  team="${MOBILE_AGENT_IOS_TEAM:-}"
+  team="${MOBIPILOT_IOS_TEAM:-}"
   if [ -z "$team" ]; then
-    echo "build.sh: MOBILE_AGENT_IOS_TEAM is not set; a device build is signed for that development team, so none is built" >&2
+    echo "build.sh: MOBIPILOT_IOS_TEAM is not set; a device build is signed for that development team, so none is built" >&2
     exit 3
   fi
   # The project's sources, without what a build generates, copied into build/device/; the
@@ -115,9 +115,9 @@ if [ "$platform" = ios ]; then
       -destination 'generic/platform=iOS'
       -sdk iphoneos
       CODE_SIGN_STYLE=Manual
-      CODE_SIGN_IDENTITY="${MOBILE_AGENT_IOS_IDENTITY:-Apple Development}"
+      CODE_SIGN_IDENTITY="${MOBIPILOT_IOS_IDENTITY:-Apple Development}"
       DEVELOPMENT_TEAM="$team"
-      PROVISIONING_PROFILE_SPECIFIER="${MOBILE_AGENT_IOS_PROFILE:-mobile-agent development}"
+      PROVISIONING_PROFILE_SPECIFIER="${MOBIPILOT_IOS_PROFILE:-mobipilot development}"
     )
   else
     sdk=iphonesimulator

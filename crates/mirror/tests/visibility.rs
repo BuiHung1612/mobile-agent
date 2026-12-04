@@ -65,7 +65,7 @@ fn status_bar() -> Value {
 /// An Android app window holding `content` below its root.
 fn app_window(content: Vec<Value>) -> Value {
     json!({
-        "id": 1, "kind": "application", "layer": 1, "package": "dev.mobileagent.fixture.expo",
+        "id": 1, "kind": "application", "layer": 1, "package": "dev.mobipilot.fixture.expo",
         "title": "FixtureExpo", "bounds": [0, 0, 408, 912], "flags": ["active", "focused"],
         "root": {"class": "android.widget.FrameLayout", "bounds": [0, 0, 408, 912], "children": content}
     })
@@ -211,7 +211,7 @@ fn bars_over_a_list_cut_its_visible_bounds_and_a_whole_frame_shows_its_share() {
         "backend": {"name": "simulator-reader", "fallback": false},
         "scale": 3.0,
         "windows": [{
-            "id": 7, "kind": "application", "package": "dev.mobileagent.fixture.swiftui",
+            "id": 7, "kind": "application", "package": "dev.mobipilot.fixture.swiftui",
             "title": "FixtureSwiftUI", "bounds": [0, 0, 402, 874], "flags": ["active", "focused"], "events": false,
             "root": {"class": "XCUIElementTypeApplication", "desc": "FixtureSwiftUI", "bounds": [0, 0, 402, 874], "children": [
                 {"class": "XCUIElementTypeWindow", "bounds": [0, 0, 402, 874], "children": [
@@ -485,7 +485,7 @@ fn what_covers_an_element_is_named_as_an_action_on_its_ref_names_it() {
 
     let login = Screen::load("login");
     let dialog = login.patched(json!([{"add_window": {
-        "id": 7, "kind": "application", "layer": 2, "package": "dev.mobileagent.fixture.expo",
+        "id": 7, "kind": "application", "layer": 2, "package": "dev.mobipilot.fixture.expo",
         "title": "In-app alert", "bounds": [10, 300, 398, 560], "flags": ["active", "focused"],
         "modal": true,
         "root": {"class": "android.widget.FrameLayout", "bounds": [10, 300, 398, 560], "children": [
@@ -803,7 +803,7 @@ fn the_bars_over_a_list_are_left_out_of_its_visible_bounds() {
         "backend": {"name": "simulator-reader", "fallback": false},
         "scale": 3.0,
         "windows": [{
-            "id": 7, "kind": "application", "package": "dev.mobileagent.fixture.swiftui",
+            "id": 7, "kind": "application", "package": "dev.mobipilot.fixture.swiftui",
             "title": "FixtureSwiftUI", "bounds": [0, 0, 402, 874], "flags": ["active", "focused"], "events": false,
             "root": {"class": "XCUIElementTypeApplication", "desc": "FixtureSwiftUI", "bounds": [0, 0, 402, 874], "children": [
                 {"class": "XCUIElementTypeWindow", "bounds": [0, 0, 402, 874], "children": [
@@ -996,12 +996,12 @@ fn the_screen_loses_what_the_windows_above_the_one_in_front_cover() {
         "backend": {"name": "simulator-reader", "fallback": false},
         "scale": 3.0,
         "windows": [
-            {"id": 9, "kind": "input_method", "layer": 1, "package": "dev.mobileagent.fixture.swiftui",
+            {"id": 9, "kind": "input_method", "layer": 1, "package": "dev.mobipilot.fixture.swiftui",
              "bounds": [0, 539, 402, 874], "events": false,
              "root": {"class": "XCUIElementTypeWindow", "bounds": [0, 0, 402, 874], "children": [
                  {"class": "XCUIElementTypeKeyboard", "bounds": [0, 583, 402, 816]}
              ]}},
-            {"id": 7, "kind": "application", "layer": 0, "package": "dev.mobileagent.fixture.swiftui",
+            {"id": 7, "kind": "application", "layer": 0, "package": "dev.mobipilot.fixture.swiftui",
              "title": "FixtureSwiftUI", "bounds": [0, 0, 402, 874], "events": false,
              "root": {"class": "XCUIElementTypeApplication", "desc": "FixtureSwiftUI", "bounds": [0, 0, 402, 874], "children": [
                  {"class": "XCUIElementTypeWindow", "bounds": [0, 0, 402, 874], "children": [

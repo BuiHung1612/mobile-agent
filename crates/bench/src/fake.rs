@@ -248,7 +248,7 @@ mod tests {
         series.fail = fail;
         series.nodes = Some(546);
         FakeAdapter::new(FakeScript {
-            tool: "mobile-agent".into(),
+            tool: "mobipilot".into(),
             version: Some("0.1.0".into()),
             role: Role::UnderTest,
             targets: vec![Target::new("SIM-1", TargetClass::Simulator)],
@@ -311,7 +311,7 @@ mod tests {
     #[test]
     fn a_script_loads_from_json() {
         let fake = FakeAdapter::from_json(
-            r#"{"tool": "mobile-agent", "version": "0.1.0",
+            r#"{"tool": "mobipilot", "version": "0.1.0",
                 "targets": [{"id": "SIM-1", "class": "simulator"}],
                 "series": [{"target": "SIM-1", "fixture": "swiftui", "screen": "big",
                             "primitive": "warm-snapshot", "ms": [120.5], "nodes": 546}]}"#,

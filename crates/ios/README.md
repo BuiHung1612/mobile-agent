@@ -1,4 +1,4 @@
-# mobile-agent-ios
+# mobipilot-ios
 
 Drives a physical iPhone over USB from the host (design D18 to D25, spec
 `ios-device-driver`): discovery and readiness over usbmuxd and lockdown,
@@ -58,7 +58,7 @@ src/
     containment.rs failure containment's tests
     setups.rs      the device tests' SwiftUI helpers run on the fake device
 tests/
-  common/          gating on MOBILE_AGENT_IOS_UDID, the quiet-host guard, and the SwiftUI
+  common/          gating on MOBIPILOT_IOS_UDID, the quiet-host guard, and the SwiftUI
                    fixture's helpers (swiftui.rs), which src/macos/setups.rs runs too
   discovery.rs     task 3.1 on the device
   tunnel.rs        task 3.2 on the device
@@ -102,7 +102,7 @@ its own beside the pollers' tasks.
 
 ## Driver contract
 
-The daemon registers the driver as `ios` when `MOBILE_AGENT_DRIVERS` names
+The daemon registers the driver as `ios` when `MOBIPILOT_DRIVERS` names
 it (`crates/daemon/src/devices/ios.rs`, task 5.1). The traits map onto its
 contract (`crates/daemon/src/driver.rs`) and the mirror's backend
 (`crates/mirror/src/backend.rs`) as the Simulator driver's do:
@@ -152,7 +152,7 @@ listed only on the network is not listed.
 | Developer Mode off | `developer_mode_off` | `DeveloperModeStatus` in `com.apple.security.mac.amfi` is not true | Settings > Privacy & Security > Developer Mode, restart, confirm with the passcode |
 | disk image unmounted | `disk_image_unmounted` | the image mounter's `CopyDevices` lists no developer image, or RSD lists no `com.apple.dt.testmanagerd.remote` when the runner starts | connecting mounts the selected Xcode's, which needs this Mac online for Apple's signing server; `xcrun devicectl device info ddiServices --device <identifier>` mounts it by hand |
 | locked | `device_locked` | `PasswordProtected` is not false | unlock it, and set Auto-Lock to Never for long runs |
-| no signing identity | `no_signing_identity` | no valid Apple Development identity of the team `MOBILE_AGENT_IOS_TEAM` names in the keychain | create the development certificate in Xcode with the team's account and export the team's identifier |
+| no signing identity | `no_signing_identity` | no valid Apple Development identity of the team `MOBIPILOT_IOS_TEAM` names in the keychain | create the development certificate in Xcode with the team's account and export the team's identifier |
 | UI automation not approved | `automation_not_enabled` | a runner's start: XCTest logged "enabling automation mode" and no hello followed within 3 s, or the session ended after it | on the phone, approve "Enable UI Automation" with Touch ID or the passcode; XCTest waits 60 s for it |
 | ready | `ready` | none of the above | |
 
@@ -358,7 +358,7 @@ runner works on longer than that is ended as stalled, which typing over
 about 1,800 characters at 60 a second would be. `release` ends a stuck
 runner's process through DVT's process control, asking the runner nothing.
 
-On the phone, with spike S10's runner (`mobile-agent-ios-runner 0.1.0`),
+On the phone, with spike S10's runner (`mobipilot-ios-runner 0.1.0`),
 in the device test's functional run (a debug build, load 4.1, so not a
 measurement): the attach took 3.2 s, the hello 2.2 s after the start;
 fifty mixed commands (17 snapshots at 150 and 232 ms p50 and p95, 17
@@ -371,7 +371,7 @@ reported `automation_not_enabled`.
 
 The runner `agent-ios` builds replaced S10's through this path (task 4.2):
 its hello named `0.2.0`, so the attach installed the bundle
-`MOBILE_AGENT_IOS_RUNNER_APP` names, in 4.9 s with S10's start and end, the
+`MOBIPILOT_IOS_RUNNER_APP` names, in 4.9 s with S10's start and end, the
 new hello 842 ms after its start. With it, fifty mixed commands took 148
 and 208 ms per snapshot, 70 and 76 per screenshot and 278 and 280 per tap
 through the runner, at p50 and p95 (debug build, load 4.1 to 3.3,
@@ -704,7 +704,7 @@ range and the table below, which `ios::call_sites()` returns for `doctor`:
 | AFC upload to `PublicStaging`; installation proxy `Upgrade`, `Lookup` | AFC, installation proxy (lockdown) | iOS 26.6.2, Xcode 27.0: S10, `tests/lifecycle.rs` | over usbmuxd, not the tunnel |
 | installation proxy `Lookup` of the runner (`Path`, `Container`, `CFBundleExecutable` ending in `-Runner`) | installation proxy (lockdown) | iOS 26.6.2, Xcode 27.0: S10, `tests/runner.rs` | a missing runner is installed from the bundle given |
 | the xctest session: the DTX handshake on two testmanagerd connections, `_IDE_initiateControlSessionWithCapabilities:`, `_IDE_initiateSessionWithIdentifier:capabilities:`, the runner launched through process control (`XCTestBundlePath`, `XCTestSessionIdentifier`, `XCTestManagerVariant` DDI), `_IDE_authorizeTestSessionWithProcessID:`, `_XCT_testRunnerReadyWithCapabilities:` answered with the configuration, `_IDE_startExecutingTestPlanWithProtocolVersion:` | `com.apple.dt.testmanagerd.remote` and DVT, through `idevice`'s `XCUITestService` | iOS 26.6.2, Xcode 27.0 (XCTest 25228): S10, `tests/runner.rs` | kept for the session; the 60 s wait for "Enable UI Automation" is `automation_not_enabled`; an unanswered handshake is made again; error 103 is reported by `idevice` as an untrusted certificate |
-| `Connect` to the runner's loopback port 27183; the device protocol's hello | usbmuxd, the runner's `AgentSession` | iOS 26.6.2, Xcode 27.0: S10, `tests/runner.rs` | the hello names `mobile-agent-ios-runner` and its version |
+| `Connect` to the runner's loopback port 27183; the device protocol's hello | usbmuxd, the runner's `AgentSession` | iOS 26.6.2, Xcode 27.0: S10, `tests/runner.rs` | the hello names `mobipilot-ios-runner` and its version |
 | `GetValue` `ScreenWidth`, `ScreenHeight`, `ScreenScaleFactor` in `com.apple.mobile.iTunes` | lockdownd | iOS 26.6.2, Xcode 27.0: `tests/input.rs`, `tests/frames.rs` | 750, 1334 and 2.0 on the SE |
 | `send` with a 58-byte `mainTouchscreen` report (0x09, the contact count, 5, state 0xC2 touching or 0x02 lifted, x and y over 0 to 65535) to surface 257 | `com.apple.coredevice.hid.universalhidservice` (`dtuhidd`) | iOS 26.6.2, Xcode 27.0: S10, S11, `tests/input.rs` | no display stream on iOS 26.6.2; gated to iOS 18 up to 27 |
 | `IndigoButtonEvent` (Consumer page; home 0x40, lock 0x30, volume up 0xE9, volume down 0xEA; state 1 down, 2 up) | `com.apple.coredevice.hid.indigo` (`dtuhidd`) | iOS 26.6.2, Xcode 27.0: S10, S11, `tests/input.rs` | held 80 ms; home reaches the home screen, where the phone's own home button does not work (S11); volume up and down show the volume HUD; lock locks the phone, `PasswordProtected` reading true 652 ms after the press |
@@ -720,7 +720,7 @@ range and the table below, which `ios::call_sites()` returns for `doctor`:
 
 ## Tests
 
-`cargo test -p mobile-agent-ios` runs the unit tests, which need no device. Recorded
+`cargo test -p mobipilot-ios` runs the unit tests, which need no device. Recorded
 values stand in for one: usbmuxd's `ListDevices` reply recorded from the
 phone (its serial numbers replaced) and fed through `idevice`'s own parser
 over a fake usbmuxd socket, lockdown's values and the image mounter's
@@ -770,7 +770,7 @@ device tests' SwiftUI helpers (`tests/common/swiftui.rs`) on it through the
 driver's own launch, runner session, taps and text entry, so a device test's
 setup is checked there before it runs on the phone (task 9.9).
 
-The tests in `tests/` drive the phone. Each checks `MOBILE_AGENT_IOS_UDID`
+The tests in `tests/` drive the phone. Each checks `MOBIPILOT_IOS_UDID`
 first; when it is unset, as in CI, the test prints why it skipped and
 passes. To run them, attach an iPhone over USB, trusted, unlocked, with
 Developer Mode on and Auto-Lock at Never, the SwiftUI fixture installed,
@@ -780,29 +780,29 @@ and name the team the runner is signed for, the runner bundle
 ```sh
 agent-ios/build.sh                            # prints the runner bundle's path, agent-ios/dist/
 DESTINATION=device fixtures/swiftui/build.sh  # prints the fixture's device build, signed for the team
-MOBILE_AGENT_IOS_UDID=<udid> MOBILE_AGENT_IOS_TEAM=<team> \
-  MOBILE_AGENT_IOS_RUNNER_APP=agent-ios/dist/MobileAgentRunner-Runner.app \
-  MOBILE_AGENT_IOS_SWIFTUI_APP=<path to FixtureSwiftUI.app> cargo test -p mobile-agent-ios
+MOBIPILOT_IOS_UDID=<udid> MOBIPILOT_IOS_TEAM=<team> \
+  MOBIPILOT_IOS_RUNNER_APP=agent-ios/dist/MobipilotRunner-Runner.app \
+  MOBIPILOT_IOS_SWIFTUI_APP=<path to FixtureSwiftUI.app> cargo test -p mobipilot-ios
 # measurements, on a quiet host (each waits for the guard)
-cargo test -p mobile-agent-ios --test lifecycle -- --ignored --nocapture install_series
-cargo test -p mobile-agent-ios --test frames -- --ignored --nocapture frames_series
-cargo test -p mobile-agent-ios --test input -- --ignored --nocapture input_series
+cargo test -p mobipilot-ios --test lifecycle -- --ignored --nocapture install_series
+cargo test -p mobipilot-ios --test frames -- --ignored --nocapture frames_series
+cargo test -p mobipilot-ios --test input -- --ignored --nocapture input_series
 # with someone at the phone
-cargo test -p mobile-agent-ios --test input -- --ignored --nocapture the_lock_button
-cargo test -p mobile-agent-ios --test containment -- --ignored --nocapture
+cargo test -p mobipilot-ios --test input -- --ignored --nocapture the_lock_button
+cargo test -p mobipilot-ios --test containment -- --ignored --nocapture
 # task 9.7's device check, once the phone was restarted
-cargo test -p mobile-agent-ios --test input -- --ignored --nocapture one_hundred_twenty_emptying_fills_in_one_session
+cargo test -p mobipilot-ios --test input -- --ignored --nocapture one_hundred_twenty_emptying_fills_in_one_session
 # task 9.8's device check
-cargo test -p mobile-agent-ios --test frames -- --ignored --nocapture a_dvt_connection_closed_mid_session_is_opened_again
+cargo test -p mobipilot-ios --test frames -- --ignored --nocapture a_dvt_connection_closed_mid_session_is_opened_again
 ```
 
 The tests ask for the runner `agent-ios` builds, by its version
-(`agent_ios::VERSION`), and `MOBILE_AGENT_IOS_RUNNER_APP` names its
+(`agent_ios::VERSION`), and `MOBIPILOT_IOS_RUNNER_APP` names its
 bundle, which an attach installs when the phone's runner is missing or says
 hello with another version; without the variable such an attach fails, and
 the test of the replacement skips. Neither the identifier nor the team
 enters a tracked file, and no test prints them. Without
-`MOBILE_AGENT_IOS_TEAM` the phone is listed as `no_signing_identity`, which
+`MOBIPILOT_IOS_TEAM` the phone is listed as `no_signing_identity`, which
 the discovery test accepts; without the fixture's bundle the lifecycle
 tests skip. The lifecycle test installs the fixture, which stays installed,
 launches and terminates it; the runner and input tests launch it, press

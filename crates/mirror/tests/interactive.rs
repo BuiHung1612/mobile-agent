@@ -339,7 +339,7 @@ fn an_alerts_message_is_listed_once_under_it_on_the_simulator_and_the_phone() {
 fn a_modal_window_cuts_the_application_windows_below_it() {
     let screen = Screen::load("login");
     let dialog = screen.patched(json!([{"add_window": {
-        "id": 7, "kind": "application", "layer": 2, "package": "dev.mobileagent.fixture.expo",
+        "id": 7, "kind": "application", "layer": 2, "package": "dev.mobipilot.fixture.expo",
         "title": "In-app alert", "bounds": [10, 300, 398, 560], "flags": ["active", "focused"],
         "modal": true,
         "root": {"class": "android.widget.FrameLayout", "bounds": [10, 300, 398, 560], "children": [

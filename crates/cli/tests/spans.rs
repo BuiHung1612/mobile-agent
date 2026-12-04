@@ -15,7 +15,7 @@ const LATENCY_MS: f64 = 120.0;
 const EMPTY: [&str; 2] = ["204", "600"];
 
 fn slow(fake: &str) -> TestEnv {
-    TestEnv::start_with(fake, &[("MOBILE_AGENT_FAKE_LATENCY_MS", LATENCY)])
+    TestEnv::start_with(fake, &[("MOBIPILOT_FAKE_LATENCY_MS", LATENCY)])
 }
 
 #[track_caller]
@@ -91,7 +91,7 @@ fn a_target_without_frames_reports_no_frame_change_rather_than_zero() {
 /// after it reports its first frame change.
 #[test]
 fn the_first_click_after_open_reports_its_first_frame_change() {
-    let env = TestEnv::start_with("android", &[("MOBILE_AGENT_FAKE_FRAME_DELAY_MS", "1200")]);
+    let env = TestEnv::start_with("android", &[("MOBIPILOT_FAKE_FRAME_DELAY_MS", "1200")]);
     env.cli(&["open", APP]).ok();
     let data = env.cli(&["--json", "click", "#tab-list"]).ok().json()["data"].clone();
     assert!(data["frameChangeMs"].is_number(), "{data}");
@@ -104,7 +104,7 @@ fn the_first_click_after_open_reports_its_first_frame_change() {
 /// first click after it dispatches at once.
 #[test]
 fn the_first_click_after_open_does_not_wait_for_the_input_session() {
-    let env = TestEnv::start_with("ios", &[("MOBILE_AGENT_FAKE_ACTIVATION_MS", "800")]);
+    let env = TestEnv::start_with("ios", &[("MOBIPILOT_FAKE_ACTIVATION_MS", "800")]);
     env.cli(&["open", APP]).ok();
     let data = env.cli(&["--json", "click", "#tab-list"]).ok().json()["data"].clone();
     assert!(ms(&data, "dispatchMs") < 400.0, "{data}");
@@ -323,7 +323,7 @@ fn a_settle_prints_the_signal_it_ended_on() {
 const LATE: &str = "300";
 
 fn late(fake: &str) -> TestEnv {
-    TestEnv::start_with(fake, &[("MOBILE_AGENT_FAKE_LATENCY_MS", LATE)])
+    TestEnv::start_with(fake, &[("MOBIPILOT_FAKE_LATENCY_MS", LATE)])
 }
 
 /// A tap at a point of the fixture's Login tab where no element lies, which
@@ -385,7 +385,7 @@ fn a_settle_after_a_click_that_changes_nothing_says_nothing_changed_within_1_s_o
 fn a_listing_right_after_a_settle_names_the_items_a_menu_took_after_a_pause() {
     let env = TestEnv::start("ios");
     let screen = "PLACEHOLDER_SCREEN=menu";
-    env.cli(&["open", "dev.mobileagent.placeholder", "--env", screen])
+    env.cli(&["open", "dev.mobipilot.placeholder", "--env", screen])
         .ok();
     let run = env
         .cli(&[
@@ -435,7 +435,7 @@ fn open_s_settle_waits_for_its_launch_s_first_effect() {
 /// watch ends on: the tap is not reported as a change that never came.
 #[test]
 fn a_simulator_tap_whose_effect_outlasts_the_quiet_window_still_reports_it() {
-    let env = TestEnv::start_with("ios", &[("MOBILE_AGENT_FAKE_LATENCY_MS", "350")]);
+    let env = TestEnv::start_with("ios", &[("MOBIPILOT_FAKE_LATENCY_MS", "350")]);
     let data = open_fixture(&env, "click");
     assert!(data["treeDeltaMs"].is_number(), "{data}");
     assert!(data["frameChangeMs"].is_number(), "{data}");
@@ -443,7 +443,7 @@ fn a_simulator_tap_whose_effect_outlasts_the_quiet_window_still_reports_it() {
 
 #[test]
 fn a_simulator_tap_that_changes_nothing_still_reports_no_change() {
-    let env = TestEnv::start_with("ios", &[("MOBILE_AGENT_FAKE_LATENCY_MS", "350")]);
+    let env = TestEnv::start_with("ios", &[("MOBIPILOT_FAKE_LATENCY_MS", "350")]);
     let data = env
         .cli(&["--json", "click", EMPTY[0], EMPTY[1]])
         .ok()
@@ -471,7 +471,7 @@ fn a_settle_counts_its_re_reads_and_their_time() {
 fn an_action_whose_screen_never_settles_says_so_beside_its_delta() {
     let env = TestEnv::start("android");
     env.cli(&["open", APP]).ok();
-    let run = env.cli_env(&["click", "#tab-anim"], &[("MOBILE_AGENT_NO_DELTA", "0")]);
+    let run = env.cli_env(&["click", "#tab-anim"], &[("MOBIPILOT_NO_DELTA", "0")]);
     let run = run.ok();
     assert!(
         run.stderr.contains("did not settle"),

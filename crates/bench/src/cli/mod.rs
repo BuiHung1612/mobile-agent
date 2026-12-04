@@ -1,10 +1,10 @@
-//! The adapter for `mobile-agent`, the tool under test, driven through its
+//! The adapter for `mobipilot`, the tool under test, driven through its
 //! command line as an agent drives it: one process per command in `--json`
 //! mode, each reply in agent-browser's envelope (`{success, data, error,
 //! code?, warning?}`), a failed reply an error carrying its code and message.
 //! Every command names the bench's session and the target, then the command,
 //! its flags, `--` and its operands:
-//! `mobile-agent --json --session mobile-agent-bench --device <id> click
+//! `mobipilot --json --session mobipilot-bench --device <id> click
 //! --timeout 10000 -- id=row-1`.
 //!
 //! Primitives are measured on the screens [`crate::plan::scenario`] names.
@@ -47,10 +47,10 @@ use crate::provenance::Probe;
 use crate::target::{Battery, Controller, Target, TargetClass};
 
 /// The tool's name in reports.
-pub const TOOL: &str = "mobile-agent";
+pub const TOOL: &str = "mobipilot";
 
 /// The session every command runs in.
-pub const SESSION: &str = "mobile-agent-bench";
+pub const SESSION: &str = "mobipilot-bench";
 
 /// How long a selector, an element wait or a text wait may wait: 10 s, as
 /// agent-device's `wait` steps do.
@@ -85,7 +85,7 @@ const SHUTDOWNS: u32 = 100;
 const NO_FRAME_STREAM: &str = "Android devices have no frame stream, only screenshots on demand \
     (design D7), so a tap on one has no frame change to time";
 
-/// Where the CLI adapter finds `mobile-agent`, what environment its commands
+/// Where the CLI adapter finds `mobipilot`, what environment its commands
 /// get, and where it writes files.
 #[derive(Clone, Debug)]
 pub struct CliConfig {
@@ -105,7 +105,7 @@ pub struct CliConfig {
 }
 
 impl CliConfig {
-    /// `mobile-agent` from `PATH` with the harness's environment, writing
+    /// `mobipilot` from `PATH` with the harness's environment, writing
     /// under `work_dir`, 120 s per command.
     pub fn new(work_dir: impl Into<PathBuf>) -> Self {
         CliConfig {
@@ -119,9 +119,9 @@ impl CliConfig {
     }
 }
 
-/// The `mobile-agent` to drive when none is named: the one beside the running
+/// The `mobipilot` to drive when none is named: the one beside the running
 /// executable, where a build of the workspace puts it beside
-/// `mobile-agent-bench`, else `mobile-agent`, looked up on `PATH`.
+/// `mobipilot-bench`, else `mobipilot`, looked up on `PATH`.
 pub fn default_program() -> PathBuf {
     std::env::current_exe()
         .ok()
@@ -130,7 +130,7 @@ pub fn default_program() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(TOOL))
 }
 
-/// `mobile-agent` driven through its CLI.
+/// `mobipilot` driven through its CLI.
 #[derive(Clone, Debug)]
 pub struct CliAdapter {
     config: CliConfig,
@@ -207,7 +207,7 @@ impl CliAdapter {
         }
     }
 
-    /// The targets `mobile-agent devices` lists, with the model and OS it
+    /// The targets `mobipilot devices` lists, with the model and OS it
     /// reports for each. The first command starts a daemon if none serves.
     pub fn devices(&self) -> Result<Vec<Target>, AdapterError> {
         let reply = self.send(None, &["devices"])?;
@@ -274,7 +274,7 @@ impl CliAdapter {
         }
     }
 
-    /// One `mobile-agent --version` process, its output discarded, as
+    /// One `mobipilot --version` process, its output discarded, as
     /// hyperfine times a command.
     fn process_start(&self) -> Result<Sample, AdapterError> {
         let mut command = self.command(self.executable()?);
@@ -1073,7 +1073,7 @@ fn scrolled(data: &Value) -> String {
 /// (`verified`, as the text or, for a secure field, by its length) and after
 /// how long (`readBackMs`), or that it was not read back, and the warning,
 /// such as `method keys, read back as text in 253.112 ms`. A reply without
-/// `verified`, from a `mobile-agent` that does not read fields back (before
+/// `verified`, from a `mobipilot` that does not read fields back (before
 /// task 10.23), gives the method alone; `None` when the reply says none of
 /// these.
 fn filled(data: &Value, warning: Option<&str>) -> Option<String> {
@@ -1131,7 +1131,7 @@ fn file_safe(id: &str) -> String {
         .collect()
 }
 
-/// The version `mobile-agent --version` prints after the tool's name: the
+/// The version `mobipilot --version` prints after the tool's name: the
 /// release, or `local`, and the commit in parentheses, such as
 /// `0.1.0-alpha.1 (36ac84f96428)`; another tool's line as the baselines
 /// read theirs.
@@ -1181,7 +1181,7 @@ mod tests {
             .as_deref(),
             Some("method direct, not read back")
         );
-        // A mobile-agent from before task 10.23 does not read the field back.
+        // A mobipilot from before task 10.23 does not read the field back.
         assert_eq!(
             note(json!({"method": "keys"}), None).as_deref(),
             Some("method keys")
@@ -1200,7 +1200,7 @@ mod tests {
             [
                 "--json",
                 "--session",
-                "mobile-agent-bench",
+                "mobipilot-bench",
                 "--device",
                 "emulator-5554",
                 "click",
@@ -1259,7 +1259,7 @@ mod tests {
             "snapshot": "- cell \"500\" [id=cell-500, ref=e1]",
             "refs": {"e1": {"name": "500", "role": "cell"}},
             "removedRefs": [],
-            "origin": "dev.mobileagent.fixture.expo",
+            "origin": "dev.mobipilot.fixture.expo",
             "readMs": read_ms,
             "servedFromReplica": served_from_replica,
             "replicaRevision": 3,
@@ -1323,7 +1323,7 @@ mod tests {
             .and_then(|envelope| envelope.warning),
             Some("careful".to_owned())
         );
-        assert_eq!(envelope("mobile-agent 0.1.0\n"), None);
+        assert_eq!(envelope("mobipilot 0.1.0\n"), None);
         assert_eq!(envelope(r#"{"data": {}}"#), None);
     }
 
@@ -1434,7 +1434,7 @@ mod tests {
         );
         assert_eq!(
             no_frames(&simulator, Some("no display")),
-            "SIM-1 gives mobile-agent no frames, so a tap on it has no frame change to time: no \
+            "SIM-1 gives mobipilot no frames, so a tap on it has no frame change to time: no \
              display"
         );
     }
@@ -1450,7 +1450,7 @@ mod tests {
                 "inputReason": "iOS 26.6.2 takes dtuhidd's reports from the host without a display stream",
                 "lastInputMs": 54.5, "frames": "screenshots", "captureRate": 19.1,
                 "framesReceived": 31, "frameError": null,
-                "runner": {"agent": "mobile-agent-ios-runner 0.2.0", "state": "ready",
+                "runner": {"agent": "mobipilot-ios-runner 0.2.0", "state": "ready",
                            "restarts": 0, "handshakeRetries": 0, "replaced": false,
                            "leftovers": [], "startedMs": 781.0, "lastDeath": null},
                 "battery": battery,
@@ -1468,7 +1468,7 @@ mod tests {
             read_attached(&status, &iphone),
             Some(Attached {
                 frame_source: Some(true),
-                runner: Some("mobile-agent-ios-runner 0.2.0".into()),
+                runner: Some("mobipilot-ios-runner 0.2.0".into()),
                 input_path: Some("dtuhidd".into()),
                 frame_path: Some("screenshots".into()),
                 battery: Some(Battery {
@@ -1484,7 +1484,7 @@ mod tests {
         assert_eq!(without.battery, None);
         assert_eq!(
             without.runner.as_deref(),
-            Some("mobile-agent-ios-runner 0.2.0")
+            Some("mobipilot-ios-runner 0.2.0")
         );
     }
 
@@ -1494,7 +1494,7 @@ mod tests {
         // report keeps them for physical iPhones only.
         let device = Target::new("R58M123", TargetClass::AndroidDevice);
         let data = json!({"targets": [{"id": "R58M123", "attached": true, "frameSource": false,
-            "driver": {"agent": "mobile-agent-android 0.2.0", "input": "agent", "frames": null}}]});
+            "driver": {"agent": "mobipilot-android 0.2.0", "input": "agent", "frames": null}}]});
         let attached = read_attached(&data, &device).unwrap();
         assert_eq!(
             (attached.runner, attached.input_path, attached.frame_path),
@@ -1522,7 +1522,7 @@ mod tests {
         adapter.describe(&mut described);
         assert_eq!(
             described.runner.as_deref(),
-            Some("mobile-agent-ios-runner 0.2.0")
+            Some("mobipilot-ios-runner 0.2.0")
         );
         assert_eq!(described.input_path.as_deref(), Some("dtuhidd"));
         assert_eq!(described.frame_path.as_deref(), Some("screenshots"));

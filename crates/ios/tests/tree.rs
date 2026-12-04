@@ -12,7 +12,7 @@
 //! fixtures installed (the Simulator driver's tests' setup):
 //!
 //! ```sh
-//! MOBILE_AGENT_SIM_UDID=<udid> cargo test -p mobile-agent-ios --test tree -- --ignored --nocapture record
+//! MOBIPILOT_SIM_UDID=<udid> cargo test -p mobipilot-ios --test tree -- --ignored --nocapture record
 //! ```
 
 #![cfg(target_os = "macos")]
@@ -29,8 +29,8 @@ use mirror::{Mirror, MirrorConfig, SnapshotOptions};
 use protocol::message::{Call, Reply, SnapshotParams};
 use protocol::snapshot::{Node, NodeFlags, Snapshot};
 
-const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
-const EXPO: &str = "dev.mobileagent.fixture.expo";
+const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
+const EXPO: &str = "dev.mobipilot.fixture.expo";
 
 /// When a screen is ready to read.
 #[derive(Clone, Copy)]
@@ -340,12 +340,12 @@ fn the_fixtures_screens_list_through_the_mirror_as_on_the_simulator() {
 /// Records the Simulator's listings of the screens, through the Simulator
 /// driver and its reader.
 #[test]
-#[ignore = "records the Simulator's listings; needs MOBILE_AGENT_SIM_UDID"]
+#[ignore = "records the Simulator's listings; needs MOBIPILOT_SIM_UDID"]
 fn record_the_simulators_listings() {
     use simulator::{Input as _, Lifecycle as _, Tree as _};
 
-    let Ok(udid) = std::env::var("MOBILE_AGENT_SIM_UDID") else {
-        eprintln!("record_the_simulators_listings: skipped; set MOBILE_AGENT_SIM_UDID");
+    let Ok(udid) = std::env::var("MOBIPILOT_SIM_UDID") else {
+        eprintln!("record_the_simulators_listings: skipped; set MOBIPILOT_SIM_UDID");
         return;
     };
     let sim = simulator::SimulatorDriver::open().expect("the Simulator driver opens");

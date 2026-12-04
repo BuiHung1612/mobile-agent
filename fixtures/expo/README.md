@@ -2,7 +2,7 @@
 
 React Native reference app for the benchmark harness and the spikes. It uses Expo SDK 57 and React Native 0.86.3, with the New Architecture and Hermes; at this React Native version neither can be turned off. It implements the shared fixture contract in [`../CONTRACT.md`](../CONTRACT.md), as the other reference fixtures do, so the harness and the spikes run the same flows on each of them.
 
-- Bundle identifier: `dev.mobileagent.fixture.expo` (Android package too)
+- Bundle identifier: `dev.mobipilot.fixture.expo` (Android package too)
 - App name: `FixtureExpo`, URL scheme `fixtureexpo`
 - Runtime dependencies: `expo`, `expo-location`, `react`, `react-native` and `react-native-safe-area-context`, which supplies the system insets; see Safe area and orientation. No navigation library: the tab bar is five Pressables, only the selected screen is mounted, and screen state lives in the root component.
 - Content is fixed: nothing is random and nothing touches the network.
@@ -31,7 +31,7 @@ Type-check the sources with `bun run typecheck`. Metro strips types without chec
 ## Build (physical iPhone)
 
 ```sh
-MOBILE_AGENT_IOS_TEAM=<team> DESTINATION=device ./build.sh
+MOBIPILOT_IOS_TEAM=<team> DESTINATION=device ./build.sh
 ```
 
 `DESTINATION` picks what an iOS build is for: `simulator`, the default, or `device`. A device build leaves the project as it is. It copies the sources into `build/device/` with `rsync`, without `node_modules/`, `ios/`, `android/`, `build/` and `.expo/`, then takes the four steps above in that copy, each only when its output there is missing or stale: `sfw bun install --frozen-lockfile`, `sfw bunx expo prebuild --platform ios --no-install`, `pod install`, and `xcodebuild` for `generic/platform=iOS` with the `iphoneos` SDK, its derived data in the copy's `build/`. The copy keeps what it generated from one build to the next, as the project does for the Simulator. The Release app lands in `build/device/build/Build/Products/Release-iphoneos/FixtureExpo.app`; a Debug one would load its JavaScript from Metro on the Mac, which has not been exercised on a phone.
@@ -40,15 +40,15 @@ The build is signed manually, so `xcodebuild` registers nothing with the account
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MOBILE_AGENT_IOS_TEAM` | none, required | the development team; it stays in the environment and enters no tracked file |
-| `MOBILE_AGENT_IOS_IDENTITY` | `Apple Development` | the signing identity's name in the keychain |
-| `MOBILE_AGENT_IOS_PROFILE` | `mobile-agent development` | the installed provisioning profile's name; the profile must include the device and cover `dev.mobileagent.fixture.expo`, as a wildcard App ID `dev.mobileagent.*` does |
+| `MOBIPILOT_IOS_TEAM` | none, required | the development team; it stays in the environment and enters no tracked file |
+| `MOBIPILOT_IOS_IDENTITY` | `Apple Development` | the signing identity's name in the keychain |
+| `MOBIPILOT_IOS_PROFILE` | `mobipilot development` | the installed provisioning profile's name; the profile must include the device and cover `dev.mobipilot.fixture.expo`, as a wildcard App ID `dev.mobipilot.*` does |
 
-Once the bundle is built, `codesign --verify --strict` checks it, and stdout carries its path. Without `MOBILE_AGENT_IOS_TEAM` the script builds nothing, says why on stderr and exits with status 3, which `../build.sh` reports as a skipped device build. `DESTINATION=device` with `PLATFORM=android` exits with status 2, as does any `DESTINATION` other than `simulator` and `device`: the APK serves emulators and devices alike.
+Once the bundle is built, `codesign --verify --strict` checks it, and stdout carries its path. Without `MOBIPILOT_IOS_TEAM` the script builds nothing, says why on stderr and exits with status 3, which `../build.sh` reports as a skipped device build. `DESTINATION=device` with `PLATFORM=android` exits with status 2, as does any `DESTINATION` other than `simulator` and `device`: the APK serves emulators and devices alike.
 
 On a host with Xcode 27.0 at a 1-minute load of 3 to 4, the first device build took 195.8 s: the copy, `bun install` of 456 packages in 1.2 s, the prebuild, `pod install` of 88 pods and the Release build. One with nothing to install, prebuild or compile took 16.8 s, in the script phases React Native's and Expo's pods run on every build and the JavaScript bundle's.
 
-Install the bundle with `xcrun devicectl device install app --device <udid> "$app"` and launch it through `mobile-agent` with the `ios` driver (`MOBILE_AGENT_DRIVERS=ios`), whose `open --env` passes `FIXTURE_INITIAL_TAB`; see Launch options.
+Install the bundle with `xcrun devicectl device install app --device <udid> "$app"` and launch it through `mobipilot` with the `ios` driver (`MOBIPILOT_DRIVERS=ios`), whose `open --env` passes `FIXTURE_INITIAL_TAB`; see Launch options.
 
 ## Build (Android)
 
@@ -78,8 +78,8 @@ The release APK embeds the Hermes bytecode bundle, so it runs without Metro. It 
 ```sh
 app="$(./build.sh)"
 xcrun simctl install booted "$app"
-xcrun simctl launch booted dev.mobileagent.fixture.expo
-xcrun simctl terminate booted dev.mobileagent.fixture.expo
+xcrun simctl launch booted dev.mobipilot.fixture.expo
+xcrun simctl terminate booted dev.mobipilot.fixture.expo
 ```
 
 Replace `booted` with a Simulator UDID to target a specific device. The app opens on the Login tab.
@@ -89,8 +89,8 @@ On an Android emulator or device:
 ```sh
 apk="$(PLATFORM=android ./build.sh)"
 adb install -r "$apk"
-adb shell am start -S -n dev.mobileagent.fixture.expo/.MainActivity
-adb shell am force-stop dev.mobileagent.fixture.expo
+adb shell am start -S -n dev.mobipilot.fixture.expo/.MainActivity
+adb shell am force-stop dev.mobipilot.fixture.expo
 ```
 
 `-S` force-stops a running copy first, so the activity and its launch options start fresh.
@@ -103,7 +103,7 @@ In Debug, the Xcode bundle phase skips bundling and embeds no JavaScript. The ap
 app="$(CONFIGURATION=Debug ./build.sh)"   # build/Build/Products/Debug-iphonesimulator/FixtureExpo.app
 bunx expo start                           # keep Metro running
 xcrun simctl install booted "$app"
-xcrun simctl launch booted dev.mobileagent.fixture.expo
+xcrun simctl launch booted dev.mobipilot.fixture.expo
 ```
 
 Debug builds are for working on the fixture only. Timing runs use Release.
@@ -143,19 +143,19 @@ The permission prompt text comes from `NSLocationWhenInUseUsageDescription`, whi
 - **iOS Simulator:** prefix the variable with `SIMCTL_CHILD_` in the environment of `xcrun simctl launch`, which passes it to the app as `FIXTURE_INITIAL_TAB`:
 
   ```sh
-  SIMCTL_CHILD_FIXTURE_INITIAL_TAB=anim xcrun simctl launch booted dev.mobileagent.fixture.expo
+  SIMCTL_CHILD_FIXTURE_INITIAL_TAB=anim xcrun simctl launch booted dev.mobipilot.fixture.expo
   ```
 
   The app reads the variable when its process starts, so pass `--terminate-running-process` if a copy may already be running.
-- **Physical iPhone:** the launch environment, which `mobile-agent open --env` passes through the `ios` driver's launch:
+- **Physical iPhone:** the launch environment, which `mobipilot open --env` passes through the `ios` driver's launch:
 
   ```sh
-  MOBILE_AGENT_DRIVERS=ios mobile-agent --device <udid> open --relaunch --env FIXTURE_INITIAL_TAB=big dev.mobileagent.fixture.expo
+  MOBIPILOT_DRIVERS=ios mobipilot --device <udid> open --relaunch --env FIXTURE_INITIAL_TAB=big dev.mobipilot.fixture.expo
   ```
 - **Android:** the string extra `initial_tab` on the launch intent:
 
   ```sh
-  adb shell am start -S -n dev.mobileagent.fixture.expo/.MainActivity --es initial_tab big
+  adb shell am start -S -n dev.mobipilot.fixture.expo/.MainActivity --es initial_tab big
   ```
 
   On an API 36 emulator this opens the Big tab.
@@ -268,7 +268,7 @@ The tab bar ends where the navigation bar starts. Its centres, at y = 2264 in po
 
 ## Physical iPhone
 
-Verified on an iPhone SE (3rd generation) with iOS 26.6.2: the Release device build installed through CoreDevice (`devicectl device install app`). Through `mobile-agent` with the `ios` driver, every identifier of the contract listed on its tab:
+Verified on an iPhone SE (3rd generation) with iOS 26.6.2: the Release device build installed through CoreDevice (`devicectl device install app`). Through `mobipilot` with the `ios` driver, every identifier of the contract listed on its tab:
 
 | Tab | `snapshot -i` | Only in the full `snapshot` |
 |---|---|---|

@@ -1,6 +1,6 @@
 //! Integration tests for the adb client against a live device (task 5.1).
 //!
-//! They run only when `MOBILE_AGENT_ANDROID_SERIAL` names a connected device and
+//! They run only when `MOBIPILOT_ANDROID_SERIAL` names a connected device and
 //! print a skip line otherwise. Pushed files are deleted and every rule is
 //! removed; no process is started on the device.
 //!
@@ -342,7 +342,7 @@ fn a_push_adbd_refuses_reports_its_message() {
         return;
     };
     let err = device(&serial)
-        .push_bytes(b"x", "/system/mobile-agent-it.bin", 0o644)
+        .push_bytes(b"x", "/system/mobipilot-it.bin", 0o644)
         .unwrap_err();
     let message = err.fail_message().unwrap_or_else(|| panic!("{err:?}"));
     assert!(message.contains("couldn't create file"), "{message}");

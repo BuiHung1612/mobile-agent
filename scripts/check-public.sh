@@ -7,11 +7,11 @@
 #     identifiers and their prefix, Android serials, Apple team ids, emails
 #     and Mac model identifiers (lock files, being generated, are left out);
 #   - the values of the private terms file, in any case, when the file is
-#     present: MOBILE_AGENT_PRIVATE_TERMS names it, or else it is the
+#     present: MOBIPILOT_PRIVATE_TERMS names it, or else it is the
 #     maintainer's copy outside the repository; the maintainer's name may
 #     stand in LICENSE's copyright line, the owners' handles in
 #     .github/CODEOWNERS and the owner's handle in the repository's own
-#     name, <owner>/mobile-agent, nowhere else;
+#     name, <owner>/mobipilot, nowhere else;
 #   - gitleaks' rules for credentials, over a copy of the tracked files, when
 #     gitleaks is installed, with .gitleaks.toml's allowances.
 #
@@ -113,8 +113,8 @@ if [ -f "$terms" ]; then
       done
     fi
   done < "$terms"
-elif [ -n "${MOBILE_AGENT_PRIVATE_TERMS:-}" ]; then
-  echo "check-public: MOBILE_AGENT_PRIVATE_TERMS names $terms, which does not exist" >&2
+elif [ -n "${MOBIPILOT_PRIVATE_TERMS:-}" ]; then
+  echo "check-public: MOBIPILOT_PRIVATE_TERMS names $terms, which does not exist" >&2
   exit 2
 else
   echo "check-public: no private terms file at $shown; checking the patterns alone"

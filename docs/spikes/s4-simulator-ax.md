@@ -7,12 +7,12 @@ Spike S4 (task 2.7) measures the two ways D6 considers for reading a Simulator's
 - Host: Apple M1 Max (8 performance and 2 efficiency cores), 64 GB, macOS 26.6.2 (25G83). Other work's builds and benchmarks, an Android emulator and two other booted Simulators ran throughout, including spike S3's timing runs. Before each timed series, and before each screen's reads, `measure.sh` waited until the 1-minute load average was below 6 with no gradle, xcodebuild or kotlinc process running, for up to 20 minutes; the translator's reads of a screen followed its guest reads without a second wait. Every table gives the 1-minute load its step started under.
 - Xcode 27.0 (27A266a). CoreSimulator 1171.7. AccessibilityPlatformTranslation 545.18 on the host. Runtime iOS 26.5 (23F77).
 - Devices, all iPhone 17 (402x874 points) booted headless; DeviceHub.app and Simulator.app never ran:
-  - `mobile-agent-spike-ax` carried the timed reads, the warm spawns and the relaunch series.
-  - `mobile-agent-spike-ax2` was erased and booted three times for the accessibility-enablement observations.
-  - Both were deleted after the relaunch series; a new `mobile-agent-spike-ax`, created the same way, carried the cold series.
-- Apps: the SwiftUI fixture (Debug, `dev.mobileagent.fixture.swiftui`) and the Expo fixture (Release, `dev.mobileagent.fixture.expo`), both built on main and opened on the wanted tab with `FIXTURE_INITIAL_TAB`. The in-app alert and the location permission alert were opened without HID input, by the reader's `press` method, an accessibility activation through `-[AXElement press]`, after `xcrun simctl privacy <udid> reset location <bundle>`; the permission alert was dismissed with its "Don’t Allow" button the same way.
+  - `mobipilot-spike-ax` carried the timed reads, the warm spawns and the relaunch series.
+  - `mobipilot-spike-ax2` was erased and booted three times for the accessibility-enablement observations.
+  - Both were deleted after the relaunch series; a new `mobipilot-spike-ax`, created the same way, carried the cold series.
+- Apps: the SwiftUI fixture (Debug, `dev.mobipilot.fixture.swiftui`) and the Expo fixture (Release, `dev.mobipilot.fixture.expo`), both built on main and opened on the wanted tab with `FIXTURE_INITIAL_TAB`. The in-app alert and the location permission alert were opened without HID input, by the reader's `press` method, an accessibility activation through `-[AXElement press]`, after `xcrun simctl privacy <udid> reset location <bundle>`; the permission alert was dismissed with its "Don’t Allow" button the same way.
 - Accessibility preferences. No `defaults` process was spawned, and `CoreSimulatorBridge` was never restarted.
-  - On the first `mobile-agent-spike-ax`, the reader's first reads, which assert automation mode, wrote `AccessibilityEnabled`, `ApplicationAccessibilityEnabled` and `AutomationEnabled` into `data/Library/Preferences/com.apple.Accessibility.plist`; every timed run came after that.
+  - On the first `mobipilot-spike-ax`, the reader's first reads, which assert automation mode, wrote `AccessibilityEnabled`, `ApplicationAccessibilityEnabled` and `AutomationEnabled` into `data/Library/Preferences/com.apple.Accessibility.plist`; every timed run came after that.
   - The cold-series device had the three keys written into that file with `plutil` before its first boot.
   - The reader asserts automation mode before every read, as agent-device's does.
 - Rust 1.95.0 with the `aarch64-apple-ios-sim` target from rustup. Crates, all added with `sfw cargo add`, from `Cargo.lock`:
@@ -150,7 +150,7 @@ Terminating and relaunching the app took 219 ms (SwiftUI) and 230 ms (Expo) at p
 
 ### Accessibility enablement
 
-Single observations, each under a first-boot load burst (1-minute load 196 to 403), so the times are indicative only. The first three were on `mobile-agent-spike-ax2`, each after `simctl erase` and a boot:
+Single observations, each under a first-boot load burst (1-minute load 196 to 403), so the times are indicative only. The first three were on `mobipilot-spike-ax2`, each after `simctl erase` and a boot:
 
 - No preferences, translator first. The first `-frontmostApplicationWithDisplayId:bridgeDelegateToken:` took 3,094 ms and returned nil. Polling every 100 ms returned nil until 5.3 s after the first call, then the app's pid. Reads worked from then on. The preferences file then held `AccessibilityEnabled` and `ApplicationAccessibilityEnabled`, which nothing on the host had written. No bridge restart was needed. The same 3 s nil answer was seen on this device's very first boot too.
 - No preferences, reader first. The first snapshot failed with XCTAutomationSupport error 5, `kAXErrorServerNotFound`. The next reader's three reads, seconds later, were refused because `+[AXElement primaryApp]` returned no application. A reader spawned less than a minute later read all 546 nodes, and the file then also held `AutomationEnabled`.

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # On-device smoke test for the agent jar built by build.sh.
 #
-# Pushes dist/mobile-agent-android.jar to /data/local/tmp, starts it with
+# Pushes dist/mobipilot-android.jar to /data/local/tmp, starts it with
 # app_process as the shell user and checks the banner contract: `--version` and
-# no arguments print exactly one line `mobile-agent-android <VERSION> protocol=<n>`,
+# no arguments print exactly one line `mobipilot-android <VERSION> protocol=<n>`,
 # where <VERSION> is the content of the VERSION file, checked on its own first,
 # and <n> is Protocol.VERSION in the codec, and exit 0; any other argument
 # prints `unknown argument` to stderr and exits 2, and `serve` without a socket
@@ -17,12 +17,12 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 android_home="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 adb_bin="$android_home/platform-tools/adb"
-jar="$here/dist/mobile-agent-android.jar"
+jar="$here/dist/mobipilot-android.jar"
 remote_dir=/data/local/tmp
-remote_jar="$remote_dir/mobile-agent-android.jar"
-main_class=dev.mobileagent.agent.Main
+remote_jar="$remote_dir/mobipilot-android.jar"
+main_class=dev.mobipilot.agent.Main
 # The banner's protocol revision is the codec's Protocol.VERSION.
-protocol="$(sed -n 's/^ *const val VERSION = \([0-9][0-9]*\)$/\1/p' "$here/src/dev/mobileagent/agent/codec/Protocol.kt")"
+protocol="$(sed -n 's/^ *const val VERSION = \([0-9][0-9]*\)$/\1/p' "$here/src/dev/mobipilot/agent/codec/Protocol.kt")"
 # Enforced on the device, so a hung agent fails the test instead of stalling it.
 run_timeout_s=30
 
@@ -57,7 +57,7 @@ echo "ok: classes.dex is $dex_bytes bytes, under $dex_limit"
 version="$(<"$here/VERSION")"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] ||
   fail "VERSION must hold one semantic version, found '$version'"
-expected="mobile-agent-android $version protocol=$protocol"
+expected="mobipilot-android $version protocol=$protocol"
 
 tmp="$(mktemp -d)"
 pushed=false
@@ -99,7 +99,7 @@ expect_banner() {
   [[ $status -eq 0 ]] || fail "$label: exit status $status, expected 0; stderr: $(<"$tmp/err")"
   out="$(tr -d '\r' <"$tmp/out")"
   lines="$(wc -l <"$tmp/out" | tr -d ' ')"
-  reported="$(sed -n '1s/^mobile-agent-android \([^ ]*\) protocol=[0-9]*$/\1/p' <<<"$out")"
+  reported="$(sed -n '1s/^mobipilot-android \([^ ]*\) protocol=[0-9]*$/\1/p' <<<"$out")"
   if [[ -n $reported ]]; then
     [[ $reported == "$version" ]] ||
       fail "$label: the jar reports version $reported but VERSION holds $version; rebuild it with build.sh"

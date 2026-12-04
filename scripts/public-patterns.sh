@@ -63,7 +63,7 @@ public_pattern "a Claude Code scratch directory" \
 public_pattern "the macOS per-user temporary directory" \
   '/var/folders/'
 public_pattern "the directory of this repository's worktrees" \
-  'mobile-agent-wt'
+  'mobipilot-wt'
 public_pattern "an iOS device identifier" \
   '(?<![0-9A-Fa-f])0000[0-9A-Fa-f]{4}-[0-9A-Fa-f]{16}(?![0-9A-Fa-f])'
 public_pattern "an iOS device identifier's prefix" \
@@ -79,20 +79,20 @@ public_pattern "a Mac model identifier" \
   '\b(?:MacBookPro|MacBookAir|MacBook|Macmini|MacPro|iMacPro|iMac|MacStudio|Mac)[0-9]+,[0-9]+\b'
 
 # The private terms file, one value per line, blank lines and lines starting
-# with # left out: the file MOBILE_AGENT_PRIVATE_TERMS names, else the
+# with # left out: the file MOBIPILOT_PRIVATE_TERMS names, else the
 # maintainer's copy outside the repository.
 public_terms_file() {
-  if [ -n "${MOBILE_AGENT_PRIVATE_TERMS:-}" ]; then
-    printf '%s\n' "$MOBILE_AGENT_PRIVATE_TERMS"
+  if [ -n "${MOBIPILOT_PRIVATE_TERMS:-}" ]; then
+    printf '%s\n' "$MOBIPILOT_PRIVATE_TERMS"
   else
-    printf '%s\n' "$HOME/code/mobile-agent-private/private-terms.txt"
+    printf '%s\n' "$HOME/code/mobipilot-private/private-terms.txt"
   fi
 }
 
 # public_term_exempt <path> <text> <term> <terms file>: whether a line may
 # hold the private term, which only the maintainer's name in LICENSE's
 # copyright line, the owners' handles in CODEOWNERS and, in any file, the
-# repository's own name, <owner>/mobile-agent, as its URL and gh's -R spell
+# repository's own name, <owner>/mobipilot, as its URL and gh's -R spell
 # it, may, its owner being a term of the file: the term may stand there,
 # inside the owner's handle too, and nowhere else in the line.
 public_term_exempt() {
@@ -107,7 +107,7 @@ public_term_exempt() {
       $owner =~ s/\r?\n\z//;
       next if $owner eq "" || $owner =~ /^#/;
       $owner = lc $owner;
-      $text =~ s{(?<![a-z0-9-])\Q$owner\E/mobile-agent(?![a-z0-9_-])}{}g;
+      $text =~ s{(?<![a-z0-9-])\Q$owner\E/mobipilot(?![a-z0-9_-])}{}g;
     }
     exit(index($text, $term) < 0 ? 0 : 1);
   ' -- "$2" "$3" "$4"

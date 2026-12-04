@@ -261,8 +261,8 @@ mod tests {
     #[test]
     fn every_step_becomes_its_maestro_command() {
         assert_eq!(
-            flow_yaml(&every_step(), "dev.mobileagent.fixture.expo"),
-            r#"appId: dev.mobileagent.fixture.expo
+            flow_yaml(&every_step(), "dev.mobipilot.fixture.expo"),
+            r#"appId: dev.mobipilot.fixture.expo
 ---
 - launchApp
 - tapOn:
@@ -300,7 +300,7 @@ mod tests {
     fn the_list_flow_gives_maestro_s_scroll_the_time_to_reach_row_200() {
         let yaml = flow_yaml(
             &crate::flow::list_scroll(Fixture::Compose),
-            "dev.mobileagent.fixture.compose",
+            "dev.mobipilot.fixture.compose",
         );
         let scroll = yaml
             .split("\n- ")
@@ -346,7 +346,7 @@ mod tests {
             count_nodes: false,
             golden: Default::default(),
         };
-        let yaml = flow_yaml(&flow, "dev.mobileagent.fixture.expo");
+        let yaml = flow_yaml(&flow, "dev.mobipilot.fixture.expo");
         assert!(yaml.contains(r#"    text: "Row 1\\.5""#), "{yaml}");
         assert!(yaml.contains(r#"- inputText: "a.b \"c\"""#), "{yaml}");
     }
@@ -442,7 +442,7 @@ mod tests {
       "clickable" : false,
       "enabled" : true
     }, {
-      "attributes" : { "accessibilityText" : "Sign in", "resource-id" : "dev.mobileagent.fixture.compose:id/login-submit", "class" : "android.view.View" },
+      "attributes" : { "accessibilityText" : "Sign in", "resource-id" : "dev.mobipilot.fixture.compose:id/login-submit", "class" : "android.view.View" },
       "clickable" : true
     } ]
   } ]
@@ -497,7 +497,7 @@ mod tests {
       "bounds": {"x": 0, "y": 0, "width": 1080, "height": 2400},
       "children": [
         {"type": "TextView", "id": "login-status", "text": "Welcome, agent", "bounds": {"x": 42, "y": 735, "width": 996, "height": 63}},
-        {"type": "View", "id": "dev.mobileagent.fixture.compose:id/login-submit", "text": "Sign in", "enabled": false}
+        {"type": "View", "id": "dev.mobipilot.fixture.compose:id/login-submit", "text": "Sign in", "enabled": false}
       ]
     }
   ]

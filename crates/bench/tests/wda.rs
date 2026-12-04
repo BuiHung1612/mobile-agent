@@ -241,7 +241,7 @@ fn run(setup: &Setup, appium: &FakeAppium) -> (Report, Vec<String>) {
         vec![4.0],
     ));
     let fake = FakeAdapter::new(FakeScript {
-        tool: "mobile-agent".into(),
+        tool: "mobipilot".into(),
         version: Some("0.1.0".into()),
         role: Role::UnderTest,
         targets: vec![target],
@@ -340,7 +340,7 @@ fn the_reference_flows_run_through_webdriveragent_on_an_iphone_and_its_release_e
     assert_eq!(
         helper_log,
         [
-            "--udid PHONE-1 --bundle-id dev.mobileagent.wda.runner.xctrunner",
+            "--udid PHONE-1 --bundle-id dev.mobipilot.wda.runner.xctrunner",
             "ended"
         ]
         .repeat(takes)
@@ -387,7 +387,7 @@ fn the_reference_flows_run_through_webdriveragent_on_an_iphone_and_its_release_e
 /// nothing there and each flow's series fails at once, naming the runner.
 #[test]
 fn webdriveragent_does_not_start_on_an_iphone_another_tool_s_runner_holds() {
-    let setup = Setup::new("wda-held", &[("MobileAgentRunner-Runner", 4242)], true);
+    let setup = Setup::new("wda-held", &[("MobipilotRunner-Runner", 4242)], true);
     let appium = FakeAppium::start(&setup.bin.join("appium.log"));
     let (report, _) = run(&setup, &appium);
     let failed: Vec<&str> = report
@@ -400,8 +400,8 @@ fn webdriveragent_does_not_start_on_an_iphone_another_tool_s_runner_holds() {
     for error in failed {
         assert!(
             error.contains(
-                "the iPhone's automation session is held by mobile-agent's runner \
-                 MobileAgentRunner-Runner (pid 4242)"
+                "the iPhone's automation session is held by mobipilot's runner \
+                 MobipilotRunner-Runner (pid 4242)"
             ),
             "{error}"
         );

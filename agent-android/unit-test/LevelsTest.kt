@@ -1,4 +1,4 @@
-package dev.mobileagent.agent
+package dev.mobipilot.agent
 
 import kotlin.system.exitProcess
 

@@ -1,7 +1,7 @@
 //! Support for the host-side tests of the Android agent.
 //!
 //! Every test drives the agent on the device named by
-//! `MOBILE_AGENT_ANDROID_SERIAL` through `crates/protocol`, the way the daemon
+//! `MOBIPILOT_ANDROID_SERIAL` through `crates/protocol`, the way the daemon
 //! will: it starts the agent with `app_process` as the shell user and opens
 //! its abstract socket as an adb server service stream. Without that variable
 //! each test prints why it skips and passes, so `cargo test` runs anywhere.
@@ -25,7 +25,7 @@ pub use agent::{Agent, Launch};
 pub use client::Client;
 
 /// The environment variable naming the device the tests run against.
-pub const SERIAL_VAR: &str = "MOBILE_AGENT_ANDROID_SERIAL";
+pub const SERIAL_VAR: &str = "MOBIPILOT_ANDROID_SERIAL";
 
 static DEVICE_LOCK: Mutex<()> = Mutex::new(());
 

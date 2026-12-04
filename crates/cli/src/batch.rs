@@ -84,7 +84,7 @@ pub fn split(line: &str) -> Result<Vec<String>, String> {
 /// Parses one batch entry. The batch's settings apply, except a session,
 /// device, platform or force flag written on the entry's own command line.
 fn parse(argv: &[String], batch: &Settings) -> Result<(Command, Settings), Failure> {
-    let mut line = vec!["mobile-agent".to_owned()];
+    let mut line = vec!["mobipilot".to_owned()];
     line.extend(argv.iter().cloned());
     let parsed = Cli::command()
         .try_get_matches_from(&line)

@@ -109,7 +109,7 @@ mod tests {
 
     fn devices() -> Vec<(String, String)> {
         [
-            ("7B292E1E-7A29-41A5-9C69-2ABA1CEB3683", "mobile-agent-spike"),
+            ("7B292E1E-7A29-41A5-9C69-2ABA1CEB3683", "mobipilot-spike"),
             ("B0647CDD-575F-45E9-9398-F6F5AFF23C1F", "iPhone 17"),
             ("756DDFC3-A343-4D73-8143-6AAD4E470AB4", "twin"),
             ("A5082EAC-5F6D-48B8-AC9D-DC9C1DA2442B", "twin"),

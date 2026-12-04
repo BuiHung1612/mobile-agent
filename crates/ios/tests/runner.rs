@@ -4,9 +4,9 @@
 //! fifty mixed commands with one process and no restart, and it is ended on
 //! release.
 //!
-//! The runner is `dev.mobileagent.runner`, saying hello as
-//! `mobile-agent-ios-runner` with `agent-ios`'s version; the bundle
-//! `MOBILE_AGENT_IOS_RUNNER_APP` names replaces a runner of another version.
+//! The runner is `dev.mobipilot.runner`, saying hello as
+//! `mobipilot-ios-runner` with `agent-ios`'s version; the bundle
+//! `MOBIPILOT_IOS_RUNNER_APP` names replaces a runner of another version.
 //! The SwiftUI fixture is brought to the front first when it is installed.
 //! The taps land on the status bar, which scrolls a list to its top at most.
 
@@ -23,7 +23,7 @@ use ios::{
 use protocol::Capabilities;
 use protocol::message::{Call, ImageFormat, Reply, ScreenshotParams, SnapshotParams, TapParams};
 
-const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
+const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
 
 fn milliseconds(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1e3

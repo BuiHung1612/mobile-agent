@@ -1153,25 +1153,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "mobile-agent"
+name = "mobipilot"
 version = "0.1.0-alpha.1"
 dependencies = [
  "clap",
- "mobile-agent-wire",
+ "mobipilot-wire",
  "regex",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "mobile-agent-android"
+name = "mobipilot-android"
 version = "0.1.0-alpha.1"
 dependencies = [
  "criterion",
  "jpeg-encoder",
  "miniz_oxide 0.9.1",
- "mobile-agent-mirror",
- "mobile-agent-protocol",
+ "mobipilot-mirror",
+ "mobipilot-protocol",
  "prost",
  "protoc-bin-vendored",
  "tokio",
@@ -1182,47 +1182,47 @@ dependencies = [
 ]
 
 [[package]]
-name = "mobile-agent-bench"
+name = "mobipilot-bench"
 version = "0.1.0-alpha.1"
 dependencies = [
  "clap",
  "idevice",
- "mobile-agent-wire",
+ "mobipilot-wire",
  "serde",
  "serde_json",
  "tokio",
 ]
 
 [[package]]
-name = "mobile-agent-daemon"
+name = "mobipilot-daemon"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.23.1",
  "criterion",
  "libc",
- "mobile-agent-android",
- "mobile-agent-ios",
- "mobile-agent-ios-runner",
- "mobile-agent-mirror",
- "mobile-agent-protocol",
- "mobile-agent-simulator",
- "mobile-agent-wire",
+ "mobipilot-android",
+ "mobipilot-ios",
+ "mobipilot-ios-runner",
+ "mobipilot-mirror",
+ "mobipilot-protocol",
+ "mobipilot-simulator",
+ "mobipilot-wire",
  "serde_json",
  "xxhash-rust",
 ]
 
 [[package]]
-name = "mobile-agent-ios"
+name = "mobipilot-ios"
 version = "0.1.0-alpha.1"
 dependencies = [
  "block2",
  "dispatch2",
  "idevice",
  "libc",
- "mobile-agent-ios-runner",
- "mobile-agent-mirror",
- "mobile-agent-protocol",
- "mobile-agent-simulator",
+ "mobipilot-ios-runner",
+ "mobipilot-mirror",
+ "mobipilot-protocol",
+ "mobipilot-simulator",
  "ns-keyed-archive",
  "objc2",
  "objc2-av-foundation",
@@ -1237,40 +1237,40 @@ dependencies = [
 ]
 
 [[package]]
-name = "mobile-agent-ios-runner"
+name = "mobipilot-ios-runner"
 version = "0.1.0-alpha.1"
 dependencies = [
  "libc",
- "mobile-agent-protocol",
- "mobile-agent-simulator-reader",
+ "mobipilot-protocol",
+ "mobipilot-simulator-reader",
  "serde_json",
 ]
 
 [[package]]
-name = "mobile-agent-mcp"
+name = "mobipilot-mcp"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.23.1",
  "clap",
  "criterion",
- "mobile-agent",
- "mobile-agent-wire",
+ "mobipilot",
+ "mobipilot-wire",
  "rmcp",
  "serde_json",
  "tokio",
 ]
 
 [[package]]
-name = "mobile-agent-mirror"
+name = "mobipilot-mirror"
 version = "0.1.0-alpha.1"
 dependencies = [
  "criterion",
- "mobile-agent-protocol",
+ "mobipilot-protocol",
  "serde_json",
 ]
 
 [[package]]
-name = "mobile-agent-protocol"
+name = "mobipilot-protocol"
 version = "0.1.0-alpha.1"
 dependencies = [
  "criterion",
@@ -1278,7 +1278,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mobile-agent-simulator"
+name = "mobipilot-simulator"
 version = "0.1.0-alpha.1"
 dependencies = [
  "block2",
@@ -1286,9 +1286,9 @@ dependencies = [
  "dispatch2",
  "jpeg-encoder",
  "libc",
- "mobile-agent-protocol",
- "mobile-agent-simulator",
- "mobile-agent-simulator-reader",
+ "mobipilot-protocol",
+ "mobipilot-simulator",
+ "mobipilot-simulator-reader",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
@@ -1299,20 +1299,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "mobile-agent-simulator-reader"
+name = "mobipilot-simulator-reader"
 version = "0.1.0-alpha.1"
 dependencies = [
  "libc",
- "mobile-agent-protocol",
+ "mobipilot-protocol",
  "objc2",
  "objc2-foundation",
 ]
 
 [[package]]
-name = "mobile-agent-wire"
+name = "mobipilot-wire"
 version = "0.1.0-alpha.1"
 dependencies = [
- "mobile-agent-wire",
+ "mobipilot-wire",
  "schemars",
  "serde",
  "serde_json",

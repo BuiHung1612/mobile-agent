@@ -346,7 +346,7 @@ pub fn left_running(
 /// The bundle identifier agent-device's runner app is built with for a
 /// physical iPhone, under the team's wildcard App ID: its UI tests are
 /// `<id>.uitests` and the app that hosts them `<id>.uitests.xctrunner`.
-pub const RUNNER_BUNDLE_ID: &str = "dev.mobileagent.agentdevice.runner";
+pub const RUNNER_BUNDLE_ID: &str = "dev.mobipilot.agentdevice.runner";
 
 /// The environment agent-device's commands get on a physical iPhone, so
 /// that the runner it builds there is signed for the team, manually with
@@ -626,7 +626,7 @@ mod tests {
         };
         let steps: Value = serde_json::from_str(&steps(
             &flow,
-            "dev.mobileagent.fixture.expo",
+            "dev.mobipilot.fixture.expo",
             Platform::Android,
         ))
         .unwrap();
@@ -634,7 +634,7 @@ mod tests {
         assert_eq!(
             steps,
             json!([
-                {"command": "open", "input": {"app": "dev.mobileagent.fixture.expo", "platform": "android", "relaunch": true}},
+                {"command": "open", "input": {"app": "dev.mobipilot.fixture.expo", "platform": "android", "relaunch": true}},
                 {"command": "press", "input": {"target": by_id("tab-list")}},
                 {"command": "scroll", "input": {"direction": "down", "until": "id=\"row-200\""}},
                 {"command": "wait", "input": {"kind": "selector", "selector": "text=\"Detail 200\"", "timeoutMs": 10000}},
@@ -663,7 +663,7 @@ mod tests {
         assert_eq!(
             strings(args(
                 &Target::new("SIM-1", TargetClass::Simulator),
-                "mobile-agent-bench",
+                "mobipilot-bench",
                 file
             )),
             [
@@ -678,7 +678,7 @@ mod tests {
                 "--udid",
                 "SIM-1",
                 "--session",
-                "mobile-agent-bench"
+                "mobipilot-bench"
             ]
         );
         let android = strings(args(
@@ -700,7 +700,7 @@ mod tests {
         assert_eq!(
             strings(close_args(
                 &Target::new("emulator-5554", TargetClass::AndroidEmulator),
-                "mobile-agent-bench"
+                "mobipilot-bench"
             )),
             [
                 "close",
@@ -710,7 +710,7 @@ mod tests {
                 "--serial",
                 "emulator-5554",
                 "--session",
-                "mobile-agent-bench"
+                "mobipilot-bench"
             ]
         );
         let ios = strings(close_args(
@@ -724,12 +724,12 @@ mod tests {
     #[test]
     fn a_close_reads_whether_it_ended_a_session() {
         assert_eq!(
-            closed("{\"success\": true, \"data\": {\"session\": \"mobile-agent-bench\"}}\n"),
+            closed("{\"success\": true, \"data\": {\"session\": \"mobipilot-bench\"}}\n"),
             Ok(true)
         );
         assert_eq!(
             closed(
-                r#"{"success": false, "error": {"code": "SESSION_NOT_FOUND", "message": "no session mobile-agent-bench"}}"#
+                r#"{"success": false, "error": {"code": "SESSION_NOT_FOUND", "message": "no session mobipilot-bench"}}"#
             ),
             Ok(false)
         );
@@ -929,7 +929,7 @@ mod tests {
         super::super::IosSigning {
             team: "TEAM123456".into(),
             identity: "Apple Development".into(),
-            profile: "mobile-agent development".into(),
+            profile: "mobipilot development".into(),
         }
     }
 
@@ -941,11 +941,11 @@ mod tests {
                 ("AGENT_DEVICE_IOS_TEAM_ID", "TEAM123456".to_owned()),
                 (
                     "AGENT_DEVICE_IOS_BUNDLE_ID",
-                    "dev.mobileagent.agentdevice.runner".to_owned()
+                    "dev.mobipilot.agentdevice.runner".to_owned()
                 ),
                 (
                     "AGENT_DEVICE_IOS_PROVISIONING_PROFILE",
-                    "mobile-agent development".to_owned()
+                    "mobipilot development".to_owned()
                 ),
                 (
                     "AGENT_DEVICE_IOS_SIGNING_IDENTITY",
@@ -1008,14 +1008,14 @@ mod tests {
 
     #[test]
     fn a_release_says_what_it_ended() {
-        let s = "mobile-agent-bench";
+        let s = "mobipilot-bench";
         assert_eq!(
             released(true, true, &[], s).as_deref(),
-            Some("closed agent-device session mobile-agent-bench and stopped its daemon")
+            Some("closed agent-device session mobipilot-bench and stopped its daemon")
         );
         assert_eq!(
             released(true, false, &[], s).as_deref(),
-            Some("closed agent-device session mobile-agent-bench")
+            Some("closed agent-device session mobipilot-bench")
         );
         assert_eq!(
             released(false, true, &[], s).as_deref(),
@@ -1027,7 +1027,7 @@ mod tests {
         assert_eq!(
             released(true, true, &[ime], s).as_deref(),
             Some(
-                "closed agent-device session mobile-agent-bench, stopped its daemon and \
+                "closed agent-device session mobipilot-bench, stopped its daemon and \
                  force-stopped its input-method helper"
             )
         );
@@ -1119,7 +1119,7 @@ mod tests {
         assert_eq!(
             strings(snapshot_args(
                 &Target::new("emulator-5554", TargetClass::AndroidEmulator),
-                "mobile-agent-bench"
+                "mobipilot-bench"
             )),
             [
                 "snapshot",
@@ -1129,7 +1129,7 @@ mod tests {
                 "--serial",
                 "emulator-5554",
                 "--session",
-                "mobile-agent-bench"
+                "mobipilot-bench"
             ]
         );
         let ios = strings(snapshot_args(
@@ -1185,9 +1185,9 @@ mod tests {
     fn a_failed_snapshot_is_an_error_with_its_code() {
         assert_eq!(
             read_snapshot(
-                r#"{"success": false, "error": {"code": "SESSION_NOT_FOUND", "message": "no session mobile-agent-bench"}}"#
+                r#"{"success": false, "error": {"code": "SESSION_NOT_FOUND", "message": "no session mobipilot-bench"}}"#
             ),
-            Err("SESSION_NOT_FOUND: no session mobile-agent-bench".into())
+            Err("SESSION_NOT_FOUND: no session mobipilot-bench".into())
         );
         let error = read_snapshot(r#"{"success": true, "data": {}}"#).unwrap_err();
         assert!(error.contains("nodes"), "{error}");

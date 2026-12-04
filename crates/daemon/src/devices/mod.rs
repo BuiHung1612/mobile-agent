@@ -35,7 +35,7 @@ pub(crate) const DEFAULT: &[&str] = if cfg!(target_os = "macos") {
     &[android::NAME]
 };
 
-/// The device drivers this host runs only when `MOBILE_AGENT_DRIVERS` names
+/// The device drivers this host runs only when `MOBIPILOT_DRIVERS` names
 /// them: the physical iPhone driver, on macOS. Its listing asks the
 /// keychain for the runner's signing identity, about 45 ms on every listing
 /// with no phone attached, and lockdown for each phone, which a phone that

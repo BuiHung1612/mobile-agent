@@ -429,10 +429,10 @@ mod tests {
             ),
             (
                 Readiness::NoSigningIdentity {
-                    reason: "MOBILE_AGENT_IOS_TEAM is not set".into(),
+                    reason: "MOBIPILOT_IOS_TEAM is not set".into(),
                 },
                 "no_signing_identity",
-                &["Apple Development", "MOBILE_AGENT_IOS_TEAM", "certificate"][..],
+                &["Apple Development", "MOBIPILOT_IOS_TEAM", "certificate"][..],
             ),
             (
                 Readiness::UnsupportedIos {

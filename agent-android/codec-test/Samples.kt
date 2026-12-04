@@ -1,4 +1,4 @@
-package dev.mobileagent.agent.codec
+package dev.mobipilot.agent.codec
 
 /**
  * The golden sample set of crates/protocol/tests/common/samples.rs, built
@@ -291,7 +291,7 @@ object Samples {
             capabilities = Capability.TREE or Capability.INPUT or Capability.SCREENSHOT or
                 Capability.EVENTS or Capability.TEXT_SET,
             maxFrame = 16 * 1024 * 1024,
-            agent = "mobile-agent-android 0.1.0",
+            agent = "mobipilot-android 0.1.0",
             token = "placeholder-token",
         ),
         "hello_minimal" to Hello(intArrayOf(1), 0, 4096, "", null),

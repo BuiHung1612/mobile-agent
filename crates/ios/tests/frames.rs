@@ -6,7 +6,7 @@
 //! tap lands on `row-1`, at (187.5, 46) points on the iPhone SE (3rd
 //! generation), and the fixture is launched again afterwards.
 //! `frames_series` is the measurement, run on a quiet host:
-//! `cargo test -p mobile-agent-ios --test frames -- --ignored --nocapture frames_series`;
+//! `cargo test -p mobipilot-ios --test frames -- --ignored --nocapture frames_series`;
 //! `a_dvt_connection_closed_mid_session_is_opened_again` is task 9.8's
 //! device check, the same way.
 
@@ -22,7 +22,7 @@ use ios::{
     Lifecycle, Point, ScreenshotOptions,
 };
 
-const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
+const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
 /// `row-1` of the List tab on the SE.
 const ROW_1: Point = Point { x: 187.5, y: 46.0 };
 

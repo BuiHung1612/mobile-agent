@@ -1,4 +1,4 @@
-//! `mobile-agent-bench`: benchmark harness and baseline adapters.
+//! `mobipilot-bench`: benchmark harness and baseline adapters.
 //!
 //! Exit status: 0 when every gate passed or, with `--gates none`, none was
 //! judged, 1 when any gate failed, 2 when the harness itself could not run.
@@ -34,9 +34,9 @@ use clap::{Args, Parser, Subcommand};
 
 #[derive(Parser)]
 #[command(
-    name = "mobile-agent-bench",
+    name = "mobipilot-bench",
     version,
-    about = "Benchmark harness for mobile-agent: measures primitives, writes report.json and report.md, and judges latency gates"
+    about = "Benchmark harness for mobipilot: measures primitives, writes report.json and report.md, and judges latency gates"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -45,7 +45,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run every series, write report.json and report.md, and judge the gates, or with --gates none report mobile-agent's ratios against the baselines alone
+    /// Run every series, write report.json and report.md, and judge the gates, or with --gates none report mobipilot's ratios against the baselines alone
     Run(RunArgs),
     /// Judge the gates on a report.json written by `run`
     Gates(GatesArgs),
@@ -124,7 +124,7 @@ fn positive(text: &str) -> Result<f64, String> {
 
 #[derive(Args)]
 struct RunArgs {
-    /// A target to measure mobile-agent on, as `mobile-agent devices` lists it:
+    /// A target to measure mobipilot on, as `mobipilot devices` lists it:
     /// a Simulator's UDID, an adb serial or a physical iPhone's identifier;
     /// repeatable
     #[arg(
@@ -148,19 +148,19 @@ struct RunArgs {
     primitives: Vec<String>,
 
     /// The tool under test
-    #[arg(long, value_name = "TOOL", value_parser = ["mobile-agent"], default_value = "mobile-agent")]
+    #[arg(long, value_name = "TOOL", value_parser = ["mobipilot"], default_value = "mobipilot")]
     tool: String,
 
     /// The run plan: full, every fixture of each target's platform at 50 measured iterations after 3 warm-up, or ci, a runner's, one fixture per platform, swiftui on iOS and compose on Android, at 10 after 2
     #[arg(long, value_name = "PLAN", value_parser = ["full", "ci"], default_value = "full")]
     plan: String,
 
-    /// The mobile-agent executable to drive [default: the mobile-agent beside mobile-agent-bench, else mobile-agent on PATH]
+    /// The mobipilot executable to drive [default: the mobipilot beside mobipilot-bench, else mobipilot on PATH]
     #[arg(long, value_name = "PATH", conflicts_with = "fake")]
     cli: Option<PathBuf>,
 
     /// Drive the scripted fake adapter described by this JSON file as the tool
-    /// under test instead of mobile-agent; its targets, series and flows make
+    /// under test instead of mobipilot; its targets, series and flows make
     /// up the run
     #[arg(long, value_name = "SCRIPT")]
     fake: Option<PathBuf>,
@@ -235,7 +235,7 @@ fn main() -> ExitCode {
         Command::WdaSession(args) => wda_session(&args),
     };
     result.unwrap_or_else(|message| {
-        eprintln!("mobile-agent-bench: {message}");
+        eprintln!("mobipilot-bench: {message}");
         ExitCode::from(2)
     })
 }
@@ -276,7 +276,7 @@ fn run(args: &RunArgs) -> Result<ExitCode, String> {
                 .tool(Box::new(fake));
             (harness, classes)
         }
-        None => mobile_agent(args, plan, config, &dir)?,
+        None => mobipilot(args, plan, config, &dir)?,
     };
     if !args.no_baselines {
         let settings = BaselineConfig::new(dir.join("flows")).for_targets(classes);
@@ -312,14 +312,14 @@ fn run(args: &RunArgs) -> Result<ExitCode, String> {
     }
 }
 
-/// The run of mobile-agent through the CLI adapter: the targets `--target`
-/// names among those `mobile-agent devices` lists, each with the fixtures
+/// The run of mobipilot through the CLI adapter: the targets `--target`
+/// names among those `mobipilot devices` lists, each with the fixtures
 /// `plan` runs on it, and the plan's series and flows for them, with the
 /// targets' classes. On a physical iPhone the fixtures' builds `--ios-app`
 /// names are installed first, and `--auto-lock-off` is recorded as stated.
 /// The golden checks run first, as in every run, then the timed series. The
 /// ci plan refuses `--fixture`, since it picks the fixtures.
-fn mobile_agent(
+fn mobipilot(
     args: &RunArgs,
     plan: plan::Plan,
     config: RunConfig,
@@ -500,7 +500,7 @@ fn run_micro_ab(args: &MicroArgs, base: &str, root: &Path) -> Result<ExitCode, S
         toolchain: toolchain.clone(),
         os: os.to_owned(),
     };
-    let dir = std::env::temp_dir().join(format!("mobile-agent-bench-ab-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mobipilot-bench-ab-{}", std::process::id()));
     let mut trees = ab::Worktrees::new(
         root,
         dir,
@@ -515,7 +515,7 @@ fn run_micro_ab(args: &MicroArgs, base: &str, root: &Path) -> Result<ExitCode, S
         finished.files.markdown.display()
     );
     if let Some(leftover) = &finished.leftover {
-        eprintln!("mobile-agent-bench: {leftover}");
+        eprintln!("mobipilot-bench: {leftover}");
     }
     println!();
     print!("{}", finished.report.verdict());

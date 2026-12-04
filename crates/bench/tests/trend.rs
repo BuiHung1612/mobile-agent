@@ -1,4 +1,4 @@
-//! Task 3.2 of `ci-benchmarks`: `mobile-agent-bench trend`, a scheduled
+//! Task 3.2 of `ci-benchmarks`: `mobipilot-bench trend`, a scheduled
 //! run's report beside the previous scheduled run's (design D5): for two
 //! microbenchmark A/B reports, each benchmark's head median in both with the
 //! change; for two `run` reports, each flow's ratio against each baseline in
@@ -134,7 +134,7 @@ fn two_ab_reports_give_each_benchmark_s_head_median_in_both_and_the_change() {
 }
 
 /// A run of the login flow on a Simulator `udid`'s SwiftUI fixture, through
-/// mobile-agent in `tool_ms` and Maestro in `maestro_ms`.
+/// mobipilot in `tool_ms` and Maestro in `maestro_ms`.
 fn run_report(udid: &str, tool_ms: f64, maestro_ms: f64) -> Report {
     let tool = |name: &str, role, ms| {
         FakeAdapter::new(FakeScript {
@@ -152,7 +152,7 @@ fn run_report(udid: &str, tool_ms: f64, maestro_ms: f64) -> Report {
             flows: Vec::new(),
         })
     };
-    let under_test = tool("mobile-agent", Role::UnderTest, tool_ms);
+    let under_test = tool("mobipilot", Role::UnderTest, tool_ms);
     let series = under_test.series();
     Harness::new(
         RunConfig {
@@ -189,8 +189,8 @@ fn two_run_reports_give_each_flow_s_ratios_in_both_matched_by_class_not_by_targe
     assert_eq!(table.cell(row, "Previous ratio"), "6.00x");
     assert_eq!(table.cell(row, "Ratio"), "6.10x");
     assert_eq!(table.cell(row, "Change"), "+0.10");
-    assert_eq!(table.cell(row, "Previous mobile-agent p50 ms"), "4000.000");
-    assert_eq!(table.cell(row, "mobile-agent p50 ms"), "4100.000");
+    assert_eq!(table.cell(row, "Previous mobipilot p50 ms"), "4000.000");
+    assert_eq!(table.cell(row, "mobipilot p50 ms"), "4100.000");
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn trend_prints_the_comparison_and_exits_0_or_2_when_the_reports_do_not_compare(
     );
     let run = write("run.json", run_report("SIM-1", 4_000.0, 24_000.0).to_json());
     let trend = |a: &std::path::Path, b: &std::path::Path| {
-        let output = Command::new(env!("CARGO_BIN_EXE_mobile-agent-bench"))
+        let output = Command::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
             .arg("trend")
             .arg(a)
             .arg(b)

@@ -180,7 +180,7 @@ impl Indigo {
             client: Shared::new(client),
             build,
             completions: DispatchQueue::new(
-                "dev.mobileagent.simulator.indigo",
+                "dev.mobipilot.simulator.indigo",
                 DispatchQueueAttr::SERIAL,
             ),
         })

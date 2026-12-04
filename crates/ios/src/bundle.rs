@@ -108,7 +108,7 @@ mod tests {
             let mut info = Dictionary::new();
             info.insert(
                 "CFBundleIdentifier".into(),
-                Value::String("dev.mobileagent.fixture.swiftui".into()),
+                Value::String("dev.mobipilot.fixture.swiftui".into()),
             );
             info.insert(
                 "CFBundleExecutable".into(),
@@ -146,7 +146,7 @@ mod tests {
         assert_eq!(
             inspect(&fixture.app),
             Ok(Bundle {
-                bundle_id: "dev.mobileagent.fixture.swiftui".into(),
+                bundle_id: "dev.mobipilot.fixture.swiftui".into(),
                 executable: "FixtureSwiftUI".into(),
             })
         );

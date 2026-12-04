@@ -1,4 +1,4 @@
-//! `mobile-agent`: drive devices, emulators and Simulators with
+//! `mobipilot`: drive devices, emulators and Simulators with
 //! agent-browser's grammar. See the crate's README.
 
 use std::process::ExitCode;

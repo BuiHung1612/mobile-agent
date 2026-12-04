@@ -58,8 +58,8 @@ pub fn start<H: Handler>(address: SocketAddr, handler: H) -> io::Result<SocketAd
                 let Ok(stream) = stream else { continue };
                 let _ = stream.set_nodelay(true);
                 match serve(stream, &mut worker) {
-                    Ok(reason) => eprintln!("mobile-agent runner: the connection ended: {reason}"),
-                    Err(error) => eprintln!("mobile-agent runner: the connection failed: {error}"),
+                    Ok(reason) => eprintln!("mobipilot runner: the connection ended: {reason}"),
+                    Err(error) => eprintln!("mobipilot runner: the connection failed: {error}"),
                 }
             }
         })?;
@@ -350,7 +350,7 @@ mod tests {
         assert_eq!(negotiated.agent, crate::AGENT);
         assert_eq!(
             negotiated.agent,
-            format!("mobile-agent-ios-runner {}", crate::VERSION)
+            format!("mobipilot-ios-runner {}", crate::VERSION)
         );
         assert_eq!(
             negotiated.capabilities,

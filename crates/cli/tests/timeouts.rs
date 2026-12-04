@@ -90,7 +90,7 @@ fn the_environment_default_applies_when_the_session_sets_none() {
     env.cli(&["open", APP]).ok();
     let run = env.cli_env(
         &["--json", "wait", "--text", "Never shown"],
-        &[("MOBILE_AGENT_DEFAULT_TIMEOUT", "800")],
+        &[("MOBIPILOT_DEFAULT_TIMEOUT", "800")],
     );
     let run = run.failed();
     assert_eq!(run.json()["code"], "wait_timeout");
@@ -132,7 +132,7 @@ fn timeouts_are_bounded_and_must_be_numbers() {
 #[test]
 fn a_long_wait_outlasts_a_short_idle_timeout() {
     let env = TestEnv::new("android");
-    env.cli_env(&["open", APP], &[("MOBILE_AGENT_IDLE_TIMEOUT_MS", "500")])
+    env.cli_env(&["open", APP], &[("MOBIPILOT_IDLE_TIMEOUT_MS", "500")])
         .ok();
     let run = env
         .cli(&[

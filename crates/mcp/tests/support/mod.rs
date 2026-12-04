@@ -1,7 +1,7 @@
-//! Runs the `mobile-agent-mcp` binary over its standard input and output
+//! Runs the `mobipilot-mcp` binary over its standard input and output
 //! against a daemon with fake targets on a private socket directory, with a
 //! clean environment as the CLI's tests have it (`crates/cli/tests/support`):
-//! no `MOBILE_AGENT_*` variables from the developer's shell, no device
+//! no `MOBIPILOT_*` variables from the developer's shell, no device
 //! driver, and `HOME` and the working directory inside the test directory.
 //!
 //! Two clients speak to the server, one per protocol era: rmcp's own client
@@ -28,10 +28,10 @@ use rmcp::service::{RoleClient, RunningService};
 use serde_json::{Value, json};
 
 /// The server binary under test.
-pub const SERVER: &str = env!("CARGO_BIN_EXE_mobile-agent-mcp");
+pub const SERVER: &str = env!("CARGO_BIN_EXE_mobipilot-mcp");
 
 /// The fixture app every fake target has installed.
-pub const APP: &str = "dev.mobileagent.fixture.expo";
+pub const APP: &str = "dev.mobipilot.fixture.expo";
 
 /// The revision of the stateless era.
 pub const STATELESS: &str = "2026-07-28";
@@ -58,20 +58,17 @@ pub fn daemon_bin() -> PathBuf {
                 "build",
                 "--quiet",
                 "-p",
-                "mobile-agent-daemon",
+                "mobipilot-daemon",
                 "--bin",
-                "mobile-agent-daemon",
+                "mobipilot-daemon",
             ])
             .current_dir(env!("CARGO_MANIFEST_DIR"));
         if dir.file_name().is_some_and(|name| name == "release") {
             cargo.arg("--release");
         }
         let status = cargo.status().expect("cargo runs");
-        assert!(
-            status.success(),
-            "cargo build -p mobile-agent-daemon failed"
-        );
-        dir.join("mobile-agent-daemon")
+        assert!(status.success(), "cargo build -p mobipilot-daemon failed");
+        dir.join("mobipilot-daemon")
     })
     .clone()
 }
@@ -86,21 +83,14 @@ pub fn cli_bin() -> PathBuf {
             .expect("the server lives in a directory");
         let mut cargo = Command::new(env!("CARGO"));
         cargo
-            .args([
-                "build",
-                "--quiet",
-                "-p",
-                "mobile-agent",
-                "--bin",
-                "mobile-agent",
-            ])
+            .args(["build", "--quiet", "-p", "mobipilot", "--bin", "mobipilot"])
             .current_dir(env!("CARGO_MANIFEST_DIR"));
         if dir.file_name().is_some_and(|name| name == "release") {
             cargo.arg("--release");
         }
         let status = cargo.status().expect("cargo runs");
-        assert!(status.success(), "cargo build -p mobile-agent failed");
-        dir.join("mobile-agent")
+        assert!(status.success(), "cargo build -p mobipilot failed");
+        dir.join("mobipilot")
     })
     .clone()
 }
@@ -131,10 +121,10 @@ impl Drop for TempDir {
     }
 }
 
-/// Removes the `MOBILE_AGENT_*` variables the developer's shell may carry.
+/// Removes the `MOBIPILOT_*` variables the developer's shell may carry.
 pub fn clean_env(command: &mut Command) {
     for (key, _) in std::env::vars_os() {
-        if key.to_string_lossy().starts_with("MOBILE_AGENT_") {
+        if key.to_string_lossy().starts_with("MOBIPILOT_") {
             command.env_remove(key);
         }
     }
@@ -147,14 +137,14 @@ pub struct TestEnv {
     pub dir: TempDir,
     pub fake: String,
     /// Variables the daemon runs with beyond the fake's, such as the fake
-    /// driver's `MOBILE_AGENT_FAKE_ACTIVATION_MS`.
+    /// driver's `MOBIPILOT_FAKE_ACTIVATION_MS`.
     extra: Vec<(String, String)>,
     daemon: Option<Child>,
 }
 
 impl TestEnv {
     /// A directory with a daemon serving `fake`, as
-    /// `MOBILE_AGENT_FAKE_TARGETS` lists targets.
+    /// `MOBIPILOT_FAKE_TARGETS` lists targets.
     pub fn start(fake: &str) -> TestEnv {
         TestEnv::start_with(fake, &[])
     }
@@ -218,9 +208,9 @@ impl TestEnv {
     /// What a daemon started for the test, or by a server, runs with.
     fn daemon_vars(&self) -> Vec<(String, String)> {
         let mut vars = vec![
-            ("MOBILE_AGENT_FAKE_TARGETS".into(), self.fake.clone()),
-            ("MOBILE_AGENT_DRIVERS".into(), "none".into()),
-            ("MOBILE_AGENT_IDLE_TIMEOUT_MS".into(), "60000".into()),
+            ("MOBIPILOT_FAKE_TARGETS".into(), self.fake.clone()),
+            ("MOBIPILOT_DRIVERS".into(), "none".into()),
+            ("MOBIPILOT_IDLE_TIMEOUT_MS".into(), "60000".into()),
         ];
         vars.extend(self.extra.iter().cloned());
         vars
@@ -235,11 +225,11 @@ impl TestEnv {
                 self.path().join("home").to_string_lossy().into_owned(),
             ),
             (
-                "MOBILE_AGENT_SOCKET_DIR".to_owned(),
+                "MOBIPILOT_SOCKET_DIR".to_owned(),
                 self.path().to_string_lossy().into_owned(),
             ),
             (
-                "MOBILE_AGENT_DAEMON_BIN".to_owned(),
+                "MOBIPILOT_DAEMON_BIN".to_owned(),
                 daemon_bin().to_string_lossy().into_owned(),
             ),
         ]);

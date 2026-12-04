@@ -1,10 +1,10 @@
 //! WebDriverAgent on a physical iPhone, driven through Appium's XCUITest
 //! driver. WebDriverAgent is built from the driver's own copy, signed for the
-//! team with a bundle identifier under `dev.mobileagent.` and installed on
+//! team with a bundle identifier under `dev.mobipilot.` and installed on
 //! the phone beforehand (`crates/bench/README.md`, Baselines).
 //!
 //! On the first flow on an iPhone the adapter starts WebDriverAgent through
-//! the phone's test manager with its helper process (`mobile-agent-bench
+//! the phone's test manager with its helper process (`mobipilot-bench
 //! wda-session`, [`super::wda_xctest`]), which prints the localhost URL it
 //! forwards to WebDriverAgent's port through usbmuxd; it starts Appium on
 //! [`APPIUM_PORT`] and opens one session attached to that URL
@@ -57,9 +57,9 @@ use crate::target::{Platform, Target, TargetClass};
 pub const NAME: &str = "webdriveragent";
 
 /// The bundle identifier of the WebDriverAgent runner the README's build
-/// installs: its test bundle is `dev.mobileagent.wda.runner`, under the
+/// installs: its test bundle is `dev.mobipilot.wda.runner`, under the
 /// team's wildcard App ID.
-pub const RUNNER_BUNDLE_ID: &str = "dev.mobileagent.wda.runner.xctrunner";
+pub const RUNNER_BUNDLE_ID: &str = "dev.mobipilot.wda.runner.xctrunner";
 
 /// The port Appium listens on, on the loopback.
 pub const APPIUM_PORT: u16 = 4723;
@@ -205,10 +205,7 @@ pub fn left_running(
         .lines()
         .filter_map(pid_and_rest)
         .filter(|(_, program)| {
-            matches!(
-                program.rsplit('/').next(),
-                Some("mobile-agent-bench" | "node")
-            )
+            matches!(program.rsplit('/').next(), Some("mobipilot-bench" | "node"))
         })
         .map(|(pid, _)| pid)
         .collect();
@@ -1086,15 +1083,15 @@ mod tests {
     /// The host's processes while the adapter drives `PHONE-1` with Appium on
     /// 4723: its helper and Appium, and the same for another phone and port.
     const PROGRAMS: &str = "    1 /sbin/launchd
-  601 /work/target/release/mobile-agent-bench
+  601 /work/target/release/mobipilot-bench
   602 /opt/node/bin/node
-  603 /work/target/release/mobile-agent-bench
+  603 /work/target/release/mobipilot-bench
   604 /opt/node/bin/node
   605 /bin/zsh";
 
-    const DETAILS: &str = "  601 /work/target/release/mobile-agent-bench wda-session --udid PHONE-1 --bundle-id dev.mobileagent.wda.runner.xctrunner
+    const DETAILS: &str = "  601 /work/target/release/mobipilot-bench wda-session --udid PHONE-1 --bundle-id dev.mobipilot.wda.runner.xctrunner
   602 node /opt/node/bin/appium --address 127.0.0.1 --port 4723 --log-no-colors --log /out/flows/appium-PHONE-1.log
-  603 /work/target/release/mobile-agent-bench wda-session --udid PHONE-2 --bundle-id dev.mobileagent.wda.runner.xctrunner
+  603 /work/target/release/mobipilot-bench wda-session --udid PHONE-2 --bundle-id dev.mobipilot.wda.runner.xctrunner
   604 node /opt/node/bin/appium --address 127.0.0.1 --port 4800 --log-no-colors --log /out/flows/appium-PHONE-2.log";
 
     #[test]

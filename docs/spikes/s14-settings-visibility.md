@@ -16,7 +16,7 @@ D1 gets the verdict and D2 the geometry; D6 gets the duration.
 
 **Host.** Apple M1 Max (8 performance and 2 efficiency cores), 64 GB, macOS 27.0.1 (26A434), Xcode 27.1 (27A9275), CoreSimulator 1174.9.2 with dtuhidd as the input transport, the iOS 26.5 runtime (23F77), the only one installed; the older runtime the quick start ran on was not downloaded. The Simulator, an iPhone 17 (402x874 points at 3x), was booted headless with `simctl boot` and its boot status awaited; Simulator.app never ran. The 1-minute load average was checked before each build and each run and waited for under 6 (60 s polls): the runs started at 5.94, 5.96, 3.55 and 5.46.
 
-**The repository.** The worktree of `real-app-fixes` at `54532228` (the change's proposal on `main`), `cargo build --release -p daemon -p cli` in 1 min 09 s from a clean target directory, the CLI 0.1.0; the daemon on a private socket directory, `mobile-agent-daemon --socket-dir <dir> --drivers simulator --idle-timeout 4h`, the Simulator driver alone, its reader spawned into the Simulator (`simulator-reader` 0.1.0, ready 440 ms after its spawn). The apps: Settings (`com.apple.Preferences`), Calendar (`com.apple.mobilecal`, holding the demo pass's "Demo standup" event on 2026-10-21, 10:00 to 11:00), Maps (`com.apple.Maps`, whose location alert, back at this launch, was declined from the listing), and the SwiftUI fixture (`dev.mobileagent.fixture.swiftui`, `fixtures/swiftui`).
+**The repository.** The worktree of `real-app-fixes` at `54532228` (the change's proposal on `main`), `cargo build --release -p daemon -p cli` in 1 min 09 s from a clean target directory, the CLI 0.1.0; the daemon on a private socket directory, `mobipilot-daemon --socket-dir <dir> --drivers simulator --idle-timeout 4h`, the Simulator driver alone, its reader spawned into the Simulator (`simulator-reader` 0.1.0, ready 440 ms after its spawn). The apps: Settings (`com.apple.Preferences`), Calendar (`com.apple.mobilecal`, holding the demo pass's "Demo standup" event on 2026-10-21, 10:00 to 11:00), Maps (`com.apple.Maps`, whose location alert, back at this launch, was declined from the listing), and the SwiftUI fixture (`dev.mobipilot.fixture.swiftui`, `fixtures/swiftui`).
 
 **The programs.**
 
@@ -29,11 +29,11 @@ D1 gets the verdict and D2 the geometry; D6 gets the duration.
 **Rerun**, with the repository built and a daemon on a private socket directory `$DIR`:
 
 ```sh
-export MOBILE_AGENT_SOCKET_DIR=$DIR MOBILE_AGENT_DEVICE=<udid>
-mobile-agent open com.apple.Preferences && mobile-agent snapshot -i && mobile-agent get box text=General
-mobile-agent open com.apple.mobilecal && mobile-agent click 'text=Wednesday, October 21' && mobile-agent get box 'text=Demo standup'
-mobile-agent open com.apple.Maps && mobile-agent get box 'text=Apple Maps' && mobile-agent click 'text=Apple Maps'
-mobile-agent open dev.mobileagent.fixture.swiftui && mobile-agent click '#tab-list' && mobile-agent get box '#row-5'
+export MOBIPILOT_SOCKET_DIR=$DIR MOBIPILOT_DEVICE=<udid>
+mobipilot open com.apple.Preferences && mobipilot snapshot -i && mobipilot get box text=General
+mobipilot open com.apple.mobilecal && mobipilot click 'text=Wednesday, October 21' && mobipilot get box 'text=Demo standup'
+mobipilot open com.apple.Maps && mobipilot get box 'text=Apple Maps' && mobipilot click 'text=Apple Maps'
+mobipilot open dev.mobipilot.fixture.swiftui && mobipilot click '#tab-list' && mobipilot get box '#row-5'
 ```
 
 The trace needs the private diff applied and `S14_TRACE=1` (`S14_DUMP=1` for the whole window) in the daemon's environment; its lines go to the daemon's standard error. The switch runs are `switch.py settings` and `switch.py fixture` in the private copy.

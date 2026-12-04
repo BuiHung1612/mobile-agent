@@ -1,6 +1,6 @@
 //! Handing a target from one tool to the next. An Android device has one UI
 //! automation owner at a time, and a tool can keep holding the role between
-//! its commands: `mobile-agent`'s daemon keeps its agent until it exits, and
+//! its commands: `mobipilot`'s daemon keeps its agent until it exits, and
 //! agent-device keeps a snapshot helper until its session is closed. A
 //! physical iPhone has one automation session, which the XCTest runner app
 //! of the tool driving it holds ([`iphone::RUNNERS`]). Tools can also leave
@@ -685,7 +685,7 @@ mod tests {
     fn a_runner_left_on_an_iphone_is_ended_through_coredevice_before_the_next_tool_drives_it() {
         let (mut tools, device, log) = on_a_phone(
             "agent-device",
-            "mobile-agent",
+            "mobipilot",
             "AgentDeviceRunnerUITests-Runner",
             None,
             Some("TERM"),
@@ -694,8 +694,7 @@ mod tests {
         let mut handoffs = HandOffs::new(&device, std::slice::from_ref(&target));
         handoffs.take(&mut tools, &device, &target, 0);
         handoffs.take(&mut tools, &device, &target, 1);
-        log.borrow_mut()
-            .push("mobile-agent drives PHONE-1".to_owned());
+        log.borrow_mut().push("mobipilot drives PHONE-1".to_owned());
         assert_eq!(
             log.borrow()[..],
             [
@@ -703,7 +702,7 @@ mod tests {
                 PHONE_PS.to_owned(),
                 terminate(812, false),
                 PHONE_PS.to_owned(),
-                "mobile-agent drives PHONE-1".to_owned(),
+                "mobipilot drives PHONE-1".to_owned(),
             ]
         );
         assert_eq!(
@@ -722,7 +721,7 @@ mod tests {
     fn a_runner_that_outlives_sigterm_on_an_iphone_gets_sigkill_through_coredevice() {
         let (mut tools, device, log) = on_a_phone(
             "webdriveragent",
-            "mobile-agent",
+            "mobipilot",
             "WebDriverAgentRunner-Runner",
             None,
             Some("KILL"),
@@ -748,16 +747,16 @@ mod tests {
         );
     }
 
-    /// `mobile-agent`'s daemon ends its runner as it shuts down, so the
+    /// `mobipilot`'s daemon ends its runner as it shuts down, so the
     /// hand-off finds nothing of it on the phone and records no error; a
     /// tool that keeps no runner there, such as Maestro, has nothing looked
     /// for on the phone.
     #[test]
     fn a_runner_its_release_ended_leaves_nothing_to_end_on_the_iphone() {
         let (mut tools, device, log) = on_a_phone(
-            "mobile-agent",
+            "mobipilot",
             "agent-device",
-            "MobileAgentRunner-Runner",
+            "MobipilotRunner-Runner",
             Some(0),
             None,
         );
@@ -765,19 +764,11 @@ mod tests {
         let mut handoffs = HandOffs::new(&device, std::slice::from_ref(&target));
         handoffs.take(&mut tools, &device, &target, 0);
         handoffs.take(&mut tools, &device, &target, 1);
-        assert_eq!(
-            log.borrow()[..],
-            ["mobile-agent released PHONE-1", PHONE_PS]
-        );
+        assert_eq!(log.borrow()[..], ["mobipilot released PHONE-1", PHONE_PS]);
         assert_eq!(handoffs.done[0].error, None);
 
-        let (mut tools, device, log) = on_a_phone(
-            "maestro",
-            "mobile-agent",
-            "MobileAgentRunner-Runner",
-            None,
-            None,
-        );
+        let (mut tools, device, log) =
+            on_a_phone("maestro", "mobipilot", "MobipilotRunner-Runner", None, None);
         let mut handoffs = HandOffs::new(&device, std::slice::from_ref(&target));
         handoffs.take(&mut tools, &device, &target, 0);
         handoffs.take(&mut tools, &device, &target, 1);
@@ -1073,7 +1064,7 @@ mod tests {
         for target in [simulator(), emulator()] {
             let (mut tools, device, log) = on_a_phone(
                 "agent-device",
-                "mobile-agent",
+                "mobipilot",
                 "AgentDeviceRunnerUITests-Runner",
                 None,
                 None,

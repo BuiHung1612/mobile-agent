@@ -1,4 +1,4 @@
-//! Benchmark harness for `mobile-agent` (design D10, benchmark-harness spec).
+//! Benchmark harness for `mobipilot` (design D10, benchmark-harness spec).
 //!
 //! The harness runs series of iterations through [`adapter::Adapter`]s, one per
 //! tool, and assembles a [`report::Report`]: per-primitive statistics with

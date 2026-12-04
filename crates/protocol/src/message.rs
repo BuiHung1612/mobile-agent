@@ -229,7 +229,7 @@ pub struct Hello {
     pub capabilities: Capabilities,
     /// The largest frame payload the agent accepts, in bytes.
     pub max_frame: u32,
-    /// Agent name and version, such as `mobile-agent-android 0.1.0`.
+    /// Agent name and version, such as `mobipilot-android 0.1.0`.
     pub agent: String,
     /// The per-launch token the host passed when it started the agent.
     pub token: Option<String>,

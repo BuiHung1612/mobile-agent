@@ -256,7 +256,7 @@ impl Subscription {
         let shared = Arc::new(Shared::new());
         let queue = Arc::new(FrameQueue::new(QUEUE_CAPACITY));
         let registration = Registration::new(&shared);
-        let callback_queue = display::callback_queue("dev.mobileagent.simulator.frames");
+        let callback_queue = display::callback_queue("dev.mobipilot.simulator.frames");
         display.register(
             &registration.uuid,
             &callback_queue,

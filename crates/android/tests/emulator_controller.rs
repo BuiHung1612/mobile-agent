@@ -1,6 +1,6 @@
 //! Integration tests for the emulator controller client (task 5.4).
 //!
-//! They run only when `MOBILE_AGENT_ANDROID_SERIAL` names an emulator started
+//! They run only when `MOBIPILOT_ANDROID_SERIAL` names an emulator started
 //! with `-grpc <port> -grpc-use-token`, and print a skip line otherwise. Frames
 //! are only observed. The one input is a tap on the status bar, where a tap
 //! changes nothing; `getevent` watches the touchscreen for it and ends when its

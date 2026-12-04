@@ -224,7 +224,7 @@ pub enum Compatibility {
 
 /// Judges a running agent by its handshake: compatible when the host
 /// accepted its hello and it is the build `expected_agent` names
-/// (`mobile-agent-android <version>`).
+/// (`mobipilot-android <version>`).
 pub fn compatibility(
     handshake: &Result<Negotiated, DisconnectReason>,
     expected_agent: &str,
@@ -970,7 +970,7 @@ mod tests {
     use crate::agent::launch::SocketName;
     use protocol::session::HandshakeError;
 
-    const EXPECTED: &str = "mobile-agent-android 0.1.0";
+    const EXPECTED: &str = "mobipilot-android 0.1.0";
 
     fn negotiated(agent: &str) -> Negotiated {
         Negotiated {
@@ -1021,9 +1021,9 @@ mod tests {
     #[test]
     fn another_build_is_incompatible() {
         assert_eq!(
-            compatibility(&Ok(negotiated("mobile-agent-android 0.0.9")), EXPECTED),
+            compatibility(&Ok(negotiated("mobipilot-android 0.0.9")), EXPECTED),
             Compatibility::Incompatible(Incompatibility::Version {
-                reported: "mobile-agent-android 0.0.9".into(),
+                reported: "mobipilot-android 0.0.9".into(),
                 expected: EXPECTED.into(),
             })
         );
@@ -1056,7 +1056,7 @@ mod tests {
             "{protocol}"
         );
         let version = Incompatibility::Version {
-            reported: "mobile-agent-android 0.0.9".into(),
+            reported: "mobipilot-android 0.0.9".into(),
             expected: EXPECTED.into(),
         }
         .to_string();
@@ -1075,7 +1075,7 @@ mod tests {
 
     #[test]
     fn an_agent_named_for_this_build_is_running() {
-        let agent = running(812, "mobile-agent-0.1.0-p1-0123456789ab-00ff");
+        let agent = running(812, "mobipilot-0.1.0-p1-0123456789ab-00ff");
         assert_eq!(
             agent_state(std::slice::from_ref(&agent), "0.1.0", 1, BUILD),
             AgentState::Running(agent)
@@ -1085,11 +1085,11 @@ mod tests {
     #[test]
     fn another_version_protocol_build_or_an_unknown_name_is_incompatible() {
         for socket in [
-            "mobile-agent-0.0.9-p1-0123456789ab-00ff",
-            "mobile-agent-0.1.0-p2-0123456789ab-00ff",
-            "mobile-agent-0.1.0-p1-ba9876543210-00ff",
-            "mobile-agent-0.1.0-p1-00ff",
-            "mobile-agent-3f9a1c2b7d4e",
+            "mobipilot-0.0.9-p1-0123456789ab-00ff",
+            "mobipilot-0.1.0-p2-0123456789ab-00ff",
+            "mobipilot-0.1.0-p1-ba9876543210-00ff",
+            "mobipilot-0.1.0-p1-00ff",
+            "mobipilot-3f9a1c2b7d4e",
         ] {
             let agent = running(812, socket);
             assert_eq!(
@@ -1102,8 +1102,8 @@ mod tests {
 
     #[test]
     fn a_compatible_agent_wins_over_an_incompatible_one() {
-        let old = running(700, "mobile-agent-0.1.0-p1-ba9876543210-aa");
-        let current = running(812, "mobile-agent-0.1.0-p1-0123456789ab-bb");
+        let old = running(700, "mobipilot-0.1.0-p1-ba9876543210-aa");
+        let current = running(812, "mobipilot-0.1.0-p1-0123456789ab-bb");
         assert_eq!(
             agent_state(&[old, current.clone()], "0.1.0", 1, BUILD),
             AgentState::Running(current)
@@ -1167,16 +1167,16 @@ mod tests {
 
     #[test]
     fn an_agent_this_host_did_not_start_is_a_conflict_naming_it() {
-        let conflict = Conflict::foreign_agent(&running(900, "mobile-agent-0.1.0-p1-cc"));
+        let conflict = Conflict::foreign_agent(&running(900, "mobipilot-0.1.0-p1-cc"));
         assert_eq!(
             conflict.holder,
             Some(Holder {
-                name: "mobile-agent".into(),
+                name: "mobipilot".into(),
                 pid: Some(900),
             })
         );
         let message = conflict.message();
-        assert!(message.contains("mobile-agent-0.1.0-p1-cc"), "{message}");
+        assert!(message.contains("mobipilot-0.1.0-p1-cc"), "{message}");
         assert!(message.contains("force"), "{message}");
     }
 
@@ -1189,7 +1189,7 @@ mod tests {
         .to_string();
         assert!(exited.contains("cannot listen"), "{exited}");
         let wrong = DeployError::WrongVersion {
-            reported: "mobile-agent-android 0.0.9".into(),
+            reported: "mobipilot-android 0.0.9".into(),
             expected: EXPECTED.into(),
             jar: Some(PathBuf::from("/tmp/a.jar")),
         }

@@ -39,7 +39,7 @@ pub const STATUS_BAR_FRACTION: f64 = 0.075;
 /// 3% of its bytes differing by up to 51 (serve-sim's measurement, in
 /// `docs/research/ios-device.md`), which cells averaged over several pixels
 /// absorb.
-// ponytail: not measured on a phone; MOBILE_AGENT_IOS_CAMERA_THRESHOLD is the
+// ponytail: not measured on a phone; MOBIPILOT_IOS_CAMERA_THRESHOLD is the
 // knob (higher ignores more noise and misses fainter changes).
 pub const CAMERA_GRID: usize = 64;
 pub const CAMERA_THRESHOLD: u8 = 12;

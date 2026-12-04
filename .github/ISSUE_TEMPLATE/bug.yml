@@ -1,5 +1,5 @@
 name: Bug
-description: Something mobile-agent does wrong, with a way to see it again.
+description: Something mobipilot does wrong, with a way to see it again.
 labels: ["bug"]
 body:
   - type: markdown
@@ -12,7 +12,7 @@ body:
       label: What happened
       description: The command, what it answered and what you expected instead.
       placeholder: |
-        mobile-agent --json click @e12
+        mobipilot --json click @e12
         ...
     validations:
       required: true
@@ -26,7 +26,7 @@ body:
   - type: textarea
     id: doctor
     attributes:
-      label: mobile-agent doctor --json
+      label: mobipilot doctor --json
       description: Its output, with the identifiers replaced by placeholders.
       render: json
     validations:
@@ -35,7 +35,7 @@ body:
     id: version
     attributes:
       label: Commit or version
-      description: The commit mobile-agent was built from (`git rev-parse --short HEAD`).
+      description: The commit mobipilot was built from (`git rev-parse --short HEAD`).
     validations:
       required: true
   - type: dropdown

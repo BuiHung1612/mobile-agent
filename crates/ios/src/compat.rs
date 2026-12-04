@@ -220,7 +220,7 @@ pub fn call_sites() -> Vec<CallSite> {
             "Connect to the runner's loopback port 27183; the device protocol's hello",
             "usbmuxd, then the runner's AgentSession",
             SESSION,
-            "usbmuxd rather than the tunnel, as for installs; the hello names mobile-agent-ios-runner and its version, another version is replaced by the bundle given",
+            "usbmuxd rather than the tunnel, as for installs; the hello names mobipilot-ios-runner and its version, another version is replaced by the bundle given",
         ),
         site(
             "GetValue ScreenWidth, ScreenHeight, ScreenScaleFactor in com.apple.mobile.iTunes",

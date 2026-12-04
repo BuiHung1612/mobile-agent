@@ -1,10 +1,10 @@
 //! The tests on the default apps (design D1 of the `pass-4-fixes` change):
 //! one per finding of the fourth pass on real apps, designs D2 to D9, on the
-//! app that showed it, through the `mobile-agent` CLI against a daemon of
+//! app that showed it, through the `mobipilot` CLI against a daemon of
 //! its own, as `devices.rs` drives the fixtures. A Simulator's Settings,
-//! Maps, Calendar and Photos run when `MOBILE_AGENT_SIM_UDID` names a booted
+//! Maps, Calendar and Photos run when `MOBIPILOT_SIM_UDID` names a booted
 //! Simulator, an emulator's Settings, Clock and Chrome when
-//! `MOBILE_AGENT_ANDROID_SERIAL` names one; without them each test prints why
+//! `MOBIPILOT_ANDROID_SERIAL` names one; without them each test prints why
 //! it skipped and passes. A test that needs the network, Maps' search and
 //! Chrome's page, skips with that reason when the host reaches no server.
 //!
@@ -45,12 +45,12 @@ macro_rules! report {
     }};
 }
 
-const SIM_VAR: &str = "MOBILE_AGENT_SIM_UDID";
-const SERIAL_VAR: &str = "MOBILE_AGENT_ANDROID_SERIAL";
+const SIM_VAR: &str = "MOBIPILOT_SIM_UDID";
+const SERIAL_VAR: &str = "MOBIPILOT_ANDROID_SERIAL";
 
-const EXPO: &str = "dev.mobileagent.fixture.expo";
+const EXPO: &str = "dev.mobipilot.fixture.expo";
 #[cfg(target_os = "macos")]
-const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
+const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
 
 /// One test at a time drives the device.
 static DEVICE: Mutex<()> = Mutex::new(());
@@ -84,7 +84,7 @@ fn network(test: &str) -> bool {
     reached
 }
 
-/// The `mobile-agent` binary, built beside the daemon under test.
+/// The `mobipilot` binary, built beside the daemon under test.
 fn cli_bin() -> PathBuf {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
     BIN.get_or_init(|| {
@@ -93,21 +93,14 @@ fn cli_bin() -> PathBuf {
             .expect("the daemon lives in a directory");
         let mut cargo = Command::new(env!("CARGO"));
         cargo
-            .args([
-                "build",
-                "--quiet",
-                "-p",
-                "mobile-agent",
-                "--bin",
-                "mobile-agent",
-            ])
+            .args(["build", "--quiet", "-p", "mobipilot", "--bin", "mobipilot"])
             .current_dir(env!("CARGO_MANIFEST_DIR"));
         if dir.file_name().is_some_and(|name| name == "release") {
             cargo.arg("--release");
         }
         let status = cargo.status().expect("cargo runs");
-        assert!(status.success(), "cargo build -p mobile-agent failed");
-        dir.join("mobile-agent")
+        assert!(status.success(), "cargo build -p mobipilot failed");
+        dir.join("mobipilot")
     })
     .clone()
 }
@@ -159,9 +152,9 @@ struct Env {
 
 impl Env {
     fn start(device: &str) -> Env {
-        let mut builder = Daemon::builder().env("MOBILE_AGENT_IDLE_TIMEOUT_MS", "300000");
-        if let Ok(jar) = std::env::var("MOBILE_AGENT_JAR") {
-            builder = builder.env("MOBILE_AGENT_JAR", &jar);
+        let mut builder = Daemon::builder().env("MOBIPILOT_IDLE_TIMEOUT_MS", "300000");
+        if let Ok(jar) = std::env::var("MOBIPILOT_JAR") {
+            builder = builder.env("MOBIPILOT_JAR", &jar);
         }
         let env = Env {
             daemon: builder.start(),
@@ -181,8 +174,8 @@ impl Env {
             .args(["--json", "--device", &self.device])
             .args(args)
             .env("HOME", self.home.path())
-            .env("MOBILE_AGENT_SOCKET_DIR", &self.daemon.dir)
-            .env("MOBILE_AGENT_DAEMON_BIN", support::BIN)
+            .env("MOBIPILOT_SOCKET_DIR", &self.daemon.dir)
+            .env("MOBIPILOT_DAEMON_BIN", support::BIN)
             .current_dir(self.home.path())
             .stdin(Stdio::null());
         let output = command.output().expect("the CLI runs");
@@ -950,7 +943,7 @@ fn simulator_maps_a_text_wait_prefers_the_element_whose_text_is_the_whole_text()
 }
 
 /// Design D3 on the Simulator's Maps: `type` read a field back one keystroke
-/// early once in five runs, `mobileagent.de` for `mobileagent.dev`, and
+/// early once in five runs, `mobipilot.de` for `mobipilot.dev`, and
 /// ticked. Five times into the emptied search field, the 15 characters of
 /// `Lisbon Portugal` are read back whole.
 #[test]

@@ -13,7 +13,7 @@
 //! that started the daemon: the terminal or app, not the daemon. A prompt
 //! nobody expects is the wrong default, so by default (`auto`) the camera is
 //! used only when the permission was already given, and screenshots are
-//! polled otherwise; `MOBILE_AGENT_IOS_FRAMES=camera` asks, and `screenshots`
+//! polled otherwise; `MOBIPILOT_IOS_FRAMES=camera` asks, and `screenshots`
 //! never looks.
 //!
 //! Written against the SDK's headers and idb's and stim's accounts of the
@@ -52,11 +52,11 @@ use crate::macos::capture::encode_jpeg;
 use crate::model::{Capture, Frame, FrameOptions, FrameStats, Screen};
 
 /// Names the setting: `auto` (the default), `camera` or `screenshots`.
-pub const FRAMES_VAR: &str = "MOBILE_AGENT_IOS_FRAMES";
+pub const FRAMES_VAR: &str = "MOBIPILOT_IOS_FRAMES";
 
 /// Names the threshold of a thumbnail cell's change (the pipeline's
 /// [`crate::frames::CAMERA_THRESHOLD`] by default).
-pub const THRESHOLD_VAR: &str = "MOBILE_AGENT_IOS_CAMERA_THRESHOLD";
+pub const THRESHOLD_VAR: &str = "MOBIPILOT_IOS_CAMERA_THRESHOLD";
 
 /// How long the phone has to show up as a capture device: it comes some time
 /// after the allowance is set.
@@ -285,7 +285,7 @@ define_class!(
     // SAFETY: NSObject has no subclassing requirements, and the class has no
     // Drop implementation.
     #[unsafe(super(NSObject))]
-    #[name = "MobileAgentCameraDelegate"]
+    #[name = "MobipilotCameraDelegate"]
     #[ivars = Ivars]
     struct Delegate;
 
@@ -488,7 +488,7 @@ pub(crate) fn start(
     };
 
     let (pictures, backlog) = mpsc::sync_channel(BACKLOG);
-    let queue = DispatchQueue::new("mobile-agent.camera", None);
+    let queue = DispatchQueue::new("mobipilot.camera", None);
     let delegate = Delegate::new(pictures);
     // SAFETY: standard AVFoundation capture setup, off the main thread; each
     // object lives as long as the session, which `Running` holds.

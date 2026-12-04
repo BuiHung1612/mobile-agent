@@ -17,7 +17,7 @@ D18 stands with its numbers; D19 now terminates through `sendSignal:toPid:` and 
 
 **Apple tools.** Xcode 27.0 (27A266a); CoreDevice and `devicectl` 642.16; the iOS developer disk image (DDI) of Xcode 27.0 (27A266a, XCTest 25228), which is the one the device has mounted.
 
-**Device.** iPhone SE (3rd generation), `iPhone14,6` (`D49AP`), iOS 26.6.2 (23G90), on USB, paired with this Mac and trusted, with Developer Mode on. Before the measured series, the maintainer set Auto-Lock to Never and left the phone unlocked. Every series checked the lock before starting, and none found it locked. The phone was on USB power and charged from 96% to 100% over the series. The locked-phone checks below ran earlier, before the phone was unlocked. Its identifier stays in `MOBILE_AGENT_IOS_UDID`; the code reads it from there, and no result or line of this report names it. usbmuxd lists the phone twice, on USB and on the network (Wi-Fi sync is on); the spike takes the USB entry.
+**Device.** iPhone SE (3rd generation), `iPhone14,6` (`D49AP`), iOS 26.6.2 (23G90), on USB, paired with this Mac and trusted, with Developer Mode on. Before the measured series, the maintainer set Auto-Lock to Never and left the phone unlocked. Every series checked the lock before starting, and none found it locked. The phone was on USB power and charged from 96% to 100% over the series. The locked-phone checks below ran earlier, before the phone was unlocked. Its identifier stays in `MOBIPILOT_IOS_UDID`; the code reads it from there, and no result or line of this report names it. usbmuxd lists the phone twice, on USB and on the network (Wi-Fi sync is on); the spike takes the USB entry.
 
 **Crates.** `idevice` 0.1.68, pinned with `=` as its README asks, with the features `usbmuxd`, `core_device_proxy`, `tunnel_tcp_stack`, `rsd`, `xpc`, `mobile_image_mounter`, `dvt`, `device_info`, `core_device` and `cryptexd`, and its default TLS (rustls 0.23.45 on aws-lc-rs 1.18.1); jktcp 0.1.7 through it; tokio 1.53.2; plist 1.10.1. The lock file holds 135 crates, which came in through `sfw cargo add` and `sfw cargo fetch`. Rust 1.98.1, release profile.
 
@@ -33,7 +33,7 @@ D18 stands with its numbers; D19 now terminates through `sendSignal:toPid:` and 
 - **Screenshot series** first put Settings on screen, so every path captures the same picture. Each also times its first capture on a new connection. The pictures stay in a scratch directory and are not committed; the results keep their sizes and dimensions.
 - **`devicectl` series** time the process from spawn to exit, `xcrun`'s start included, with `--json-output` to the scratch directory and `-q`.
 
-**Rerun**, with the device on USB, unlocked and trusted, and `MOBILE_AGENT_IOS_UDID` exported:
+**Rerun**, with the device on USB, unlocked and trusted, and `MOBIPILOT_IOS_UDID` exported:
 
 ```sh
 cd spikes/s9-ios-transport            # in the private copy

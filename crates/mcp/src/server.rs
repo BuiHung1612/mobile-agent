@@ -39,7 +39,7 @@ use crate::tools::{Call, IF_CHANGED, Profile, Tool};
 use crate::{instructions, results};
 
 /// The server's name, as `initialize` and `server/discover` answer it.
-pub const NAME: &str = "mobile-agent-mcp";
+pub const NAME: &str = "mobipilot-mcp";
 
 /// How often a running call reports its progress.
 const PROGRESS: Duration = Duration::from_secs(5);

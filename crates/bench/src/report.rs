@@ -184,7 +184,7 @@ pub struct SampleRecord {
     /// Messages of the failed attempts, in order.
     pub errors: Vec<String>,
     /// For a snapshot, the tool's own time to answer, when its reply says:
-    /// `mobile-agent`'s `readMs`, in whole microseconds.
+    /// `mobipilot`'s `readMs`, in whole microseconds.
     #[serde(default)]
     pub read_us: Option<u64>,
     /// For a snapshot, whether the tool answered from its replica without

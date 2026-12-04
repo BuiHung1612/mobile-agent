@@ -7,11 +7,11 @@
 //! harness's 36 characters, typed and set, land in `login-username`.
 //!
 //! The runner is `agent-ios`'s, installed from the bundle
-//! `MOBILE_AGENT_IOS_RUNNER_APP` names when the phone has another version.
+//! `MOBIPILOT_IOS_RUNNER_APP` names when the phone has another version.
 //! The fixture must be installed.
 //! `input_series` is the measurement, run on a quiet host; it checks the taps
 //! with frames and the swipe with screenshots, so it needs no runner:
-//! `cargo test -p mobile-agent-ios --test input -- --ignored --nocapture input_series`.
+//! `cargo test -p mobipilot-ios --test input -- --ignored --nocapture input_series`.
 
 #![cfg(target_os = "macos")]
 

@@ -33,7 +33,7 @@ fn the_agent_speaks_first_with_a_hello_naming_protocol_1_and_its_token() {
         .expect("read VERSION");
     assert_eq!(
         negotiated.agent,
-        format!("mobile-agent-android {}", version.trim())
+        format!("mobipilot-android {}", version.trim())
     );
     println!(
         "attach: ready line {:.1} ms after spawn, handshake {:.1} ms",
@@ -199,10 +199,10 @@ fn a_peer_that_is_not_the_shell_user_gets_no_hello() {
         return;
     }
     let mut agent = Agent::launch(&dev, Launch::default());
-    let jar = format!("/data/local/tmp/mobile-agent-peer-check-{}.jar", agent.pid);
+    let jar = format!("/data/local/tmp/mobipilot-peer-check-{}.jar", agent.pid);
     dev.push(&agent_android_host_tests::agent::jar_path(), &jar);
     let out = dev.shell_output(&format!(
-        "su 0 sh -c 'CLASSPATH={jar} app_process / dev.mobileagent.agent.Main connect-check --socket {}'",
+        "su 0 sh -c 'CLASSPATH={jar} app_process / dev.mobipilot.agent.Main connect-check --socket {}'",
         agent.socket
     ));
     dev.shell(&format!("rm -f {jar}"));

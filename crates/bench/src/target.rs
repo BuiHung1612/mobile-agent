@@ -13,7 +13,7 @@ pub enum TargetClass {
     Simulator,
     AndroidEmulator,
     AndroidDevice,
-    /// A physical iPhone on USB, which `mobile-agent`'s `ios` driver drives.
+    /// A physical iPhone on USB, which `mobipilot`'s `ios` driver drives.
     IosDevice,
 }
 
@@ -136,7 +136,7 @@ pub struct Target {
     #[serde(default)]
     pub frame_source: Option<bool>,
     /// On a physical iPhone, the runner the tool under test started there,
-    /// as its hello named it, such as `mobile-agent-ios-runner 0.2.0`.
+    /// as its hello named it, such as `mobipilot-ios-runner 0.2.0`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runner: Option<String>,
     /// On a physical iPhone, the path the tool under test sent input

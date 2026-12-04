@@ -37,11 +37,11 @@ use self::stream::{CODEC_H264, Error, Item, Reader};
 use crate::adb::{Device, ShellPacket};
 
 /// Names the setting: `auto` (the default) or `off`.
-pub const FRAMES_VAR: &str = "MOBILE_AGENT_ANDROID_FRAMES";
+pub const FRAMES_VAR: &str = "MOBIPILOT_ANDROID_FRAMES";
 
 /// Names the server's jar, when it is not where scrcpy installs it. scrcpy's
 /// own variable, `SCRCPY_SERVER_PATH`, is honored too.
-pub const SERVER_VAR: &str = "MOBILE_AGENT_SCRCPY_SERVER";
+pub const SERVER_VAR: &str = "MOBIPILOT_SCRCPY_SERVER";
 
 /// Where scrcpy packages install the server, after the variables.
 const SERVER_PLACES: &[&str] = &[
@@ -122,7 +122,7 @@ fn first_file(places: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
 /// it there. adbd widens the mode as the agent's push describes; the file is
 /// the shell user's own.
 fn remote_jar(len: u64) -> String {
-    format!("/data/local/tmp/mobile-agent-scrcpy-{len}.jar")
+    format!("/data/local/tmp/mobipilot-scrcpy-{len}.jar")
 }
 
 /// The version a server jar says it is, from the error it gives a client of

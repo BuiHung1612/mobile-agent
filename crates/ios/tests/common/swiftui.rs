@@ -16,7 +16,7 @@ use ios::{AttachOptions, Dispatch, Input, LaunchOptions, Lifecycle, Point, Sessi
 use protocol::message::{Call, Reply, SnapshotParams, TextMethod, TextParams};
 use protocol::snapshot::{Bounds, Node, NodeFlags, Snapshot};
 
-pub const SWIFTUI: &str = "dev.mobileagent.fixture.swiftui";
+pub const SWIFTUI: &str = "dev.mobipilot.fixture.swiftui";
 /// The iPhone SE (3rd generation)'s points to pixels.
 pub const SCALE: f64 = 2.0;
 /// How long a tap waits for its element to show in the tree: SwiftUI sets

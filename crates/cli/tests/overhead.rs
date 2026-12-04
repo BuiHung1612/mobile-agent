@@ -20,7 +20,7 @@ fn on_path(program: &str) -> bool {
         .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
 }
 
-/// The median of `mobile-agent status` through hyperfine.
+/// The median of `mobipilot status` through hyperfine.
 fn hyperfine(env: &TestEnv) -> Duration {
     let export = env.path().join("hyperfine.json");
     let mut command = Command::new("hyperfine");
@@ -50,7 +50,7 @@ fn hyperfine(env: &TestEnv) -> Duration {
     Duration::from_secs_f64(report["results"][0]["median"].as_f64().expect("a median"))
 }
 
-/// The median of `mobile-agent status`, timed here.
+/// The median of `mobipilot status`, timed here.
 fn timed(env: &TestEnv) -> Duration {
     for _ in 0..WARMUP {
         env.cli(&["status"]).ok();

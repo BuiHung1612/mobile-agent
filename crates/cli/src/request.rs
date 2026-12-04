@@ -35,13 +35,9 @@ pub(crate) fn looks_like_ref(text: &str) -> bool {
 }
 
 /// Whether settling listens to the tree alone, ignoring frames, as the
-/// environment says: `MOBILE_AGENT_SETTLE_TREE_ONLY`.
+/// environment says: `MOBIPILOT_SETTLE_TREE_ONLY`.
 pub fn settle_tree_only() -> bool {
-    tree_only_from(
-        std::env::var("MOBILE_AGENT_SETTLE_TREE_ONLY")
-            .ok()
-            .as_deref(),
-    )
+    tree_only_from(std::env::var("MOBIPILOT_SETTLE_TREE_ONLY").ok().as_deref())
 }
 
 fn tree_only_from(value: Option<&str>) -> bool {
@@ -354,7 +350,7 @@ mod tests {
         let cases: Vec<Value> = serde_json::from_str(LINES).expect("lines.json is JSON");
         for case in cases {
             let argv: Vec<String> = serde_json::from_value(case["argv"].clone()).unwrap();
-            let mut words = vec!["mobile-agent".to_owned()];
+            let mut words = vec!["mobipilot".to_owned()];
             words.extend(argv.iter().cloned());
             let cli = Cli::try_parse_from(&words).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
             let settings = settings(&cli.global);

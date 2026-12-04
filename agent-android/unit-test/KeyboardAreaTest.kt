@@ -1,6 +1,6 @@
-package dev.mobileagent.agent
+package dev.mobipilot.agent
 
-import dev.mobileagent.agent.codec.Bounds
+import dev.mobipilot.agent.codec.Bounds
 import kotlin.system.exitProcess
 
 /**

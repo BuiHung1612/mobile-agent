@@ -992,7 +992,7 @@ mod tests {
         let fake = FakeServer::start(vec![Box::new(|s| {
             expect_request(
                 s,
-                "host-serial:emulator-5554:forward:tcp:0;localabstract:mobile-agent",
+                "host-serial:emulator-5554:forward:tcp:0;localabstract:mobipilot",
             );
             reply(s, b"OKAYOKAY");
             reply(s, &block("40123"));
@@ -1000,7 +1000,7 @@ mod tests {
         let port = fake
             .server()
             .device("emulator-5554")
-            .forward_tcp("localabstract:mobile-agent")
+            .forward_tcp("localabstract:mobipilot")
             .unwrap();
         fake.finish();
         assert_eq!(port, 40123);
@@ -1113,14 +1113,14 @@ mod tests {
     fn a_service_stream_opens_through_the_transport() {
         let fake = FakeServer::start(vec![Box::new(|s| {
             switch_to(s, "emulator-5554");
-            expect_request(s, "localabstract:mobile-agent");
+            expect_request(s, "localabstract:mobipilot");
             reply(s, b"OKAY");
             reply(s, b"hello");
         })]);
         let mut stream = fake
             .server()
             .device("emulator-5554")
-            .open_abstract("mobile-agent")
+            .open_abstract("mobipilot")
             .unwrap();
         let mut hello = [0u8; 5];
         stream.read_exact(&mut hello).unwrap();

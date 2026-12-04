@@ -44,4 +44,4 @@ pub use frame::{
 pub use hardware::{DisplaySize, Hardware, scaled_size};
 
 /// The proto file the client was generated from, as `build.rs` found it.
-pub const PROTO_SOURCE: &str = env!("MOBILE_AGENT_EMULATOR_PROTO_SOURCE");
+pub const PROTO_SOURCE: &str = env!("MOBIPILOT_EMULATOR_PROTO_SOURCE");

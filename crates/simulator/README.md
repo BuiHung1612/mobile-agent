@@ -1,4 +1,4 @@
-# mobile-agent-simulator
+# mobipilot-simulator
 
 Drives iOS Simulators entirely from the host (design D6, D7 and D12, spec
 `simulator-driver`): the lifecycle through CoreSimulator, input through
@@ -77,7 +77,7 @@ benches/
   frames.rs        the frame pipeline's microbenchmarks (design D14)
 ```
 
-`cargo bench -p mobile-agent-simulator -- --noplot [filter]` runs the benchmarks, which
+`cargo bench -p mobipilot-simulator -- --noplot [filter]` runs the benchmarks, which
 need no Simulator. The library sets `bench = false`, so its test harness
 never sees criterion's flags. `just micro` runs them with the other suites
 against `reports/micro/baseline.json` (design D14 to D16 of the
@@ -97,7 +97,7 @@ The binary does not load libturbojpeg at run time.
 On a host without libjpeg-turbo, build the pure-Rust fallback instead:
 
 ```sh
-cargo build -p mobile-agent-simulator --no-default-features --features jpeg-encoder,reader
+cargo build -p mobipilot-simulator --no-default-features --features jpeg-encoder,reader
 ```
 
 With both features, jpeg-encoder takes over if turbojpeg cannot start. The
@@ -107,7 +107,7 @@ and even `cargo test` has to hold 30 fps.
 
 ### The reader
 
-The tree reader, `reader/` (package `mobile-agent-simulator-reader`, binary
+The tree reader, `reader/` (package `mobipilot-simulator-reader`, binary
 `simulator-reader`, a workspace member), is built for
 `aarch64-apple-ios-sim` and embedded in this crate, so nothing
 is compiled on the machine that runs the driver. `build.rs` runs a nested
@@ -124,7 +124,7 @@ On macOS without the target, the build prints a warning, embeds nothing,
 and tree reads use the host translator; `doctor` says so. The `reader`
 feature, on by default, asks for the reader: a build without it
 (`--no-default-features --features turbojpeg`) embeds nothing on purpose,
-which is how the fallback is tested. `MOBILE_AGENT_READER` names a prebuilt
+which is how the fallback is tested. `MOBIPILOT_READER` names a prebuilt
 reader to embed instead. A reader
 that fails to compile fails the build. The binary is 0.89 MB, links only
 Foundation, CoreFoundation, libobjc, libSystem and libiconv, and carries
@@ -140,7 +140,7 @@ on a device (design D21 of `physical-ios`).
 ### From the crate's package
 
 A build of the crate's package, the one crates.io serves, which `cargo
-install mobile-agent-daemon` makes, differs from a checkout's in two ways.
+install mobipilot-daemon` makes, differs from a checkout's in two ways.
 It reads no `.cargo/config.toml` of this repository, so on macOS it finds
 libjpeg-turbo only where the environment names it; without that,
 `turbojpeg-sys` fails with "TURBOJPEG_SOURCE is set to 'explicit', but
@@ -150,13 +150,13 @@ TURBOJPEG_LIB_DIR is not set":
 brew install jpeg-turbo
 TURBOJPEG_LIB_DIR="$(brew --prefix jpeg-turbo)/lib" \
 TURBOJPEG_INCLUDE_DIR="$(brew --prefix jpeg-turbo)/include" \
-TURBOJPEG_STATIC=1 cargo install mobile-agent-daemon
+TURBOJPEG_STATIC=1 cargo install mobipilot-daemon
 ```
 
 And the package leaves out `reader/`, a package of its own
-(`mobile-agent-simulator-reader`, whose library this crate depends on), so
+(`mobipilot-simulator-reader`, whose library this crate depends on), so
 such a build embeds no reader and reads trees through the host translator,
-unless `MOBILE_AGENT_READER` names a reader built in a checkout; `doctor`
+unless `MOBIPILOT_READER` names a reader built in a checkout; `doctor`
 says which. The release's daemon for `aarch64-apple-darwin` carries the
 reader (the top README, Install).
 
@@ -192,7 +192,7 @@ and the host's CoreSimulator and Xcode, later requests for the device fail at
 once, `status` reports the diagnostics, and `reset_target` drops the device's
 sessions and brings it back. Other devices are untouched. The
 `fault-injection` feature, which only this crate's tests enable, makes a
-device's next private call raise `MobileAgentInjectedFault` inside the
+device's next private call raise `MobipilotInjectedFault` inside the
 guard.
 
 Before booting a device that is shut down, the driver writes
@@ -224,7 +224,7 @@ into each booted Simulator on its first read, through `-[SimDevice
 spawnWithPath:options:terminationQueue:terminationHandler:pid:error:]`,
 never `xcrun simctl spawn`, whose own start costs about 295 ms. The embedded
 binary is written once per content to
-`$HOME/Library/Caches/dev.mobileagent.simulator/`, since the first spawn of
+`$HOME/Library/Caches/dev.mobipilot.simulator/`, since the first spawn of
 a newly written file is slower, and runs from there: nothing is installed in
 the Simulator. The host listens on a Unix socket in its temporary directory;
 the reader loads XCTAutomationSupport and AXRuntime from the runtime root,
@@ -793,19 +793,19 @@ the driver makes with the image it lives in and where it was validated:
 
 ## Tests
 
-`cargo test -p mobile-agent-simulator` runs the unit tests. They need macOS with Xcode,
+`cargo test -p mobipilot-simulator` runs the unit tests. They need macOS with Xcode,
 since some load CoreSimulator, but no Simulator. On other hosts only the
 platform-neutral unit tests run: the tests in `src/macos/` and the
 integration tests in `tests/` (each file `#![cfg(target_os = "macos")]`)
 are compiled out.
 
 The integration tests in `tests/` drive real Simulators. Each checks
-`MOBILE_AGENT_SIM_UDID` first; when it is unset, as in CI, the test prints why
+`MOBIPILOT_SIM_UDID` first; when it is unset, as in CI, the test prints why
 it skipped and passes. To run them, name a booted iPhone 17 Simulator with
 both fixtures installed and the Expo fixture on its Login tab:
 
 ```sh
-MOBILE_AGENT_SIM_UDID=<udid> cargo test -p mobile-agent-simulator
+MOBIPILOT_SIM_UDID=<udid> cargo test -p mobipilot-simulator
 ```
 
 The tree tests use the SwiftUI fixture on the same Simulator and put the
@@ -819,14 +819,14 @@ permission before and after, with `simctl privacy`. SpringBoard keeps a
 permission alert up after its application is gone, over whatever runs
 next, so the metadata test dismisses it whether its checks passed or not.
 
-Tests that create devices name them `mobile-agent-simtest-*` and delete them
+Tests that create devices name them `mobipilot-simtest-*` and delete them
 when they end, pass or fail; a binary that needs a freshly booted device
-makes one and deletes it on exit, or uses the one `MOBILE_AGENT_SIM_FRESH_UDID`
+makes one and deletes it on exit, or uses the one `MOBIPILOT_SIM_FRESH_UDID`
 names. They install the fixtures from `fixtures/*/build`,
 which `just fixtures-build` produces, or from the bundles named by
-`MOBILE_AGENT_SWIFTUI_APP` and `MOBILE_AGENT_EXPO_APP`. A first boot takes
+`MOBIPILOT_SWIFTUI_APP` and `MOBIPILOT_EXPO_APP`. A first boot takes
 about a minute. A created device runs the runtime of the device
-`MOBILE_AGENT_SIM_UDID` names, not the newest one installed, which may not
+`MOBIPILOT_SIM_UDID` names, not the newest one installed, which may not
 take an iPhone 17: the iOS 27.1 runtime of GitHub's `xcode-27` image takes
 the iPhone Duo alone, and CoreSimulator refuses any other device type on it
 with SimError 403, "Incompatible device".
@@ -845,7 +845,7 @@ under 50 ms, the first tap's dispatch under 20 ms),
 (20 frames in 1.5 s), `frames::frames_sustain_30_fps_under_a_fifth_of_a_core`
 and `cadence::a_react_native_field_is_typed_at_its_cadence_and_a_native_one_at_the_native_cadence`
 (the native entry quicker than React Native's cadence). With
-`MOBILE_AGENT_HOST_GATES=off`, as `.github/workflows/device-tests.yml` sets it
+`MOBIPILOT_HOST_GATES=off`, as `.github/workflows/device-tests.yml` sets it
 on GitHub's shared runners, each prints what it measured beside its bound
 and asserts the rest, the order of events and the fields; the tree and frame
 rate tests then wait for no quiet host, and the frame rate test measures one
@@ -864,8 +864,8 @@ window, which must hold frames.
 | Foreground tree read | Identifiers, labels, values, roles and frames (task 6.6) | `tree::swiftui_read_returns_identifiers_and_frames`, and in `reader/`: `elements::tests::classes_are_type_names_or_the_platform_class_of_untyped_elements`, `elements::tests::labels_values_and_placeholders_become_descriptions_and_text`, `elements::tests::flags_come_from_the_type_and_traits`, `elements::tests::bounds_are_pixels_rounded_from_points` |
 | Foreground tree read | Window owner, modal alert windows and windows without change events (task 6.10) | `metadata::a_permission_alert_window_is_owned_by_springboard`, `metadata::an_in_app_alert_window_is_modal_and_the_application_window_is_not`, `tree::tests::a_modal_window_above_the_application_is_not_taken_for_the_foreground`, and in `reader/`: `elements::tests::system_ui_owns_its_windows_by_process_name_and_keeps_its_alert`, `elements::tests::an_applications_windows_have_no_owner`, `elements::tests::an_in_app_alert_moves_to_a_modal_window_above_the_application`, `elements::tests::an_alert_in_a_window_of_its_own_moves_with_its_presentation`, `elements::tests::an_alert_that_is_not_on_screen_stays_where_it_is`, `elements::tests::the_keyboard_stays_above_an_alert_window`, `elements::tests::every_window_says_it_sends_no_change_events` |
 | Foreground tree read | The keyboard read whole, sheets that block the screen as modal windows (task 6.12) | `metadata::a_read_with_the_keyboard_up_is_whole_and_holds_the_keys` (both fixtures), `metadata::a_sheet_over_the_screen_is_a_modal_window` (Contacts' New Contact sheet), `tree::tests::a_modal_window_cuts_the_windows_below_it`, and in `reader/`: `elements::tests::a_read_with_the_keyboard_up_is_not_truncated`, `elements::tests::an_alert_moved_to_its_own_window_leaves_the_read_whole`, `elements::tests::a_sheet_that_takes_touches_moves_to_a_modal_window_above_the_screen`, `elements::tests::blueskys_bottom_sheet_is_a_modal_window_and_its_presenter_is_not`, `elements::tests::a_sheet_that_lets_touches_through_stays_in_the_application_window`, `elements::tests::a_dimming_view_that_does_not_span_the_screen_dims_nothing`, `elements::tests::an_alert_over_a_sheet_is_the_top_most_modal`, `elements::tests::system_ui_keeps_a_sheet_in_its_window` |
-| Foreground tree read | The text effects window bounded by what it draws, iOS's edit menu's list or nothing (task 7.1 of `rn-app-fixes`, design D55) | in `reader/`: `elements::tests::the_edit_menus_window_covers_the_strip_its_cells_draw_on`, `elements::tests::a_system_window_that_draws_nothing_covers_nothing`, on the reads of `mobile-agent-spike` with the menu up (task 7.1); the listing over it in the mirror, `interactive::the_edit_menu_covers_the_strip_its_cells_draw_on_and_the_screen_stays_listed` |
-| Foreground tree read | The keyboard's window drawing nothing under a hardware keyboard, or a keyboard toolbar's strip (task 6.1 of `rn-app-fixes`, design D52) | in `reader/`: `elements::tests::a_keyboard_window_whose_keys_lie_below_the_screen_covers_nothing`, `elements::tests::a_keyboard_window_under_a_hardware_keyboard_covers_the_strip_it_keeps_for_a_toolbar`, on the reads of `mobile-agent-spike` with the setting on (task 6.1); the listing over it in the mirror, `interactive::a_keyboard_window_that_draws_nothing_covers_nothing_and_counts_as_no_keyboard` |
+| Foreground tree read | The text effects window bounded by what it draws, iOS's edit menu's list or nothing (task 7.1 of `rn-app-fixes`, design D55) | in `reader/`: `elements::tests::the_edit_menus_window_covers_the_strip_its_cells_draw_on`, `elements::tests::a_system_window_that_draws_nothing_covers_nothing`, on the reads of `mobipilot-spike` with the menu up (task 7.1); the listing over it in the mirror, `interactive::the_edit_menu_covers_the_strip_its_cells_draw_on_and_the_screen_stays_listed` |
+| Foreground tree read | The keyboard's window drawing nothing under a hardware keyboard, or a keyboard toolbar's strip (task 6.1 of `rn-app-fixes`, design D52) | in `reader/`: `elements::tests::a_keyboard_window_whose_keys_lie_below_the_screen_covers_nothing`, `elements::tests::a_keyboard_window_under_a_hardware_keyboard_covers_the_strip_it_keeps_for_a_toolbar`, on the reads of `mobipilot-spike` with the setting on (task 6.1); the listing over it in the mirror, `interactive::a_keyboard_window_that_draws_nothing_covers_nothing_and_counts_as_no_keyboard` |
 | Foreground tree read | Scroll semantics of scroll views (task 6.10) | `metadata::a_list_scroll_view_reports_its_axis_and_whether_it_is_at_its_top`, and in `reader/`: `elements::tests::a_list_at_its_top_scrolls_forward_only`, `elements::tests::a_list_scrolled_down_scrolls_both_ways`, `elements::tests::a_list_at_its_end_scrolls_back_only`, `elements::tests::content_that_fits_its_visible_frame_does_not_scroll`, `elements::tests::content_taller_than_the_visible_frame_scrolls_though_the_frame_holds_it`, `elements::tests::a_carousel_scrolls_horizontally`, `elements::tests::content_that_scrolls_both_ways_names_no_axis`, `elements::tests::elements_without_a_scroll_area_have_no_scroll_semantics` |
 | Foreground tree read | Covered content cut under alerts, the translator fallback (tasks 6.6 and 6.11) | `tree::in_app_alert_content_is_cut`, `tree::the_translator_stands_in_when_the_reader_cannot_run`, `tree::a_build_without_the_reader_reads_through_the_translator` (without the `reader` feature), `macos::reader::tests::a_spawn_can_record_on_the_slot_while_it_runs`, `macos::reader::tests::a_build_without_the_reader_feature_embeds_none` (without the feature), `tree::tests::what_the_alert_covers_is_cut_and_the_payload_keeps_it`, `tree::tests::an_alert_is_found_with_its_title_message_and_buttons_once_each` |
 | Foreground tree read | The reader's protocol link (task 6.6) | in `reader/`: `guest::server::tests::a_snapshot_request_is_answered_after_the_handshake`, `guest::server::tests::a_request_during_a_read_is_answered_busy`, `guest::server::tests::the_connection_stays_alive_through_a_read_longer_than_the_peer_timeout`, `guest::server::tests::the_reader_stops_when_the_host_goes_away` |

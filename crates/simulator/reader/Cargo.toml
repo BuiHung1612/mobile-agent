@@ -1,5 +1,5 @@
 [package]
-name = "mobile-agent-simulator-reader"
+name = "mobipilot-simulator-reader"
 description = "The accessibility tree reader the Simulator driver spawns inside an iOS Simulator"
 version.workspace = true
 edition.workspace = true
@@ -12,7 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-mobile-agent-protocol = { version = "0.1.0-alpha.1", path = "../../protocol" }
+mobipilot-protocol = { version = "0.1.0-alpha.1", path = "../../protocol" }
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
 libc = "0.2"

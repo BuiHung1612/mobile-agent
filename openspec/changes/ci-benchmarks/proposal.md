@@ -9,8 +9,8 @@ The maintainer wants the comparisons measurable in CI without paying for them on
 ## What Changes
 
 - A second workflow, `.github/workflows/benchmarks.yml`, triggered only by a schedule and by manual dispatch, never by a push or a pull request; CI stays validation alone.
-- `mobile-agent-bench micro` gains an A/B mode: two refs built on one runner and run interleaved, judged by the relative difference of their medians with a threshold set from the runner's measured noise, allocations exact as today; the committed baseline stays the local comparison.
-- The harness gains a reduced plan for a runner (one fixture per platform, fewer iterations) and a ratio-only judgement: mobile-agent against Maestro, agent-device and WebDriverAgent as ratios within one run, no absolute gates on a shared VM.
+- `mobipilot-bench micro` gains an A/B mode: two refs built on one runner and run interleaved, judged by the relative difference of their medians with a threshold set from the runner's measured noise, allocations exact as today; the committed baseline stays the local comparison.
+- The harness gains a reduced plan for a runner (one fixture per platform, fewer iterations) and a ratio-only judgement: mobipilot against Maestro, agent-device and WebDriverAgent as ratios within one run, no absolute gates on a shared VM.
 - The workflow publishes the tables in the job summary and the raw reports as artifacts, and compares a scheduled run with the previous one from its artifact, so trends show without a commit.
 - A research note on benchmarking in CI (runner noise, A/B methods, the hosted services) and a spike measuring the noise of GitHub's runners decide the thresholds.
 - Physical devices stay out: they need a self-hosted runner and, on iOS, a person for the approval prompt.

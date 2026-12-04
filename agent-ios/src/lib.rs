@@ -30,7 +30,7 @@ pub extern "C" fn agent_ios_start(port: u16) -> i32 {
     match server::start(address, dispatch::Dispatcher::new(shim::Xct)) {
         Ok(_) => 0,
         Err(error) => {
-            eprintln!("mobile-agent runner: cannot listen on port {port}: {error}");
+            eprintln!("mobipilot runner: cannot listen on port {port}: {error}");
             1
         }
     }
@@ -38,13 +38,13 @@ pub extern "C" fn agent_ios_start(port: u16) -> i32 {
 
 /// The name the runner's hello puts before its version, which the driver
 /// checks (`ios::RUNNER_NAME`).
-pub const NAME: &str = "mobile-agent-ios-runner";
+pub const NAME: &str = "mobipilot-ios-runner";
 
 /// The runner's version, from `VERSION` (`build.rs`).
 pub const VERSION: &str = env!("AGENT_IOS_VERSION");
 
 /// The runner's name and version, as its hello announces them.
-pub const AGENT: &str = concat!("mobile-agent-ios-runner ", env!("AGENT_IOS_VERSION"));
+pub const AGENT: &str = concat!("mobipilot-ios-runner ", env!("AGENT_IOS_VERSION"));
 
 /// The loopback port the runner listens on, which the host reaches through
 /// usbmuxd's `Connect` (`ios::RUNNER_PORT`).

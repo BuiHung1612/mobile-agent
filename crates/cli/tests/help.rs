@@ -201,7 +201,7 @@ fn the_agent_guide_says_where_a_physical_iphone_differs() {
     let env = TestEnv::new("android");
     let guide = env.cli(&["help", "agent", "all"]).ok().stdout;
     for needle in [
-        "MOBILE_AGENT_DRIVERS",
+        "MOBIPILOT_DRIVERS",
         "device_locked",
         "developer_mode_off",
         "automation_not_enabled",
@@ -257,7 +257,7 @@ fn every_command_has_help_with_examples() {
                 run.stdout
             );
             assert!(
-                run.stdout.contains(&format!("mobile-agent {command}")),
+                run.stdout.contains(&format!("mobipilot {command}")),
                 "{args:?} shows no example of {command}:\n{}",
                 run.stdout
             );
@@ -265,7 +265,7 @@ fn every_command_has_help_with_examples() {
     }
     let nested = env.cli(&["help", "get", "text"]).ok();
     assert!(
-        nested.stdout.contains("mobile-agent get text"),
+        nested.stdout.contains("mobipilot get text"),
         "{}",
         nested.stdout
     );
@@ -275,12 +275,7 @@ fn every_command_has_help_with_examples() {
 fn waiting_commands_document_their_default_timeouts() {
     let env = TestEnv::new("android");
     let wait = env.cli(&["wait", "--help"]).ok().stdout;
-    for needle in [
-        "10000",
-        "set timeout",
-        "MOBILE_AGENT_DEFAULT_TIMEOUT",
-        "3000",
-    ] {
+    for needle in ["10000", "set timeout", "MOBIPILOT_DEFAULT_TIMEOUT", "3000"] {
         assert!(
             wait.contains(needle),
             "wait --help lacks {needle:?}:\n{wait}"
@@ -311,7 +306,7 @@ fn wait_help_shows_frames_for_a_change_wait() {
         .unwrap_or_else(|| panic!("wait --help lacks --frames:\n{wait}"));
     assert!(line.contains("--change"), "{line}");
     assert!(
-        wait.contains("mobile-agent wait --change --frames"),
+        wait.contains("mobipilot wait --change --frames"),
         "wait --help shows no example of --frames:\n{wait}"
     );
 }
@@ -335,7 +330,7 @@ fn help_for_an_unknown_topic_fails_with_a_code() {
 /// Tasks 1.2 and 3.1 of `alpha-release` (designs D3 and D5): `--version`
 /// prints the release the build was made for and the commit it was built
 /// from, the first 12 digits of its hash. The release workflow names the
-/// release in `MOBILE_AGENT_RELEASE` at build time; a build of the crate's
+/// release in `MOBIPILOT_RELEASE` at build time; a build of the crate's
 /// package, as `cargo install` makes from crates.io, prints the package's
 /// version and the commit the package's `.cargo_vcs_info.json` records; any
 /// other build prints `local`, and the commit when the source is a git
@@ -344,7 +339,7 @@ fn help_for_an_unknown_topic_fails_with_a_code() {
 fn version_prints_the_release_and_the_commit() {
     let packaged =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/.cargo_vcs_info.json")).ok();
-    let release = option_env!("MOBILE_AGENT_RELEASE")
+    let release = option_env!("MOBIPILOT_RELEASE")
         .filter(|release| !release.is_empty())
         .or(packaged.as_ref().map(|_| env!("CARGO_PKG_VERSION")))
         .unwrap_or("local");
@@ -363,8 +358,8 @@ fn version_prints_the_release_and_the_commit() {
             .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned()),
     };
     let expected = match &head {
-        Some(sha) => format!("mobile-agent {release} ({})\n", &sha[..12]),
-        None => format!("mobile-agent {release}\n"),
+        Some(sha) => format!("mobipilot {release} ({})\n", &sha[..12]),
+        None => format!("mobipilot {release}\n"),
     };
     let env = TestEnv::new("android");
     for flag in ["--version", "-V"] {

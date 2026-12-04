@@ -2,7 +2,7 @@
 # Builds every reference fixture: runs each fixtures/<name>/build.sh from its
 # own directory, in name order, and after it, for the fixtures that also build
 # for a physical iPhone (expo and swiftui), the same script with
-# DESTINATION=device. A device build needs MOBILE_AGENT_IOS_TEAM; without it
+# DESTINATION=device. A device build needs MOBIPILOT_IOS_TEAM; without it
 # the script exits with status 3, and the build is reported as skipped. Every
 # script runs even when an earlier one fails, and the exit status is non-zero
 # if any of them failed.
@@ -47,7 +47,7 @@ for script in "${scripts[@]}"; do
     (cd "$fixture" && DESTINATION=device ./build.sh) || status=$?
     case $status in
       0) ;;
-      3) echo "fixtures/$script: DESTINATION=device needs MOBILE_AGENT_IOS_TEAM, skipping the device build" ;;
+      3) echo "fixtures/$script: DESTINATION=device needs MOBIPILOT_IOS_TEAM, skipping the device build" ;;
       *)
         echo "fixtures/$script with DESTINATION=device failed" >&2
         failed+=("$fixture (device)")

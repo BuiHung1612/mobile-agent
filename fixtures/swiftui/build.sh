@@ -5,12 +5,12 @@
 #
 # A device build signs manually, so xcodebuild registers nothing with the
 # account: the identity, the profile, which must include the device and cover
-# dev.mobileagent.fixture.swiftui, and the team come from
-#   MOBILE_AGENT_IOS_TEAM      the development team (required)
-#   MOBILE_AGENT_IOS_IDENTITY  the signing identity's name, default "Apple Development"
-#   MOBILE_AGENT_IOS_PROFILE   the provisioning profile's name, default "mobile-agent development"
+# dev.mobipilot.fixture.swiftui, and the team come from
+#   MOBIPILOT_IOS_TEAM      the development team (required)
+#   MOBIPILOT_IOS_IDENTITY  the signing identity's name, default "Apple Development"
+#   MOBIPILOT_IOS_PROFILE   the provisioning profile's name, default "mobipilot development"
 # and the team never enters a tracked file. codesign verifies the bundle once
-# it is built. Without MOBILE_AGENT_IOS_TEAM the script builds nothing and
+# it is built. Without MOBIPILOT_IOS_TEAM the script builds nothing and
 # exits with status 3.
 #
 # xcodebuild's log goes to stderr; stdout carries only the .app path, printed
@@ -29,9 +29,9 @@ case "$destination" in
     options=(CODE_SIGNING_ALLOWED=NO)
     ;;
   device)
-    team="${MOBILE_AGENT_IOS_TEAM:-}"
+    team="${MOBIPILOT_IOS_TEAM:-}"
     if [[ -z $team ]]; then
-      echo "build.sh: MOBILE_AGENT_IOS_TEAM is not set; a device build is signed for that development team, so none is built" >&2
+      echo "build.sh: MOBIPILOT_IOS_TEAM is not set; a device build is signed for that development team, so none is built" >&2
       exit 3
     fi
     platform='generic/platform=iOS'
@@ -39,9 +39,9 @@ case "$destination" in
     options=(
       -sdk iphoneos
       CODE_SIGN_STYLE=Manual
-      CODE_SIGN_IDENTITY="${MOBILE_AGENT_IOS_IDENTITY:-Apple Development}"
+      CODE_SIGN_IDENTITY="${MOBIPILOT_IOS_IDENTITY:-Apple Development}"
       DEVELOPMENT_TEAM="$team"
-      PROVISIONING_PROFILE_SPECIFIER="${MOBILE_AGENT_IOS_PROFILE:-mobile-agent development}"
+      PROVISIONING_PROFILE_SPECIFIER="${MOBIPILOT_IOS_PROFILE:-mobipilot development}"
     )
     ;;
   *)

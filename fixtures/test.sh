@@ -6,7 +6,7 @@
 #
 #   fixtures/test.sh
 #
-#   1. DESTINATION=device without MOBILE_AGENT_IOS_TEAM: the SwiftUI and Expo
+#   1. DESTINATION=device without MOBIPILOT_IOS_TEAM: the SwiftUI and Expo
 #      scripts exit with status 3, name the variable on stderr, print nothing
 #      on stdout and run no tool.
 #   2. DESTINATION=device with the team: each runs xcodebuild for
@@ -129,7 +129,7 @@ run() {
   local root=$1 script=$2
   shift 2
   status=0
-  env -u MOBILE_AGENT_IOS_TEAM -u MOBILE_AGENT_IOS_IDENTITY -u MOBILE_AGENT_IOS_PROFILE \
+  env -u MOBIPILOT_IOS_TEAM -u MOBIPILOT_IOS_IDENTITY -u MOBIPILOT_IOS_PROFILE \
     -u DESTINATION -u PLATFORM -u CONFIGURATION -u FIXTURES \
     FAKE_LOG="$root/calls" PATH="$bin:$PATH" "$@" "$root/$script" \
     >"$root/out" 2>"$root/err" || status=$?
@@ -165,16 +165,16 @@ signing=(
   "CODE_SIGN_STYLE=Manual"
   "CODE_SIGN_IDENTITY=Apple Development"
   "DEVELOPMENT_TEAM=$team"
-  "PROVISIONING_PROFILE_SPECIFIER=mobile-agent development"
+  "PROVISIONING_PROFILE_SPECIFIER=mobipilot development"
 )
 
 # 1. Without the team, a device build is skipped before anything runs.
 for fixture in swiftui expo; do
   root="$(fresh "no-team-$fixture")"
   run "$root" "$fixture/build.sh" DESTINATION=device
-  expect "$fixture: a device build without MOBILE_AGENT_IOS_TEAM exits with status 3" status_is 3
-  expect "$fixture: the skip names MOBILE_AGENT_IOS_TEAM on stderr" \
-    stderr_has "$root" MOBILE_AGENT_IOS_TEAM
+  expect "$fixture: a device build without MOBIPILOT_IOS_TEAM exits with status 3" status_is 3
+  expect "$fixture: the skip names MOBIPILOT_IOS_TEAM on stderr" \
+    stderr_has "$root" MOBIPILOT_IOS_TEAM
   expect "$fixture: the skip prints nothing on stdout" stdout_is "$root" ""
   expect "$fixture: the skip runs no tool" calls_none "$root"
 done
@@ -182,7 +182,7 @@ expect "expo: the skip copies nothing into build/" absent "$root/expo/build"
 
 # 2. With the team, each device build is signed for it.
 root="$(fresh team-swiftui)"
-run "$root" swiftui/build.sh DESTINATION=device MOBILE_AGENT_IOS_TEAM="$team"
+run "$root" swiftui/build.sh DESTINATION=device MOBIPILOT_IOS_TEAM="$team"
 app="$root/swiftui/build/Build/Products/Debug-iphoneos/FixtureSwiftUI.app"
 expect "swiftui: the device build exits with status 0" status_is 0
 expect "swiftui: xcodebuild builds for generic/platform=iOS with the iphoneos SDK, signed for the team" \
@@ -193,7 +193,7 @@ expect "swiftui: codesign verifies the bundle strictly" \
 expect "swiftui: stdout is the bundle's path alone" stdout_is "$root" "$app"
 
 root="$(fresh team-expo)"
-run "$root" expo/build.sh DESTINATION=device MOBILE_AGENT_IOS_TEAM="$team"
+run "$root" expo/build.sh DESTINATION=device MOBIPILOT_IOS_TEAM="$team"
 copy="$root/expo/build/device"
 app="$copy/build/Build/Products/Release-iphoneos/FixtureExpo.app"
 expect "expo: the device build exits with status 0" status_is 0
@@ -212,9 +212,9 @@ expect "expo: the project itself gets no node_modules/" absent "$root/expo/node_
 expect "expo: the project itself gets no ios/" absent "$root/expo/ios"
 
 root="$(fresh identity)"
-run "$root" swiftui/build.sh DESTINATION=device MOBILE_AGENT_IOS_TEAM="$team" \
-  MOBILE_AGENT_IOS_IDENTITY="Apple Development: placeholder" MOBILE_AGENT_IOS_PROFILE=placeholder-profile
-expect "swiftui: MOBILE_AGENT_IOS_IDENTITY and MOBILE_AGENT_IOS_PROFILE name the identity and the profile" \
+run "$root" swiftui/build.sh DESTINATION=device MOBIPILOT_IOS_TEAM="$team" \
+  MOBIPILOT_IOS_IDENTITY="Apple Development: placeholder" MOBIPILOT_IOS_PROFILE=placeholder-profile
+expect "swiftui: MOBIPILOT_IOS_IDENTITY and MOBIPILOT_IOS_PROFILE name the identity and the profile" \
   called "$root" xcodebuild "$root/swiftui" "CODE_SIGN_IDENTITY=Apple Development: placeholder" \
   PROVISIONING_PROFILE_SPECIFIER=placeholder-profile
 
@@ -227,11 +227,11 @@ expect "build.sh: both Simulator builds run" \
 expect "build.sh: no device build runs" test "$(count "$root" "|-sdk|iphoneos|")" = 0
 for fixture in expo swiftui; do
   expect "build.sh: the $fixture device build is reported skipped" \
-    stdout_has "$root" "fixtures/$fixture/build.sh: DESTINATION=device needs MOBILE_AGENT_IOS_TEAM, skipping the device build"
+    stdout_has "$root" "fixtures/$fixture/build.sh: DESTINATION=device needs MOBIPILOT_IOS_TEAM, skipping the device build"
 done
 
 root="$(fresh all-team)"
-run "$root" build.sh FIXTURES=expo,swiftui MOBILE_AGENT_IOS_TEAM="$team"
+run "$root" build.sh FIXTURES=expo,swiftui MOBIPILOT_IOS_TEAM="$team"
 expect "build.sh: with the team the run exits with status 0" status_is 0
 expect "build.sh: both device builds run" test "$(count "$root" "|-sdk|iphoneos|")" = 2
 expect "build.sh: stdout lists the two Simulator bundles and the two device bundles" \
@@ -240,11 +240,11 @@ expect "build.sh: stdout lists the two Simulator bundles and the two device bund
 # 4. Destinations the scripts do not build are refused.
 for fixture in swiftui expo; do
   root="$(fresh "refused-$fixture")"
-  run "$root" "$fixture/build.sh" DESTINATION=watch MOBILE_AGENT_IOS_TEAM="$team"
+  run "$root" "$fixture/build.sh" DESTINATION=watch MOBIPILOT_IOS_TEAM="$team"
   expect "$fixture: DESTINATION=watch exits with status 2" status_is 2
 done
 root="$(fresh refused-android)"
-run "$root" expo/build.sh DESTINATION=device PLATFORM=android MOBILE_AGENT_IOS_TEAM="$team"
+run "$root" expo/build.sh DESTINATION=device PLATFORM=android MOBIPILOT_IOS_TEAM="$team"
 expect "expo: DESTINATION=device with PLATFORM=android exits with status 2" status_is 2
 
 # 5. The Expo fixture's config plugins.

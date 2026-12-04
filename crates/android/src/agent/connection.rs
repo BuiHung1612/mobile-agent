@@ -362,7 +362,7 @@ mod tests {
         let connection = Connection::open(agent.connect(), host(Some("t0k3n"))).unwrap();
         let negotiated = connection.handshake(WAIT).unwrap();
         assert_eq!(negotiated.version, 1);
-        assert_eq!(negotiated.agent, "mobile-agent-android 0.1.0");
+        assert_eq!(negotiated.agent, "mobipilot-android 0.1.0");
         assert_eq!(connection.negotiated(), Some(negotiated));
         agent.wait_for(WAIT, |log| log.ready);
     }

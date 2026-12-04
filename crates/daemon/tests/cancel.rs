@@ -111,7 +111,7 @@ fn a_cancel_with_nothing_in_flight_says_so_and_changes_nothing() {
 fn a_cancel_during_a_tap_s_device_call_leaves_the_click_completing() {
     let daemon = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_FAKE_ACTIVATION_MS", "1500")
+        .env("MOBIPILOT_FAKE_ACTIVATION_MS", "1500")
         .start();
     let launcher = daemon.request(json!({"action": "snapshot", "interactive": true}));
     assert_eq!(launcher["success"], true, "{launcher}");
@@ -154,7 +154,7 @@ fn a_cancel_during_a_tap_s_device_call_leaves_the_click_completing() {
 fn every_kind_of_wait_ends_at_a_cancel() {
     let splash = Daemon::builder()
         .fake("android")
-        .env("MOBILE_AGENT_FAKE_SPLASH_MS", "8000")
+        .env("MOBIPILOT_FAKE_SPLASH_MS", "8000")
         .start();
     let animating = opened();
     let clicked = animating.request(json!({"action": "click", "target": "#tab-anim"}));

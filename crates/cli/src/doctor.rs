@@ -2,7 +2,7 @@
 //! status (ok, warn, fail or skip), a message and, when something can be
 //! done, a hint. Only a failed check fails doctor; a missing toolchain for
 //! one platform is a warning, since the other platform may be all a user
-//! drives. The checks of a device driver the run's `MOBILE_AGENT_DRIVERS`
+//! drives. The checks of a device driver the run's `MOBIPILOT_DRIVERS`
 //! leaves out ask the host nothing and are skipped as not consulted, so a
 //! run that names the Simulator's driver alone runs no adb. The physical
 //! iPhone driver registers only when the variable names `ios`, so its
@@ -39,10 +39,10 @@ const GRPC_OFFSET: u16 = 3000;
 
 /// The variable that names the device drivers a daemon registers; a daemon
 /// the CLI starts inherits it.
-const DRIVERS: &str = "MOBILE_AGENT_DRIVERS";
+const DRIVERS: &str = "MOBIPILOT_DRIVERS";
 
 /// The variable that names the team the iPhone runner is signed for.
-const TEAM: &str = "MOBILE_AGENT_IOS_TEAM";
+const TEAM: &str = "MOBIPILOT_IOS_TEAM";
 
 /// A device driver as [`DRIVERS`] names it.
 struct DeviceDriver {
@@ -316,7 +316,7 @@ pub fn run_checks(probe: &dyn Probe) -> Report {
 }
 
 /// Why the checks of `driver` are not consulted: the run's
-/// `MOBILE_AGENT_DRIVERS` leaves it out. The variable is read as the daemon
+/// `MOBIPILOT_DRIVERS` leaves it out. The variable is read as the daemon
 /// reads it, comma-separated names in any case or `none`; unset or blank,
 /// it leaves out only a driver that registers when named.
 fn left_out(probe: &dyn Probe, driver: &DeviceDriver) -> Option<String> {
@@ -364,7 +364,7 @@ fn daemon_check(daemon: &Result<Value, String>) -> Check {
             "daemon",
             Status::Fail,
             error.clone(),
-            "see daemon.log in the socket directory, or run mobile-agent status",
+            "see daemon.log in the socket directory, or run mobipilot status",
         ),
     }
 }
@@ -382,7 +382,7 @@ fn drivers_check(daemon: &Result<Value, String>) -> Check {
             "drivers",
             Status::Warn,
             "no device driver is registered in this build",
-            "set MOBILE_AGENT_FAKE_TARGETS=android to try the commands on a fake target",
+            "set MOBIPILOT_FAKE_TARGETS=android to try the commands on a fake target",
         );
     }
     check("drivers", Status::Ok, drivers.join(", "))
@@ -489,9 +489,9 @@ const NEEDS_MACOS: &str = "physical iPhones need macOS";
 
 /// The step that gives the runner a signing identity: the team's
 /// development certificate and the team's identifier in the environment.
-const SIGNING_STEP: &str = "create the team's Apple Development certificate in Xcode (Settings > Accounts, Manage Certificates), then export MOBILE_AGENT_IOS_TEAM with the team's identifier";
+const SIGNING_STEP: &str = "create the team's Apple Development certificate in Xcode (Settings > Accounts, Manage Certificates), then export MOBIPILOT_IOS_TEAM with the team's identifier";
 
-/// Whether this Mac can sign the iPhone runner: `MOBILE_AGENT_IOS_TEAM` set
+/// Whether this Mac can sign the iPhone runner: `MOBIPILOT_IOS_TEAM` set
 /// and a valid Apple Development identity in the keychain. Neither the team
 /// nor the identity is named; which team an identity belongs to each
 /// phone's readiness tells (`no_signing_identity`).
@@ -548,7 +548,7 @@ fn signing_check(probe: &dyn Probe) -> Check {
 }
 
 /// How the runner bundle is built and reaches a phone.
-const RUNNER_STEP: &str = "build it with just agent-ios-build (agent-ios/build.sh, with MOBILE_AGENT_IOS_TEAM set); an attach installs it on a phone whose runner is missing or of another version";
+const RUNNER_STEP: &str = "build it with just agent-ios-build (agent-ios/build.sh, with MOBIPILOT_IOS_TEAM set); an attach installs it on a phone whose runner is missing or of another version";
 
 /// Whether the runner bundle the daemon installs (its `iosRunner`) is
 /// built, and of the version the daemon expects.
@@ -796,7 +796,7 @@ fn emulator_check(probe: &dyn Probe, adb: Option<&Path>, daemon: &Result<Value, 
             NAME,
             Status::Warn,
             "off in the daemon: taps, swipes and frames on every emulator go through the agent, as on a device, with no frame stream",
-            "to use the gRPC controller again, drop --emulator-controller off, MOBILE_AGENT_EMULATOR_CONTROLLER=off or emulatorController from the config, then restart the daemon with mobile-agent shutdown",
+            "to use the gRPC controller again, drop --emulator-controller off, MOBIPILOT_EMULATOR_CONTROLLER=off or emulatorController from the config, then restart the daemon with mobipilot shutdown",
         );
     }
     let Some(adb) = adb else {
