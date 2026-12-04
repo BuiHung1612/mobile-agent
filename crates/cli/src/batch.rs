@@ -150,10 +150,25 @@ fn entries(args: &BatchArgs) -> Result<Vec<Entry>, Failure> {
             .collect());
     }
     let mut input = String::new();
-    std::io::stdin()
-        .read_to_string(&mut input)
-        .map_err(|e| Failure::new(INVALID_ARGUMENT, format!("cannot read standard input: {e}")))?;
-    let commands: Vec<Vec<String>> = serde_json::from_str(&input).map_err(|e| {
+    if let Some(path) = &args.file {
+        input = std::fs::read_to_string(path).map_err(|e| {
+            Failure::new(
+                INVALID_ARGUMENT,
+                format!("cannot read batch file {}: {e}", path.display()),
+            )
+        })?;
+    } else {
+        std::io::stdin().read_to_string(&mut input).map_err(|e| {
+            Failure::new(INVALID_ARGUMENT, format!("cannot read standard input: {e}"))
+        })?;
+    }
+    #[derive(serde::Deserialize)]
+    #[serde(untagged)]
+    enum Commands {
+        Argv(Vec<Vec<String>>),
+        Lines(Vec<String>),
+    }
+    let commands: Commands = serde_json::from_str(&input).map_err(|e| {
         Failure::new(
             INVALID_ARGUMENT,
             format!(
@@ -161,6 +176,13 @@ fn entries(args: &BatchArgs) -> Result<Vec<Entry>, Failure> {
             ),
         )
     })?;
+    let commands = match commands {
+        Commands::Argv(commands) => commands,
+        Commands::Lines(lines) => lines
+            .iter()
+            .map(|line| split(line).map_err(|e| Failure::new(INVALID_ARGUMENT, e)))
+            .collect::<Result<_, _>>()?,
+    };
     Ok(commands
         .into_iter()
         .map(|argv| Entry {

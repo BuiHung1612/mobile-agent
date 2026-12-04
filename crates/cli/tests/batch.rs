@@ -32,6 +32,39 @@ fn duration_aliases_work_inside_a_batch() {
 }
 
 #[test]
+fn batch_files_accept_argv_arrays_and_command_strings_without_shell_expansion() {
+    let env = TestEnv::start("android");
+    let path = env.path().join("commands.json");
+    for input in [
+        r#"[["wait", "1"], ["snapshot", "-i"]]"#,
+        r#"["wait 1", "snapshot -i"]"#,
+    ] {
+        std::fs::write(&path, input).unwrap();
+        let results = env
+            .cli(&["--json", "batch", "--file", path.to_str().unwrap()])
+            .ok()
+            .json();
+        assert_eq!(results.as_array().unwrap().len(), 2);
+        assert!(
+            results
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|r| r["success"] == true)
+        );
+    }
+    std::fs::write(&path, r#"["fill 'unclosed"]"#).unwrap();
+    assert!(
+        env.cli(&["--json", "batch", "--file", path.to_str().unwrap()])
+            .failed()
+            .json()["error"]
+            .as_str()
+            .unwrap()
+            .contains("unclosed")
+    );
+}
+
+#[test]
 fn a_bailing_batch_stops_after_the_failing_second_command() {
     let env = TestEnv::start("android");
     let run = env

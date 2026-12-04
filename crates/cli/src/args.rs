@@ -710,6 +710,9 @@ pub struct DiffSnapshotArgs {
 
 #[derive(Args, Debug)]
 pub struct BatchArgs {
+    /// Read a JSON array of argv arrays or command strings from a file
+    #[arg(long, value_name = "PATH", conflicts_with = "commands")]
+    pub file: Option<PathBuf>,
     /// Stop at the first command that fails
     #[arg(long)]
     pub bail: bool,
