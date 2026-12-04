@@ -166,13 +166,16 @@ fn the_target_s_selection_is_read_as_before() {
                 json!({"action": "devices", "platform": "windows"}),
                 windows(),
             ),
-            // Neither status, set_timeout nor cancel selects a target.
+            // Status and set_timeout do not select a target.
             (json!({"action": "status", "platform": "windows"}), Done),
             (
                 json!({"action": "set_timeout", "ms": 5000, "platform": "windows"}),
                 Done,
             ),
-            (json!({"action": "cancel", "platform": "windows"}), Done),
+            (
+                json!({"action": "cancel", "platform": "windows"}),
+                windows(),
+            ),
             // A platform or device of another type than a string is none, and
             // only true forces.
             (json!({"action": "snapshot", "platform": 5}), Done),

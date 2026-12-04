@@ -103,6 +103,30 @@ fn a_cancel_with_nothing_in_flight_says_so_and_changes_nothing() {
     assert!(started.elapsed() >= Duration::from_millis(300));
 }
 
+#[test]
+fn an_explicit_device_cancel_never_cancels_another_device_in_the_same_session() {
+    let daemon = Daemon::start("android:A,android:B");
+    for device in ["A", "B"] {
+        let opened = daemon.request(json!({"action": "open", "device": device, "app": APP}));
+        assert_eq!(opened["success"], true, "{opened}");
+    }
+    let waiting = in_flight(
+        &daemon,
+        json!({"action": "wait", "device": "B", "ms": 8000}),
+    );
+    std::thread::sleep(Duration::from_millis(300));
+    let other = daemon.request(json!({"action": "cancel", "device": "A"}));
+    assert_eq!(other["success"], true, "{other}");
+    assert_eq!(other["data"]["cancelled"], false, "{other}");
+    assert!(!waiting.is_finished());
+    let missing = daemon.request(json!({"action": "cancel", "device": "missing"}));
+    assert_eq!(missing["code"], "target_not_found", "{missing}");
+    assert!(!waiting.is_finished());
+    let cancelled = daemon.request(json!({"action": "cancel", "device": "B"}));
+    assert_eq!(cancelled["data"]["target"], "B", "{cancelled}");
+    assert_eq!(waiting.join().unwrap().0["code"], "cancelled");
+}
+
 /// A cancel that comes while the tap's input is held, as a Simulator holds
 /// the first input until its input session is active, lets the tap go in:
 /// the click completes, its watch cut short with a warning, and the screen

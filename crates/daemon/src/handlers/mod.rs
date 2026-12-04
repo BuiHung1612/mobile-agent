@@ -46,7 +46,7 @@ pub(crate) fn handle(daemon: &Daemon, request: &Request) -> Outcome {
         Command::Status(_) => status(daemon),
         Command::Devices(_) => devices(daemon, request),
         Command::Close(args) => close(daemon, request, args.keep),
-        Command::Cancel(_) => cancel(daemon, &request.session),
+        Command::Cancel(_) => cancel(daemon, request),
         Command::SetTimeout(args) => set_timeout(daemon, &request.session, args),
         Command::Doctor(_) => doctor(daemon),
         Command::Open(args) => run(daemon, request, args, open),
@@ -323,12 +323,19 @@ const CANCEL_WAIT: Duration = Duration::from_secs(5);
 /// waits for them to be over, up to [`CANCEL_WAIT`] (design D7 of
 /// mcp-server). The reply names the first by target id; one that was not
 /// over by then, held in a device call, is named in a warning.
-fn cancel(daemon: &Daemon, session: &str) -> Outcome {
+fn cancel(daemon: &Daemon, request: &Request) -> Outcome {
+    let session = request.session.as_str();
     let held: Vec<(String, Arc<InFlight>)> = {
-        let registry = daemon.registry();
+        let mut registry = daemon.registry();
+        let selected = if request.device.is_some() || request.platform.is_some() {
+            Some(registry.resolve(session, &selection(request)?)?.id)
+        } else {
+            None
+        };
         registry
             .held_by(session)
             .into_iter()
+            .filter(|target| selected.as_ref().is_none_or(|id| id == target))
             .filter_map(|target| registry.in_flight(&target).map(|flight| (target, flight)))
             .collect()
     };
