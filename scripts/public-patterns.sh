@@ -107,7 +107,7 @@ public_term_exempt() {
       $owner =~ s/\r?\n\z//;
       next if $owner eq "" || $owner =~ /^#/;
       $owner = lc $owner;
-      $text =~ s{(?<![a-z0-9-])\Q$owner\E/mobipilot(?![a-z0-9_-])}{}g;
+      $text =~ s{(?<![a-z0-9-])\Q$owner\E/(?:mobile-agent|mobipilot)(?![a-z0-9_-])}{}g;
     }
     exit(index($text, $term) < 0 ? 0 : 1);
   ' -- "$2" "$3" "$4"
