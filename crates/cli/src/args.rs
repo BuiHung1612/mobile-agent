@@ -44,7 +44,7 @@ pub struct Global {
     #[arg(long, global = true, help_heading = "Global Options", env = "MOBIPILOT_JSON", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub json: bool,
 
-    /// Session whose target claims and refs the command uses [default: default]
+    /// Session for claims and refs [default: device:<ID> with --device, else default]
     #[arg(
         long,
         global = true,
@@ -275,10 +275,17 @@ Examples:
     Press(PressArgs),
 
     /// Inspect or dismiss the on-screen keyboard without submitting a form
+    #[command(after_help = "Examples:\n  mobipilot keyboard status\n  mobipilot keyboard hide")]
     Keyboard(KeyboardArgs),
     /// Click an explicitly named system-alert button; refuses when no system alert is present
+    #[command(
+        after_help = "Examples:\n  mobipilot alert accept 'Allow While Using App'\n  mobipilot alert dismiss 'Don’t Allow'"
+    )]
     Alert(AlertArgs),
     /// Grant/reset one app's iOS Simulator privacy permissions (may terminate the app)
+    #[command(
+        after_help = "Examples:\n  mobipilot --device UDID permission grant photos com.example.app\n  mobipilot --device UDID permission reset photos com.example.app"
+    )]
     Permission(PermissionArgs),
 
     /// Swipe the finger in a direction from the screen's center, or between two points
@@ -668,7 +675,7 @@ pub struct WaitArgs {
     /// Wait for this many milliseconds (also: wait MS or sleep MS)
     #[arg(long, value_name = "MS", conflicts_with_all = ["target", "text", "settle", "change", "state", "gone"])]
     pub ms: Option<u64>,
-    /// Wait for an element whose name or value contains this text
+    /// Wait for this text; repeat --text for success OR error (visible/enabled only)
     #[arg(long, conflicts_with = "target")]
     pub text: Vec<String>,
     /// What to wait for: visible (the default), hidden or enabled on screen, attached or detached in the tree, in view or not

@@ -5,7 +5,10 @@ mod support;
 
 use support::TestEnv;
 
-const COMMANDS: [&str; 22] = [
+const COMMANDS: [&str; 25] = [
+    "keyboard",
+    "alert",
+    "permission",
     "devices",
     "open",
     "link",
