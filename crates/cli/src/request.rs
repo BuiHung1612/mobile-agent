@@ -198,12 +198,12 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
                 timeout: wait.timeout.into(),
                 ..wire::Wait::default()
             };
-            if wait.settle {
+            if wait.settle || wait.stable {
                 args.settle = true;
                 if let Some(quiet) = wait.quiet {
                     args.quiet = quiet.into();
                 }
-                args.tree_only = wait.tree_only || settle_tree_only();
+                args.tree_only = wait.stable || wait.tree_only || settle_tree_only();
             } else if wait.change {
                 args.change = true;
                 args.frames = wait.frames;
@@ -220,6 +220,9 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
                 return Err(invalid(
                     "wait takes an element, a number of milliseconds, --text, --settle or --change",
                 ));
+            }
+            if wait.quiet.is_some() && !(wait.settle || wait.stable) {
+                return Err(invalid("--quiet requires --settle or --stable"));
             }
             if let Some(state) = &wait.state {
                 args.state = state.clone();
@@ -404,5 +407,16 @@ mod tests {
         assert!(
             Cli::try_parse_from(["mobipilot", "wait", "--ms", "1", "--text", "Ready"]).is_err()
         );
+    }
+
+    #[test]
+    fn stable_wait_ignores_frames_and_keeps_the_quiet_bound() {
+        let cli = Cli::try_parse_from(["mobipilot", "wait", "--stable", "--quiet", "75"]).unwrap();
+        let value = serde_json::to_value(build(&cli.command, Path::new("/work")).unwrap()).unwrap();
+        assert_eq!(value["settle"], true);
+        assert_eq!(value["treeOnly"], true);
+        assert_eq!(value["quiet"], 75);
+        let cli = Cli::try_parse_from(["mobipilot", "wait", "--quiet", "75"]).unwrap();
+        assert!(build(&cli.command, Path::new("/work")).is_err());
     }
 }

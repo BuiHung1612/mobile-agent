@@ -621,8 +621,11 @@ pub struct WaitArgs {
     /// Wait until neither the tree nor the frames change for the quiet window
     #[arg(long, conflicts_with_all = ["target", "text"])]
     pub settle: bool,
+    /// Wait for the accessibility tree alone to become stable (ignores frame animation)
+    #[arg(long, conflicts_with_all = ["target", "text", "ms", "change", "settle"])]
+    pub stable: bool,
     /// The quiet window of --settle, in ms [default: 200]
-    #[arg(long, value_name = "MS", requires = "settle")]
+    #[arg(long, value_name = "MS")]
     pub quiet: Option<u64>,
     /// Settle on tree changes alone, ignoring frames (for video); MOBIPILOT_SETTLE_TREE_ONLY=1 does it for every settle, an action's included
     #[arg(long, requires = "settle")]
