@@ -3487,17 +3487,21 @@ mod tests {
     #[test]
     fn a_fill_takes_text_that_shows_after_the_first_read_as_its_frame_arrives() {
         let latency = Duration::from_millis(60);
-        let mut target = login_on("ios", Typing::Whole, latency);
+        let driver = FakeDriver::parse("ios")
+            .unwrap()
+            .with_typing(Typing::Whole)
+            .with_latency(latency);
+        let (mut target, sent) = recorded(&driver, FIXTURE, &[]);
         let success = fill_in(&mut target, "#login-username", "agent").unwrap();
         let data = &success.data;
         assert_eq!(data["method"], "direct", "{data}");
         assert_eq!(data["verified"], "text", "{data}");
         assert!(
-            data["readBackMs"]
-                .as_f64()
-                .is_some_and(|ms| (60.0..120.0).contains(&ms)),
+            data["readBackMs"].as_f64().is_some_and(|ms| ms < 120.0),
             "{data}"
         );
+        // Fake latency starts at dispatch; readBackMs starts after its acknowledgement.
+        assert!(text_times(&sent).last().unwrap().elapsed() >= latency);
         assert_eq!(held(&mut target, "#login-username"), "agent");
     }
 
