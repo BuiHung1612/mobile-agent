@@ -13,6 +13,8 @@ use crate::verdict::Verdict;
 /// The elements a wait looks for: every field present must match.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selector {
+    /// Explicit one-based occurrence in document order, without whole-text preference.
+    pub ordinal: Option<usize>,
     /// Text the element's name or value contains, or is when `exact`.
     pub text: Option<String>,
     /// Whether `text` is the element's whole name or value, as the CLI's
@@ -60,6 +62,9 @@ impl fmt::Display for Selector {
     /// Such as `text "Welcome"`, `button with id login-submit` or `@e4`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut parts = Vec::new();
+        if let Some(index) = self.ordinal {
+            parts.push(format!("occurrence {index}"));
+        }
         if let Some(identifier) = &self.identifier {
             parts.push(format!("id {identifier}"));
         }

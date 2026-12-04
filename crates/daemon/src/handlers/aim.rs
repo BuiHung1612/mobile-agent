@@ -102,6 +102,41 @@ impl Aim {
         if trimmed.starts_with('@') || trimmed.starts_with("ref=") {
             return Err(invalid("a ref"));
         }
+        let indexed = trimmed
+            .strip_prefix("nth=")
+            .and_then(|rest| rest.split_once(' '));
+        let shorthand = trimmed
+            .strip_prefix("text=")
+            .filter(|s| !s.starts_with('='))
+            .and_then(|text| text.rsplit_once('#'))
+            .filter(|(_, index)| !index.is_empty() && index.chars().all(|c| c.is_ascii_digit()));
+        if indexed.is_some() || shorthand.is_some() {
+            let (index, base) = match indexed {
+                Some((index, base)) => (index, base.to_owned()),
+                None => {
+                    let (text, index) = shorthand.unwrap();
+                    (index, format!("text={text}"))
+                }
+            };
+            let index = index
+                .parse::<usize>()
+                .ok()
+                .filter(|i| *i > 0)
+                .ok_or_else(|| invalid("a positive one-based occurrence"))?;
+            if base.trim().starts_with("nth=") {
+                return Err(invalid("a single occurrence index"));
+            }
+            let mut selector = match Aim::parse(&base)? {
+                Aim::Select(s) => s,
+                Aim::Exact(text) => exact(&text),
+                Aim::Ref(_) => return Err(invalid("an indexed selector, not a ref")),
+            };
+            if selector.ordinal.is_some() {
+                return Err(invalid("a single occurrence index"));
+            }
+            selector.ordinal = Some(index);
+            return Ok(Aim::Select(selector));
+        }
         if let Some(id) = trimmed
             .strip_prefix('#')
             .or_else(|| trimmed.strip_prefix("id="))
@@ -489,6 +524,9 @@ fn unambiguous(
     selector: &Selector,
     chosen: &Element,
 ) -> Result<(), Failure> {
+    if selector.ordinal.is_some() {
+        return Ok(());
+    }
     let by_text = selector.text.is_some() && !selector.exact && selector.identifier.is_none();
     if selector.reference.is_some() || !(by_text || selector.identifier.is_some()) {
         return Ok(());

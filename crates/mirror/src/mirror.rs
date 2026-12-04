@@ -1638,6 +1638,7 @@ impl Mirror {
         // the first match out of sight, whole before containing.
         let mut containing = None;
         let mut out_of_sight: Option<(bool, Element)> = None;
+        let mut occurrence = 0;
         for (w, window) in self.replica.windows.iter().enumerate() {
             for (i, node) in window.nodes.iter().enumerate() {
                 let facts = &view.windows[w][i];
@@ -1666,6 +1667,16 @@ impl Mirror {
                     facts.role,
                     reference,
                 ) {
+                    if let Some(index) = selector.ordinal {
+                        if !facts.bears_ref || facts.absorbed {
+                            continue;
+                        }
+                        occurrence += 1;
+                        if occurrence == index {
+                            return Some(element(window, node, facts, reference));
+                        }
+                        continue;
+                    }
                     let whole = selector.whole(&facts.name, facts.value.as_deref());
                     if shown && whole {
                         return Some(element(window, node, facts, reference));
