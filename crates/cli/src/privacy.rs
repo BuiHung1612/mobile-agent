@@ -29,7 +29,7 @@ fn arguments<'a>(
 ) -> Result<Vec<&'a str>, Failure> {
     let device = device.filter(|id| id.len() == 36 && id.chars().enumerate().all(|(i,c)| if [8,13,18,23].contains(&i) { c == '-' } else { c.is_ascii_hexdigit() }))
         .ok_or_else(|| Failure::new(INVALID_ARGUMENT, "permission requires --device with an explicit iOS Simulator UDID; 'booted' and device names are not accepted"))?;
-    if platform.is_some_and(|p| p != "ios") || !cfg!(target_os = "macos") {
+    if platform.is_some_and(|p| !p.eq_ignore_ascii_case("ios")) || !cfg!(target_os = "macos") {
         return Err(Failure::new(
             INVALID_ARGUMENT,
             "permission supports iOS Simulators on macOS only",
@@ -47,6 +47,7 @@ fn arguments<'a>(
         ));
     }
     if args.app.is_empty()
+        || args.app.starts_with('-')
         || !args
             .app
             .bytes()
@@ -123,7 +124,10 @@ mod tests {
             ]
         );
         assert!(arguments(&args, Some("booted"), None).is_err());
+        assert!(arguments(&args, Some(DEVICE), Some("iOS")).is_ok());
         assert!(arguments(&args, Some(DEVICE), Some("android")).is_err());
+        args.app = "--help".into();
+        assert!(arguments(&args, Some(DEVICE), None).is_err());
         args.app = "dev.example; echo secret".into();
         assert!(arguments(&args, Some(DEVICE), None).is_err());
         args.app = "dev.example.app".into();
