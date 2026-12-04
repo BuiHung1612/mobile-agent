@@ -221,12 +221,12 @@ mod tests {
         assert_eq!(result.is_error, Some(true));
         assert_eq!(
             text(&result),
-            "✗ stale_ref: e2 is stale: the screen changed. Take a new snapshot"
+            "✗ stale_ref: e2 is stale: the screen changed. Take a new snapshot\nNext: Take snapshot -i and use its current ref or a stable #id; do not reuse the old ref."
         );
         failed.warning = Some("a cancel ended the watch".into());
         assert_eq!(
             text(&of("click", &failed)),
-            "✗ stale_ref: e2 is stale: the screen changed. Take a new snapshot\n⚠ a cancel ended the watch"
+            "✗ stale_ref: e2 is stale: the screen changed. Take a new snapshot\nNext: Take snapshot -i and use its current ref or a stable #id; do not reuse the old ref.\n⚠ a cancel ended the watch"
         );
     }
 }

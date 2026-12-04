@@ -509,7 +509,7 @@ fn a_failure_is_an_execution_error_naming_its_code_and_what_to_do() {
         assert!(is_error(&refused), "{era}: {refused}");
         assert_eq!(
             text(&refused),
-            "✗ invalid_argument: \"amount\" must be a number, not \"a lot\"",
+            "✗ invalid_argument: \"amount\" must be a number, not \"a lot\"\nNext: Run help <command> and check required arguments, units and quoting.",
             "{era}"
         );
         client.close();
