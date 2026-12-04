@@ -549,6 +549,14 @@ impl Default for Screenshot {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 pub struct Click {
+    /// Interpret x/y in the session's last screenshot pixels, not device points.
+    #[serde(
+        default,
+        deserialize_with = "param::flag",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub pixels: bool,
     /// The element: a ref such as `@e3`, or a selector (`#id`, `text=...`,
     /// `text==...`, `role=...`); not given when `x` and `y` give a point.
     #[serde(

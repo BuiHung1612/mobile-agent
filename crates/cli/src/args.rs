@@ -527,8 +527,14 @@ const SELECTOR_TIMEOUT: &str = "Longest wait for a selector's element, in ms [de
 #[derive(Args, Debug)]
 pub struct ClickArgs {
     /// A ref (@e3, ref=e3, e3), a selector (#id, text=..., text==..., role=...) or x and y in device points
-    #[arg(required = true, num_args = 1..=2, value_name = "TARGET")]
+    #[arg(required_unless_present_any = ["points", "pixels"], num_args = 1..=2, value_name = "TARGET")]
     pub target: Vec<String>,
+    /// Tap X,Y in device points
+    #[arg(long, value_name = "X,Y", conflicts_with_all = ["target", "pixels"], allow_hyphen_values = true)]
+    pub points: Option<String>,
+    /// Tap X,Y in this session's last screenshot pixels; take a screenshot first
+    #[arg(long, value_name = "X,Y", conflicts_with_all = ["target", "points"], allow_hyphen_values = true)]
+    pub pixels: Option<String>,
     /// Hold that long, in ms: a long press
     #[arg(long, value_name = "MS")]
     pub hold: Option<u64>,

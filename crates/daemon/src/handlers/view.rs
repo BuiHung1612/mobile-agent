@@ -776,11 +776,7 @@ fn change(target: &mut Attached, call: &Call, args: &::wire::Wait) -> Outcome {
     .warn(warning))
 }
 
-pub(super) fn screenshot(
-    target: &mut Attached,
-    _call: &Call,
-    args: &::wire::Screenshot,
-) -> Outcome {
+pub(super) fn screenshot(target: &mut Attached, call: &Call, args: &::wire::Screenshot) -> Outcome {
     let max_dimension =
         u32::try_from(arg("maxDimension", &args.max_dimension)?).unwrap_or(u32::MAX);
     let quality = u8::try_from(arg("quality", &args.quality)?).unwrap_or(u8::MAX);
@@ -859,6 +855,8 @@ pub(super) fn screenshot(
     // pass a model took a 460x1000 screenshot's pixels for the 402x874
     // points a click takes (real-app-fixes, design D5).
     let points = target.display.size()?;
+    target.session(&call.session).last_screenshot =
+        Some((shot.width, shot.height, points.width, points.height));
     let mut data = json!({
         "path": path.as_ref().map(|path| path.to_string_lossy()),
         "format": shot.format,

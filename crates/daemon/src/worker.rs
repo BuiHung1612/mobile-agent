@@ -143,6 +143,8 @@ impl InFlight {
 /// What one session keeps about one target.
 #[derive(Default)]
 pub(crate) struct SessionOnTarget {
+    /// Last screenshot dimensions and corresponding device-point dimensions.
+    pub last_screenshot: Option<(u32, u32, f64, f64)>,
     /// The last snapshot the session took, the baseline of `diff snapshot`
     /// and of `wait` with `change`.
     pub last: Option<Snapshot>,

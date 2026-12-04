@@ -533,6 +533,19 @@ pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) ->
         arg("y", &args.y)?,
     ) {
         (Some(x), Some(y)) => {
+            let (x, y) = if args.pixels {
+                let (width,height,across,down) = target.session(session).last_screenshot.ok_or_else(|| Failure::new(code::INVALID_ARGUMENT, "--pixels requires a screenshot in this session first; use --points for device-point coordinates"))?;
+                let current = target.display.size()?;
+                if width == 0 || height == 0 || current.width != across || current.height != down {
+                    return Err(Failure::new(
+                        code::INVALID_ARGUMENT,
+                        "screen size changed since the screenshot; take a new screenshot before using --pixels",
+                    ));
+                }
+                (x * across / f64::from(width), y * down / f64::from(height))
+            } else {
+                (x, y)
+            };
             let point = Point::new(x, y);
             on_the_screen(target, point)?;
             (Target::Point(point), None, format!("{x} {y}"), None, None)

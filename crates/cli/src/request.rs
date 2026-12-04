@@ -93,18 +93,37 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
                 timeout: click.timeout.into(),
                 ..wire::Click::default()
             };
-            match click.target.as_slice() {
-                [target] => args.target = Some(target.clone()),
-                [x, y] => {
-                    let (Some(x), Some(y)) = (number(x), number(y)) else {
-                        return Err(invalid(format!(
-                            "click takes one target, or x and y in points; {x:?} {y:?} are not numbers"
-                        )));
-                    };
-                    args.x = Some(x).into();
-                    args.y = Some(y).into();
+            let explicit = click
+                .points
+                .as_ref()
+                .or(click.pixels.as_ref())
+                .map(|pair| {
+                    let (x, y) = pair.split_once(',').ok_or_else(|| {
+                        invalid("coordinates require X,Y, such as --points 120,240")
+                    })?;
+                    let (x, y) = (number(x.trim()), number(y.trim()));
+                    x.zip(y)
+                        .ok_or_else(|| invalid("coordinates must be finite numbers"))
+                })
+                .transpose()?;
+            if let Some((x, y)) = explicit {
+                args.x = Some(x).into();
+                args.y = Some(y).into();
+                args.pixels = click.pixels.is_some();
+            } else {
+                match click.target.as_slice() {
+                    [target] => args.target = Some(target.clone()),
+                    [x, y] => {
+                        let (Some(x), Some(y)) = (number(x), number(y)) else {
+                            return Err(invalid(format!(
+                                "click takes one target, or x and y in points; {x:?} {y:?} are not numbers"
+                            )));
+                        };
+                        args.x = Some(x).into();
+                        args.y = Some(y).into();
+                    }
+                    _ => return Err(invalid("click takes one target, or x and y in points")),
                 }
-                _ => return Err(invalid("click takes one target, or x and y in points")),
             }
             wire::Command::Click(args)
         }
