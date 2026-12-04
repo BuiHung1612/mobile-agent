@@ -1527,7 +1527,7 @@ fn focus_taken(target: &mut Attached, tapped: Instant, field: Option<Ref>) -> bo
 }
 
 /// Gets the field `reference` names, which `given` names, ready for text on
-/// iOS (design D34): a field without the focus, while no keyboard is up, is
+/// iOS (design D34): a field without the focus is
 /// tapped, and the text waits until the replica shows the keyboard's window,
 /// or a keyboard window that draws nothing while the field has the focus, a
 /// hardware keyboard serving it (design D52), or, once a keyboard window
@@ -1535,12 +1535,12 @@ fn focus_taken(target: &mut Attached, tapped: Instant, field: Option<Ref>) -> bo
 /// [`KEYBOARD_WAIT`] from the tap ([`keyboard_within`]). In the production-app smoke test the first keys typed into a
 /// just-focused field were lost in 3 of 8 runs while the Simulator's
 /// keyboard slid in; a paste is Command-V, a key too, so text waits
-/// whichever way it goes in. A field with the focus, or a keyboard up
-/// already, pays nothing. The tap goes where the field is in view, as a
+/// whichever way it goes in. A field with the focus pays nothing.
+/// The tap goes where the field is in view, as a
 /// click's does ([`sight`]).
 fn ready_keyboard(target: &mut Attached, reference: Ref, given: &str) -> Result<(), Failure> {
     let element = target.mirror.resolve(reference)?;
-    if element.focused || keyboard_up(target)? {
+    if element.focused {
         return Ok(());
     }
     let aimed = Target::Ref(reference);
@@ -5775,6 +5775,19 @@ mod tests {
         assert!(taps(&sent).is_empty(), "{:?}", taps(&sent));
         assert_eq!(success.data["retried"], false, "{}", success.data);
         assert_eq!(held(&mut target, "#login-username"), TWENTY);
+    }
+
+    #[test]
+    fn a_fill_switches_focus_even_when_another_field_has_the_keyboard_up() {
+        let (mut target, sent) = sliding("ios", Slide::AtOnce, Typing::Keys);
+        fill_in(&mut target, "#login-username", "agent").unwrap();
+        sent.lock().unwrap().clear();
+        fill_in(&mut target, "#login-password", "example").unwrap();
+        assert!(
+            !taps(&sent).is_empty(),
+            "the requested field must be focused"
+        );
+        assert_eq!(held(&mut target, "#login-username"), "agent");
     }
 
     /// Design D34: the wait is iOS's alone: Android's text set types
