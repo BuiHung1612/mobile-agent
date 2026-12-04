@@ -559,6 +559,9 @@ pub struct FillArgs {
 
 #[derive(Args, Debug)]
 pub struct TypeArgs {
+    /// Verify each character on an unmasked readable field; retry an unchanged prefix once
+    #[arg(long)]
+    pub verify_each: bool,
     /// [TARGET] TEXT: the field as a ref or selector, then the text; without a field, the focused one
     #[arg(required = true, num_args = 1..=2, allow_hyphen_values = true, value_name = "ARGS")]
     pub args: Vec<String>,

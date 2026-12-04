@@ -116,7 +116,7 @@ const REQUESTS: [Expected; 20] = [
     Expected {
         action: "type",
         schema: of::<wire::TypeText>,
-        parameters: &["text", "target", "delay", "timeout"],
+        parameters: &["text", "target", "delay", "timeout", "verifyEach"],
         required: &["text"],
     },
     Expected {

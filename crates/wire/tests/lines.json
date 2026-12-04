@@ -26,6 +26,7 @@
   {"argv": ["type", "hello world"], "line": {"action": "type", "id": "r123456", "session": "default", "text": "hello world"}},
   {"argv": ["type", "--timeout", "1500", "@e2", " smith"], "line": {"action": "type", "id": "r123456", "session": "default", "target": "@e2", "text": " smith", "timeout": 1500}},
   {"argv": ["type", "--delay", "80", "@e2", "123456"], "line": {"action": "type", "id": "r123456", "session": "default", "target": "@e2", "text": "123456", "delay": 80}},
+  {"argv": ["type", "--verify-each", "--delay", "20", "@e2", "123"], "line": {"action": "type", "id": "r123456", "session": "default", "target": "@e2", "text": "123", "delay": 20, "verifyEach": true}},
   {"argv": ["press", "Enter"], "line": {"action": "press", "id": "r123456", "key": "Enter", "session": "default"}},
   {"argv": ["key", "Control+a"], "line": {"action": "press", "id": "r123456", "key": "Control+a", "session": "default"}},
   {"argv": ["swipe", "up"], "line": {"action": "swipe", "direction": "up", "id": "r123456", "session": "default"}},

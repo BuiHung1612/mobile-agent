@@ -144,6 +144,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
                 _ => return Err(invalid("type takes [TARGET] TEXT")),
             };
             wire::Command::Type(wire::TypeText {
+                verify_each: typed.verify_each,
                 text: Some(text),
                 target,
                 delay: typed.delay.into(),

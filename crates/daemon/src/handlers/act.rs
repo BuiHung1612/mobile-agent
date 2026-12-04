@@ -2316,6 +2316,24 @@ pub(super) fn type_text(target: &mut Attached, call: &Call, args: &::wire::TypeT
             .unwrap_or_default(),
         None => Default::default(),
     };
+    if args.verify_each
+        && (read.is_none()
+            || before.1.is_none()
+            || before
+                .1
+                .as_deref()
+                .is_some_and(|v| !v.is_empty() && v.chars().all(|c| "•●*".contains(c))))
+    {
+        return Err(Failure::new(
+            code::INVALID_ARGUMENT,
+            "--verify-each requires a readable unmasked field value before typing; no text was sent; use paced type and inspect the result for hidden OTP boxes",
+        ));
+    }
+    let delay = if args.verify_each && delay.is_zero() {
+        Duration::from_millis(80)
+    } else {
+        delay
+    };
     let entering = Instant::now();
     let mut method = None;
     if delay.is_zero() || text.is_empty() {
@@ -2331,6 +2349,7 @@ pub(super) fn type_text(target: &mut Attached, call: &Call, args: &::wire::TypeT
         }
         method = outcome.method;
     } else {
+        let mut prefix = String::new();
         for (index, character) in text.chars().enumerate() {
             if index > 0 {
                 target.mirror.run_until(Instant::now() + delay)?;
@@ -2347,6 +2366,44 @@ pub(super) fn type_text(target: &mut Attached, call: &Call, args: &::wire::TypeT
                 ));
             }
             method = outcome.method;
+            if args.verify_each {
+                let previous = format!("{}{}", before.1.as_deref().unwrap_or_default(), prefix);
+                prefix.push(character);
+                let field = &read.as_ref().unwrap().0;
+                for attempt in 0..2 {
+                    let checked = read_back(
+                        target,
+                        field,
+                        &prefix,
+                        (Instant::now(), Duration::ZERO, method, Placed::After),
+                        (&before.0, before.1.as_deref()),
+                    )?;
+                    match checked {
+                        ReadBack::Shown { .. } => break,
+                        ReadBack::Other {
+                            held: Some(actual), ..
+                        } if attempt == 0 && actual == previous => {
+                            let retry = target.mirror.act(&Action::Text {
+                                text: character.to_string(),
+                                into: None,
+                                method: TextMethod::KEYS,
+                            })?;
+                            if !retry.accepted {
+                                return Err(rejected("character retry"));
+                            }
+                        }
+                        _ => {
+                            return Err(Failure::new(
+                                TEXT_MISMATCH,
+                                format!(
+                                    "could not verify character {}; stopped before sending later characters; inspect the field before continuing",
+                                    index + 1
+                                ),
+                            ));
+                        }
+                    }
+                }
+            }
         }
     }
     let entered = Instant::now();
@@ -5891,6 +5948,35 @@ mod tests {
             line["target"] = field.into();
         }
         super::super::run_on(target, "default", &request(&line.to_string()))
+    }
+
+    #[test]
+    fn verify_each_checks_prefixes_and_never_sends_later_characters_after_a_drop() {
+        for (typing, succeeds) in [(Typing::Keys, true), (Typing::Max(3), false)] {
+            let (mut target, sent) = sliding("ios", Slide::AtOnce, typing);
+            fill_in(&mut target, "#login-username", "0").unwrap();
+            sent.lock().unwrap().clear();
+            let line = json!({"action":"type", "target":"#login-username", "text":"1234", "verifyEach":true, "delay":1});
+            let result = super::super::run_on(&mut target, "default", &request(&line.to_string()));
+            if succeeds {
+                assert_eq!(result.unwrap().data["verified"], "text");
+                assert_eq!(held(&mut target, "#login-username"), "01234");
+            } else {
+                assert_eq!(result.unwrap_err().code, TEXT_MISMATCH);
+                assert_eq!(held(&mut target, "#login-username"), "012");
+                let typed: Vec<_> = texts(&sent).into_iter().map(|(text, _)| text).collect();
+                assert_eq!(typed, ["1", "2", "3", "3"]);
+            }
+        }
+        let (mut target, sent) = sliding("ios", Slide::AtOnce, Typing::Keys);
+        sent.lock().unwrap().clear();
+        let result = super::super::run_on(
+            &mut target,
+            "default",
+            &request(r#"{"action":"type","text":"1234","verifyEach":true}"#),
+        );
+        assert_eq!(result.unwrap_err().code, code::INVALID_ARGUMENT);
+        assert!(texts(&sent).is_empty());
     }
 
     #[test]
