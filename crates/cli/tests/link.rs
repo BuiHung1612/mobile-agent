@@ -85,10 +85,27 @@ fn a_url_nothing_handles_fails_with_no_handler() {
 #[test]
 fn a_string_that_is_no_url_is_refused_before_the_target_is_touched() {
     let env = TestEnv::start("android");
-    for bad in ["not a url", "orders", "://x", "fixture://a b"] {
+    for bad in ["not a url", "orders", "://x", "fixture://list\n"] {
         let reply = env.cli(&["--json", "link", bad]).failed().json();
         assert_eq!(reply["code"], "invalid_argument", "{bad}: {reply}");
     }
+}
+
+#[test]
+fn link_encodes_spaces_without_changing_existing_escapes_or_query_delimiters() {
+    let env = TestEnv::start("android");
+    let reply = env
+        .cli(&[
+            "--json",
+            "link",
+            "fixture://list?q=Rose Allure%20Set&tag=a+b",
+        ])
+        .ok()
+        .json();
+    assert_eq!(
+        reply["data"]["linked"],
+        "fixture://list?q=Rose%20Allure%20Set&tag=a+b"
+    );
 }
 
 #[test]

@@ -106,7 +106,9 @@ fn interactive() -> ::wire::Snapshot {
 
 pub(super) fn link(target: &mut Attached, call: &Call, args: &::wire::Link) -> Outcome {
     let session = call.session.as_str();
-    let url = needed("link", "url", &args.url)?;
+    let raw = needed("link", "url", &args.url)?;
+    let encoded = raw.replace(' ', "%20");
+    let url = encoded.as_str();
     if !valid_url(url) {
         return Err(Failure::new(
             code::INVALID_ARGUMENT,
