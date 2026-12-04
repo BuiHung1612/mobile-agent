@@ -124,6 +124,9 @@ fn parse(argv: &[String], batch: &Settings) -> Result<(Command, Settings), Failu
     if own("force") {
         settings.force = cli.global.force;
     }
+    if own("trace") {
+        settings.trace = cli.global.trace.clone();
+    }
     Ok((cli.command, settings))
 }
 

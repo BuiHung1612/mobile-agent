@@ -13,6 +13,9 @@ pub(crate) fn append(
     elapsed: Duration,
     reply: &Reply,
 ) -> io::Result<()> {
+    let text_action = matches!(action, "fill" | "type");
+    let verified = reply.data["verified"] == true
+        || matches!(reply.data["verified"].as_str(), Some("text" | "length"));
     let record = serde_json::json!({
         "ts_ms": SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis(),
         "command": action,
@@ -21,7 +24,9 @@ pub(crate) fn append(
         "elapsed_ms": elapsed.as_secs_f64() * 1000.0,
         "success": reply.success,
         "code": reply.code,
-        "finding": if reply.success { "ok" } else { "request_failed" },
+        "has_warning": reply.warning.is_some(),
+        "verified": text_action.then_some(verified),
+        "finding": if !reply.success { "request_failed" } else if text_action && !verified { "text_unverified" } else if reply.warning.is_some() { "warning_present" } else { "ok" },
     });
     let mut options = OpenOptions::new();
     options.create(true).append(true);
@@ -31,5 +36,5 @@ pub(crate) fn append(
         options.mode(0o600);
     }
     let mut file = options.open(path)?;
-    writeln!(file, "{record}")
+    file.write_all(format!("{record}\n").as_bytes())
 }

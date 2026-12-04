@@ -2,6 +2,31 @@ mod support;
 use support::{APP, TestEnv};
 
 #[test]
+fn concurrent_trace_writers_append_complete_json_records() {
+    let env = TestEnv::start("android");
+    let path = env.path().join("parallel.jsonl");
+    let mut children = Vec::new();
+    for _ in 0..8 {
+        children.push(
+            env.command(&["--trace", path.to_str().unwrap(), "status"])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .unwrap(),
+        );
+    }
+    for mut child in children {
+        assert!(child.wait().unwrap().success());
+    }
+    let text = std::fs::read_to_string(path).unwrap();
+    let records: Vec<serde_json::Value> = text
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(records.len(), 8);
+}
+
+#[test]
 fn tracing_appends_outcomes_but_never_input_values_or_screen_contents() {
     let env = TestEnv::start("android");
     env.cli(&["open", APP]).ok();
