@@ -132,6 +132,19 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
         Command::Press(press) => wire::Command::Press(wire::Press {
             key: press.key.clone(),
         }),
+        Command::Alert(alert) => {
+            let label = match &alert.action {
+                crate::args::AlertAction::Accept { label }
+                | crate::args::AlertAction::Dismiss { label } => label,
+            };
+            if label.trim().is_empty() {
+                return Err(invalid("alert requires an explicit nonempty button label"));
+            }
+            wire::Command::Click(wire::Click {
+                target: Some(format!("alert={label}")),
+                ..wire::Click::default()
+            })
+        }
         Command::Keyboard(keyboard) => match keyboard.action {
             crate::args::KeyboardAction::Status => wire::Command::Get(wire::Get {
                 what: "keyboard".into(),

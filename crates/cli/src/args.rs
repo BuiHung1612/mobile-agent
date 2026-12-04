@@ -273,6 +273,8 @@ Examples:
 
     /// Inspect or dismiss the on-screen keyboard without submitting a form
     Keyboard(KeyboardArgs),
+    /// Click an explicitly named system-alert button; refuses when no system alert is present
+    Alert(AlertArgs),
 
     /// Swipe the finger in a direction from the screen's center, or between two points
     #[command(after_help = "\
@@ -574,6 +576,18 @@ pub enum KeyboardAction {
     Status,
     #[command(alias = "dismiss")]
     Hide,
+}
+
+#[derive(Args, Debug)]
+pub struct AlertArgs {
+    #[command(subcommand)]
+    pub action: AlertAction,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AlertAction {
+    Accept { label: String },
+    Dismiss { label: String },
 }
 
 #[derive(Args, Debug)]

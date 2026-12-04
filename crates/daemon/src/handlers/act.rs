@@ -528,25 +528,40 @@ fn switch_control(target: &mut Attached, element: &Element) -> Result<Option<Ele
 pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) -> Outcome {
     let session = call.session.as_str();
     let hold = arg("hold", &args.hold)?.map(Duration::from_millis);
-    let (mut aimed, reference, clicked, found, resolved) =
-        match (arg("x", &args.x)?, arg("y", &args.y)?) {
-            (Some(x), Some(y)) => {
-                let point = Point::new(x, y);
-                on_the_screen(target, point)?;
-                (Target::Point(point), None, format!("{x} {y}"), None, None)
-            }
-            _ => {
-                let given = needed(
-                    "click",
-                    "target",
-                    args.target.as_deref().unwrap_or_default(),
-                )?;
-                let aim = Aim::parse(given)?;
-                let (aimed, reference, found, resolved) =
-                    aim::action_target(target, session, &aim, timeout(&args.timeout, call)?)?;
-                (aimed, reference, given.to_owned(), found, resolved)
-            }
-        };
+    let (mut aimed, reference, clicked, found, resolved) = match (
+        arg("x", &args.x)?,
+        arg("y", &args.y)?,
+    ) {
+        (Some(x), Some(y)) => {
+            let point = Point::new(x, y);
+            on_the_screen(target, point)?;
+            (Target::Point(point), None, format!("{x} {y}"), None, None)
+        }
+        _ => {
+            let given = needed(
+                "click",
+                "target",
+                args.target.as_deref().unwrap_or_default(),
+            )?;
+            let selected;
+            let aim = if let Some(label) = given.strip_prefix("alert=") {
+                target.catch_up()?;
+                if target.mirror.system_dialog().is_none() {
+                    return Err(Failure::new(
+                        "no_system_alert",
+                        "no system alert is visible; take snapshot -i before choosing a button; nothing was tapped",
+                    ));
+                }
+                selected = format!("role=button text=={label}");
+                Aim::parse(&selected)?
+            } else {
+                Aim::parse(given)?
+            };
+            let (aimed, reference, found, resolved) =
+                aim::action_target(target, session, &aim, timeout(&args.timeout, call)?)?;
+            (aimed, reference, given.to_owned(), found, resolved)
+        }
+    };
     // The replica first takes in what arrived before the tap, so nothing
     // the tap did not cause is counted as its effect.
     target.mirror.pump()?;
