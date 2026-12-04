@@ -355,7 +355,6 @@ fn each_checkout_fetches_the_head_alone_unless_its_job_reads_history() {
         (".github/workflows/ci.yml", "audit", "1"),
         (".github/workflows/ci.yml", "linux", "1"),
         (".github/workflows/ci.yml", "macos-26", "1"),
-        (".github/workflows/ci.yml", "macos-27", "1"),
         (".github/workflows/benchmarks.yml", "resolve", "0"),
         (".github/workflows/benchmarks.yml", "micro-linux", "0"),
         (".github/workflows/benchmarks.yml", "micro-macos", "0"),
