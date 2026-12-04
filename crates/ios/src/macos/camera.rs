@@ -579,11 +579,11 @@ mod tests {
     fn a_device_whose_id_holds_the_udid_is_the_phone_however_the_udid_is_written() {
         let found = [
             device("AAAA-1111", "Other"),
-            device("00008110-001A2B3C4D5E801E", "Pixel"),
+            device("SIM-UDID-001A2B3C", "Pixel"),
         ];
-        assert_eq!(choose(&found, "00008110-001a2b3c4d5e801e", None), Ok(1));
+        assert_eq!(choose(&found, "sim-udid-001a2b3c", None), Ok(1));
         // Another phone's UDID matches neither, and two screens are listed.
-        assert!(choose(&found, "00008110-FFFFFFFFFFFFFFFF", None).is_err());
+        assert!(choose(&found, "SIM-UDID-FFFFFFFF", None).is_err());
     }
 
     #[test]
