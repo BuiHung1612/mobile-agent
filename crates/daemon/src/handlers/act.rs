@@ -546,13 +546,13 @@ fn switch_control(target: &mut Attached, element: &Element) -> Result<Option<Ele
 pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) -> Outcome {
     let session = call.session.as_str();
     let hold = arg("hold", &args.hold)?.map(Duration::from_millis);
-    if let Some(text) = args.expect_transient.as_deref() {
-        if text.is_empty() || target.mirror.text_visible(text)? {
-            return Err(Failure::new(
-                code::INVALID_ARGUMENT,
-                "--expect-transient needs nonempty text absent before the tap; nothing was tapped",
-            ));
-        }
+    if let Some(text) = args.expect_transient.as_deref()
+        && (text.is_empty() || target.mirror.text_visible(text)?)
+    {
+        return Err(Failure::new(
+            code::INVALID_ARGUMENT,
+            "--expect-transient needs nonempty text absent before the tap; nothing was tapped",
+        ));
     }
     let (mut aimed, reference, clicked, found, resolved) = match (
         arg("x", &args.x)?,

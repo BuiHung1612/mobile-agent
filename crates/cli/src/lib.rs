@@ -261,23 +261,23 @@ pub(crate) fn execute(command: &args::Command, settings: &Settings, cwd: &Path) 
     });
     let strict = matches!(command, args::Command::Wait(wait) if wait.strict);
     let mut reply = if strict { strictly(reply) } else { reply };
-    if let Some(path) = &settings.trace {
-        if let Err(error) = trace::append(
+    if let Some(path) = &settings.trace
+        && let Err(error) = trace::append(
             &cwd.join(path),
             &action,
             settings,
             started.elapsed(),
             &reply,
-        ) {
-            let note = format!(
-                "trace append failed: {error}; the command already ran, do not retry it merely to recover the trace"
-            );
-            reply.warning = Some(
-                reply
-                    .warning
-                    .map_or_else(|| note.clone(), |w| format!("{w}; {note}")),
-            );
-        }
+        )
+    {
+        let note = format!(
+            "trace append failed: {error}; the command already ran, do not retry it merely to recover the trace"
+        );
+        reply.warning = Some(
+            reply
+                .warning
+                .map_or_else(|| note.clone(), |w| format!("{w}; {note}")),
+        );
     }
     (action, reply)
 }
