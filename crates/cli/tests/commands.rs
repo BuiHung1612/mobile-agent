@@ -255,7 +255,7 @@ fn the_lines_name_what_the_screen_holds() {
     assert_eq!(none.stdout, "no value\n");
     let shot = env.cli(&["screenshot", "shot.jpg"]).ok().stdout;
     assert!(
-        shot.ends_with(" (447x1000 of a 408x912-point screen)\n"),
+        shot.ends_with(" (447x1000 of a 408x912-point screen; clicks use points, pixel-to-point scale x=0.9128, y=0.9120)\n"),
         "{shot}"
     );
     env.cli(&["open", APP, "--env", "initial_tab=system"]).ok();

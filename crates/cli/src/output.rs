@@ -238,7 +238,9 @@ pub fn sizes(data: &Value) -> Option<String> {
     let (width, height) = (data["width"].as_u64()?, data["height"].as_u64()?);
     let (across, down) = (points("width")?, points("height")?);
     Some(format!(
-        "{width}x{height} of a {across}x{down}-point screen"
+        "{width}x{height} of a {across}x{down}-point screen; clicks use points, pixel-to-point scale x={:.4}, y={:.4}",
+        across / width as f64,
+        down / height as f64
     ))
 }
 
@@ -1033,7 +1035,7 @@ mod tests {
         }));
         assert_eq!(
             human("screenshot", &shot).0,
-            "✓ Screenshot saved to /tmp/shot.jpg (460x1000 of a 402x874-point screen)\n"
+            "✓ Screenshot saved to /tmp/shot.jpg (460x1000 of a 402x874-point screen; clicks use points, pixel-to-point scale x=0.8739, y=0.8740)\n"
         );
     }
 

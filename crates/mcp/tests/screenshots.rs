@@ -55,7 +55,11 @@ fn a_screenshot_is_the_daemon_s_image_within_the_long_edge_bound() {
         assert_eq!(mime, "image/jpeg", "{era}");
         // Design D5 of real-app-fixes: the text says the image's pixels
         // beside the screen's points, which a click takes.
-        assert_eq!(text(&result), "447x1000 of a 408x912-point screen", "{era}");
+        assert_eq!(
+            text(&result),
+            "447x1000 of a 408x912-point screen; clicks use points, pixel-to-point scale x=0.9128, y=0.9120",
+            "{era}"
+        );
         let (width, height) = size(&bytes);
         assert!(
             width.max(height) <= 1000 && width.max(height) > 0,
@@ -98,7 +102,11 @@ fn if_changed_answers_a_still_screen_with_a_line_and_a_changed_one_with_the_imag
 #[track_caller]
 fn path_and_sizes(answer: &str) -> &str {
     let (path, sizes) = answer.split_once('\n').expect("two lines");
-    assert_eq!(sizes, "447x1000 of a 408x912-point screen", "{answer}");
+    assert_eq!(
+        sizes,
+        "447x1000 of a 408x912-point screen; clicks use points, pixel-to-point scale x=0.9128, y=0.9120",
+        "{answer}"
+    );
     path
 }
 
