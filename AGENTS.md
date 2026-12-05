@@ -6,7 +6,7 @@ The current binaries are `mobipilot` and `mobipilot-daemon`; environment variabl
 
 No wrapper is needed; wrappers were only local scaffolding.
 
-- Install: `brew tap BuiHung1612/tap && brew install mobipilot` (macOS arm64), or `scripts/install.sh` puts `mobipilot`, `mobipilot-daemon` and `mobipilot-mcp` in `~/.local/bin` (needs a published release; until one exists, build with the section below and put `target/release` on `PATH`). The CLI finds the daemon beside itself, so `MOBIPILOT_DAEMON_BIN` is unnecessary.
+- Install: `brew tap BuiHung1612/tap && brew install mobipilot` (macOS arm64), or `scripts/install.sh`, which puts `mobipilot`, `mobipilot-daemon` and `mobipilot-mcp` in `~/.local/bin` (needs a published release; until one exists, build with the section below and put `target/release` on `PATH`). The CLI finds the daemon beside itself, so `MOBIPILOT_DAEMON_BIN` is unnecessary.
 - Run: `mobipilot devices`, then `mobipilot --device <UDID> snapshot -i`.
 - Parallel agents, one device each: always pass the exact `--device`; device sessions already isolate refs, claims and cancel. For crash isolation too, give each agent its own daemon: `export MOBIPILOT_SOCKET_DIR=/tmp/mp-<agent>` once in that agent's shell.
 
