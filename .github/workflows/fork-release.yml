@@ -86,7 +86,7 @@ jobs:
         run: |
           dir="target/$TARGET/release"
           "$dir/mobipilot" --version
-          if otool -L "$dir/mobipilot-daemon" | grep -q /opt/homebrew; then
+          if grep -q /opt/homebrew <<< "$(otool -L "$dir/mobipilot-daemon")"; then
             echo "::error::the daemon links a library from Homebrew"; exit 1
           fi
       - name: Pack
@@ -109,3 +109,39 @@ jobs:
           else
             gh release create "$TAG" dist/*.tar.gz dist/*.sha256 "${flags[@]}"
           fi
+
+  tap:
+    name: Homebrew tap
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
+      TARGET: aarch64-apple-darwin
+    steps:
+      - name: Update the formula
+        run: |
+          if [ -z "$TAP_DEPLOY_KEY" ]; then
+            echo "::warning::TAP_DEPLOY_KEY is not set; the Homebrew tap is left as it was"; exit 0
+          fi
+          version="${TAG#v}"
+          gh release download "$TAG" -p "mobipilot-$TARGET.tar.gz.sha256" -D "$RUNNER_TEMP"
+          sha=$(cut -d' ' -f1 "$RUNNER_TEMP/mobipilot-$TARGET.tar.gz.sha256")
+          install -m 600 /dev/null "$RUNNER_TEMP/tap_key"
+          printf '%s\n' "$TAP_DEPLOY_KEY" > "$RUNNER_TEMP/tap_key"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/tap_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          host=github.com
+          git clone --depth 1 "git@$host:BuiHung1612/homebrew-tap.git" "$RUNNER_TEMP/tap"
+          cd "$RUNNER_TEMP/tap"
+          sed -i \
+            -e "s#^  url .*#  url \"https://github.com/$GH_REPO/releases/download/$TAG/mobipilot-$TARGET.tar.gz\"#" \
+            -e "s#^  version .*#  version \"$version\"#" \
+            -e "s#^  sha256 .*#  sha256 \"$sha\"#" \
+            Formula/mobipilot.rb
+          if git diff --quiet; then echo "formula already at $TAG"; exit 0; fi
+          git -c user.name="mobile-agent release" -c user.email="noreply@github.com" commit -qam "mobipilot $version"
+          git push origin HEAD:main
