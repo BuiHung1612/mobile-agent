@@ -4,11 +4,11 @@ Ideas taken from a survey of similar projects (agent-device, mobile-mcp, Maestro
 
 ## A. Reliability (first)
 
-- [ ] A1 `dispatched: no|unknown|yes` on every error, plus pre-dispatch refusals `target_covered` and `target_still_moving`. Lets an agent retry safely. (agent-device)
-- [ ] A2 Distinct error code for a failed `type`/`fill` read-back, carrying the actual field value and a retry hint. Silent text-input failure was the largest execution failure in mobile-use's analysis. (mobile-use)
-- [ ] A3 Stabilize the target's bounds across consecutive polls before a tap. (maestro-runner)
-- [ ] A4 No-progress warning: same action on the same ref twice with an unchanged snapshot hash. (mobile-use)
-- [ ] A5 `secure_surface` / `needs_human` warning on `FLAG_SECURE` or a black frame, beside the modal and keyboard warnings. (Open-AutoGLM)
+- [x] A1 `dispatched: no|unknown|yes` on every failed input command (`element_covered` already refused before a tap). Lets an agent retry safely. (agent-device)
+- [x] A2 Failed `type`/`fill` read-back carries the actual field value. Already true for `fill` (`text_mismatch`) and `type` (`verified:false` plus a warning); `type --verify-each` now carries it too. Silent text-input failure was the largest execution failure in mobile-use's analysis. (mobile-use)
+- [x] A3 Stabilize the target's bounds across consecutive polls before a tap, refusing with `target_still_moving` (nothing dispatched) if they keep changing. (maestro-runner, agent-device)
+- [x] A4 No-progress warning, for a click repeated on the same target with no frame or tree change after it (the other input commands carry no screen-changed signal yet). (mobile-use)
+- [x] A5 (partial: only a uniformly black emulator frame; `FLAG_SECURE` and iOS expose no signal) `secure_surface` / `needs_human` warning on `FLAG_SECURE` or a black frame, beside the modal and keyboard warnings. (Open-AutoGLM)
 
 ## B. Tokens and latency
 
