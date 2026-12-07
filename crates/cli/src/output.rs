@@ -119,6 +119,7 @@ fn human_success(action: &str, data: &Value, out: &mut String) {
         "snapshot" => snapshot(data, out),
         "devices" => devices(data, out),
         "status" => status(data, out),
+        "capabilities" => capabilities(data, out),
         "diff_snapshot" => diff(data, out),
         "snapshot_since" => since(data, out),
         "open" => opened(data, out),
@@ -661,6 +662,34 @@ fn devices(data: &Value, out: &mut String) {
         if let Some(advice) = device.get("advice").and_then(Value::as_str) {
             let _ = writeln!(out, "    {advice}");
         }
+    }
+}
+
+/// A line per capability of each target: `frames: yes (display)`, with its
+/// note after a dash.
+fn capabilities(data: &Value, out: &mut String) {
+    let targets = data["targets"].as_array().cloned().unwrap_or_default();
+    if targets.is_empty() {
+        let _ = writeln!(out, "(no targets connected)");
+    }
+    for t in &targets {
+        let _ = writeln!(
+            out,
+            "{} ({}, {}, {})",
+            str_of(t, "id"),
+            str_of(t, "platform"),
+            str_of(t, "class"),
+            if t["attached"] == Value::Bool(true) { "attached" } else { "not attached" }
+        );
+        for (name, c) in t["capabilities"].as_object().into_iter().flatten() {
+            let via = c["via"].as_str().map(|v| format!(" ({v})")).unwrap_or_default();
+            let note = c["note"].as_str().map(|n| format!(" - {n}")).unwrap_or_default();
+            let _ = writeln!(out, "  {name}: {}{via}{note}", str_of(c, "supported"));
+        }
+    }
+    if let Some(scrcpy) = data["host"].get("androidScrcpy") {
+        let jar = scrcpy["jar"].as_str().unwrap_or("no jar found");
+        let _ = writeln!(out, "scrcpy: {} ({jar})", str_of(scrcpy, "setting"));
     }
 }
 

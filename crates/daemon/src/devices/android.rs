@@ -191,6 +191,15 @@ impl Driver for AndroidDevices {
         }
     }
 
+    fn doctor(&self) -> Map<String, Value> {
+        let mut fields = Map::new();
+        fields.insert(
+            "androidScrcpy".into(),
+            scrcpy_doctor(&android::scrcpy::Choice::from_env()),
+        );
+        fields
+    }
+
     fn attach(
         &self,
         target: &TargetInfo,
@@ -270,6 +279,18 @@ pub(crate) fn controller_choice(setting: EmulatorController) -> ControllerChoice
         EmulatorController::Auto => ControllerChoice::Auto,
         EmulatorController::Off => ControllerChoice::Off,
     }
+}
+
+/// `doctor`'s `androidScrcpy`: how the environment asks for scrcpy frames
+/// (`auto`, `off` or `jar`) and the server jar that setting finds, if any.
+fn scrcpy_doctor(choice: &android::scrcpy::Choice) -> Value {
+    use android::scrcpy::Choice;
+    let setting = match choice {
+        Choice::Auto => "auto",
+        Choice::Off => "off",
+        Choice::Jar(_) => "jar",
+    };
+    json!({"setting": setting, "jar": choice.jar().map(|jar| jar.display().to_string())})
 }
 
 /// Adds the daemon's emulator controller `setting` to the report of an
@@ -1338,5 +1359,20 @@ mod tests {
         assert_eq!(silent.code, "agent_failed");
         let records = deploy_error(DeployError::Records(std::io::Error::other("disk full")));
         assert_eq!(records.code, "io_error");
+    }
+
+    #[test]
+    fn doctor_names_the_scrcpy_setting_and_the_jar_it_finds() {
+        use android::scrcpy::Choice;
+        let jar = std::env::temp_dir().join(format!("mp-scrcpy-doctor-{}", std::process::id()));
+        std::fs::write(&jar, b"jar").unwrap();
+        let found = scrcpy_doctor(&Choice::Jar(jar.clone()));
+        assert_eq!(found["setting"], "jar");
+        assert_eq!(found["jar"], jar.display().to_string());
+        let _ = std::fs::remove_file(&jar);
+        assert_eq!(scrcpy_doctor(&Choice::Jar(jar))["jar"], Value::Null);
+        let off = scrcpy_doctor(&Choice::Off);
+        assert_eq!(off["setting"], "off");
+        assert_eq!(off["jar"], Value::Null);
     }
 }

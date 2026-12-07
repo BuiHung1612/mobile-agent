@@ -55,6 +55,7 @@ const TABLE: &str = "The guide below is the mobipilot CLI's; through this server
   screenshot shot.jpg              screenshot {path: \"shot.jpg\"}; without path the image comes inline, and {ifChanged: true} skips a still screen
   devices                          devices
   doctor                           doctor
+  capabilities                     capabilities
   --device ID | --platform P       device: \"ID\" on any call; name the device instead of a platform
   --session NAME                   session: \"NAME\" on any call; without it, this server's own session
   set timeout 5000                 no tool: pass timeout on each waiting call
@@ -75,7 +76,7 @@ pub fn card(profile: Profile, bound: Duration) -> String {
             "Tools: every tool is served; a call ends within {bound} s, a timeout above {cap} s is capped to {cap} s, and a call the client abandons is cancelled."
         ),
         Profile::ReadOnly => format!(
-            "Tools: this server runs with --tools read-only, serving devices, status, doctor, snapshot, diff_snapshot, get, wait, screenshot and help alone: it observes the device and acts on nothing; a call ends within {bound} s, and a timeout above {cap} s is capped to {cap} s."
+            "Tools: this server runs with --tools read-only, serving devices, status, capabilities, doctor, snapshot, diff_snapshot, get, wait, screenshot and help alone: it observes the device and acts on nothing; a call ends within {bound} s, and a timeout above {cap} s is capped to {cap} s."
         ),
     };
     format!("{HEAD}\n\n{BODY}\n\n{tools}")

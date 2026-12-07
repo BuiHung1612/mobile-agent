@@ -15,8 +15,9 @@ use serde_json::{Value, json};
 use support::{APP, Client, ERAS, Raw, TestEnv, ends_with_ref, is_error, ok, ref_of, text};
 
 /// The tools, sorted by name.
-const TOOLS: [&str; 19] = [
+const TOOLS: [&str; 20] = [
     "batch",
+    "capabilities",
     "click",
     "close",
     "devices",
@@ -38,7 +39,8 @@ const TOOLS: [&str; 19] = [
 ];
 
 /// The tools that change nothing on the device (design D4).
-const READ_ONLY: [&str; 9] = [
+const READ_ONLY: [&str; 10] = [
+    "capabilities",
     "devices",
     "diff_snapshot",
     "doctor",
@@ -57,6 +59,7 @@ fn schema<T: JsonSchema + 'static>() -> Arc<JsonObject> {
 /// Each tool and the schema of its action's request struct.
 fn actions() -> Vec<(&'static str, Arc<JsonObject>)> {
     vec![
+        ("capabilities", schema::<wire::Capabilities>()),
         ("click", schema::<wire::Click>()),
         ("close", schema::<wire::Close>()),
         ("devices", schema::<wire::Devices>()),
@@ -481,6 +484,9 @@ fn devices_and_status_answer_with_the_lines_the_cli_prints() {
     assert_eq!(format!("{devices}\n"), printed, "the CLI's lines");
     let status = ok(&client.call("status", json!({})));
     assert!(status.starts_with("daemon: running, pid "), "{status}");
+    let capabilities = ok(&client.call("capabilities", json!({})));
+    assert!(capabilities.starts_with("emulator-5554 (android, android-emulator, "), "{capabilities}");
+    assert!(capabilities.contains("  permission: no"), "{capabilities}");
     client.close();
 }
 

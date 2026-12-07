@@ -40,7 +40,7 @@ A request line is one JSON object: the envelope's `id`, `session`,
 action's parameters beside them at the top level, as agent-browser's
 requests carry them. `Request` holds the envelope and flattens `Command`,
 an enum tagged by `action` whose variants hold the actions' structs:
-`Status`, `Devices`, `Close`, `Cancel`, `SetTimeout`, `Doctor`, `Open`, `Snapshot`,
+`Status`, `Devices`, `Close`, `Cancel`, `SetTimeout`, `Doctor`, `Capabilities`, `Open`, `Snapshot`,
 `DiffSnapshot`, `Get`, `Wait`, `Screenshot`, `Click`, `Fill`, `TypeText`
 (the `type` action), `Press`, `Swipe`, `Scroll` and `Shutdown`. A key the
 action does not take is ignored, as the daemon has always ignored it.

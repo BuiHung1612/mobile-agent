@@ -430,6 +430,17 @@ Examples:
   mobipilot --json status")]
     Status,
 
+    /// Report what each connected target supports, as JSON with --json
+    #[command(after_help = "\
+Each capability is yes, no or unknown, with its method or source (via) and a
+note. Frames stay unknown until the target is attached (any command with
+--device attaches it). Use --device or --platform to name one target.
+
+Examples:
+  mobipilot capabilities
+  mobipilot --json --device emulator-5554 capabilities")]
+    Capabilities,
+
     /// Change a setting of this session
     #[command(after_help = "\
 Examples:

@@ -130,6 +130,7 @@ Settings ships with every device, so it needs no fixture app. Type, using the re
 ```sh
 mobipilot doctor                         # toolchains, adb server, emulators, Xcode compatibility
 mobipilot devices                        # connected targets and their state
+mobipilot --json capabilities            # what each target supports, so unsupported actions are not tried
 mobipilot open com.apple.Preferences     # on Android: mobipilot open com.android.settings
 mobipilot snapshot -i                    # actionable elements, each with a ref
 mobipilot click @e11                     # a ref from that listing, General in the run below
@@ -330,6 +331,21 @@ An agent's time goes to its own turns, not to the daemon's few hundred milliseco
 
 Not done: export to Maestro YAML, and recording `wait` steps.
 
+### Capabilities
+
+`mobipilot --json capabilities` (the MCP tool `capabilities`, read-only) asks the daemon what each connected target supports; `--device` or `--platform` narrows it. It probes nothing and attaches nothing: a value comes from what the code does for the target's class, and, once the target is attached, from what its driver reports. What neither settles is `unknown`. The reply is `{targets: [...], host: {...}}`; each target has `id`, `platform`, `class` (`simulator`, `android-emulator`, `android-device` or `ios-device`), `name`, `attached` and `capabilities`, whose entries are all `{supported: "yes"|"no"|"unknown", via, note}`:
+
+| Capability | Derived from |
+|---|---|
+| `frames` | `unknown` until the target is attached; then `yes` with `via` the driver's frame source (`scrcpy video stream`, `emulator controller`, `agent`, `camera`, `screenshots`; `display` on a Simulator), or `no` with the driver's `frameError` as the note |
+| `permission` | `yes` on a Simulator (`xcrun simctl privacy`, macOS host, exact UDID), `no` elsewhere (`crates/cli/src/privacy.rs`) |
+| `alert` | `yes` on a Simulator, where `alert accept\|dismiss` has been exercised; `unknown` on the other classes, which run the same code |
+| `keyboardHide` | `yes` with `via` `Back` on Android and `Escape` on a Simulator; `unknown` on a phone; never sends Return |
+| `textEntry` | `via` `paste` on a Simulator (pasteboard, paste banner) and `set` on Android and iPhones, as a reply's `method: direct` says |
+| `verifyEach` | `yes`; the note states its constraint, a readable unmasked field value |
+
+`host` carries what the drivers add about the machine, as `doctor` does: `androidScrcpy` is `{setting: "auto"|"off"|"jar", jar}`, the jar that gives Android devices frames, null when none is found. `doctor` has a `scrcpy` check on the same data (warn without a jar, skip when `MOBIPILOT_ANDROID_FRAMES=off`).
+
 ### Frames: on or off
 
 Frames are a second signal that the screen changed, read from pixels where the tree has none. `status` says which source a target has (`frames: scrcpy video stream`, `the phone as a camera`, `screenshots polled`, or `none`), and a click's reply carries `first frame change` only while there are frames. The sources, their switches and limits are in Quick start.
@@ -351,7 +367,7 @@ What an agent should take from it: frames are for noticing a change sooner, neve
 Two surfaces drive the same daemon, and a session one of them leaves is where the other finds it.
 
 - **The CLI**, `mobipilot`, for a shell, a script, a harness and the skills written for agent-browser: it follows that tool's grammar, `@eN` refs and JSON envelope, one process per command at about 5 ms (Agent guide; `crates/cli/README.md`).
-- **The MCP server**, `mobipilot-mcp`, for a client that calls tools over the Model Context Protocol, Claude Code, Claude Desktop, Codex or Cursor: a stdio server the client starts, with one tool per action an agent drives, 19 with `help` and `batch`, under agent-browser's names where the concepts match (`snapshot`, `click`, `fill`, `type`, `press`, `swipe`, `scroll`, `screenshot`, `wait`, `get`, `open`, `link`, `close`) and the daemon's elsewhere (`devices`, `status`, `doctor`, `diff_snapshot`), input schemas from the request types, results as the CLI prints them, the same refs, codes and sessions, and the agent guide behind its `help` tool. It starts the daemon beside itself on the first call, as the CLI does, acts in a session of its own and releases its target with the app running when it exits (`crates/mcp/README.md`).
+- **The MCP server**, `mobipilot-mcp`, for a client that calls tools over the Model Context Protocol, Claude Code, Claude Desktop, Codex or Cursor: a stdio server the client starts, with one tool per action an agent drives, 20 with `help` and `batch`, under agent-browser's names where the concepts match (`snapshot`, `click`, `fill`, `type`, `press`, `swipe`, `scroll`, `screenshot`, `wait`, `get`, `open`, `link`, `close`) and the daemon's elsewhere (`devices`, `status`, `capabilities`, `doctor`, `diff_snapshot`), input schemas from the request types, results as the CLI prints them, the same refs, codes and sessions, and the agent guide behind its `help` tool. It starts the daemon beside itself on the first call, as the CLI does, acts in a session of its own and releases its target with the app running when it exits (`crates/mcp/README.md`).
 
 Take the CLI where the agent runs commands, the server where the client speaks MCP and would otherwise wrap the CLI in a shell tool. Both come out of `cargo build --release`, the release's tarballs and Homebrew (Install), and the server takes the CLI's environment (`MOBIPILOT_SOCKET_DIR`, `MOBIPILOT_DRIVERS` for a phone, the settings file) from the entry that starts it.
 
@@ -385,7 +401,7 @@ Codex gives a call 60 s, which the server's bound of 55 s stays under, and shows
 
 The server's flags, each in `crates/mcp/README.md`:
 
-- `--tools read-only` serves `devices`, `status`, `doctor`, `snapshot`, `diff_snapshot`, `get`, `wait`, `screenshot` and `help` alone, for a client that may only look; it also passes Codex's `writes` approval mode without a prompt.
+- `--tools read-only` serves `devices`, `status`, `capabilities`, `doctor`, `snapshot`, `diff_snapshot`, `get`, `wait`, `screenshot` and `help` alone, for a client that may only look; it also passes Codex's `writes` approval mode without a prompt.
 - `--call-timeout <seconds>` bounds every call, 55 by default: a waiting tool's `timeout` is capped at it less 2 s, a call that names none keeps the daemon's default of 10 s, progress goes to the client every 5 s, and a call past the bound is cancelled in the daemon.
 - `--structured` adds an `outputSchema` to each tool and a `structuredContent` to each result, for a client that reads JSON rather than the text.
 

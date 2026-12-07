@@ -5,7 +5,7 @@ mod support;
 
 use support::TestEnv;
 
-const COMMANDS: [&str; 25] = [
+const COMMANDS: [&str; 26] = [
     "keyboard",
     "alert",
     "permission",
@@ -29,6 +29,7 @@ const COMMANDS: [&str; 25] = [
     "diff",
     "batch",
     "status",
+    "capabilities",
     "set",
     "shutdown",
 ];

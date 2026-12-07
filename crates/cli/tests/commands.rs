@@ -459,6 +459,45 @@ fn status_reports_the_daemon_and_its_targets() {
 }
 
 #[test]
+fn capabilities_say_what_each_target_supports_and_leave_frames_unknown_until_attached() {
+    let env = TestEnv::start("android,ios");
+    let reply = env.cli(&["--json", "capabilities"]).ok().json();
+    let targets = reply["data"]["targets"].as_array().expect("targets");
+    let ids: Vec<&str> = targets.iter().filter_map(|t| t["id"].as_str()).collect();
+    assert_eq!(ids, ["emulator-5554", "FAKE-IOS-1"], "{reply}");
+    let android = &targets[0]["capabilities"];
+    assert_eq!(targets[0]["class"], "android-emulator");
+    assert_eq!(android["frames"]["supported"], "unknown", "{reply}");
+    assert_eq!(android["permission"]["supported"], "no", "{reply}");
+    assert_eq!(android["keyboardHide"]["via"], "Back", "{reply}");
+    assert_eq!(android["textEntry"]["via"], "set", "{reply}");
+    assert_eq!(targets[1]["capabilities"]["permission"]["supported"], "yes");
+    assert_eq!(targets[1]["capabilities"]["textEntry"]["via"], "paste");
+
+    // The target the session attaches reports its frames, and --device
+    // narrows the answer to it.
+    env.cli(&["--device", "emulator-5554", "open", APP]).ok();
+    let one = env
+        .cli(&["--json", "--device", "emulator-5554", "capabilities"])
+        .ok()
+        .json();
+    let targets = one["data"]["targets"].as_array().expect("targets");
+    assert_eq!(targets.len(), 1, "{one}");
+    assert_eq!(targets[0]["attached"], true, "{one}");
+    assert_ne!(
+        targets[0]["capabilities"]["frames"]["supported"], "unknown",
+        "{one}"
+    );
+
+    let human = env.cli(&["capabilities"]).ok().stdout;
+    assert!(
+        human.contains("FAKE-IOS-1 (ios, simulator, not attached)")
+            && human.contains("  permission: yes (xcrun simctl privacy)"),
+        "{human}"
+    );
+}
+
+#[test]
 fn selectors_address_elements_by_identifier_and_text() {
     let env = TestEnv::start("android");
     env.cli(&["open", APP]).ok();

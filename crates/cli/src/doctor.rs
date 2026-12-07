@@ -279,7 +279,7 @@ pub fn run_checks(probe: &dyn Probe) -> Report {
     }
     if let Some(reason) = left_out(probe, &ANDROID) {
         checks.extend(skipped(
-            &["android-sdk", "adb-server", "emulator-control"],
+            &["android-sdk", "adb-server", "emulator-control", "scrcpy"],
             &reason,
         ));
     } else {
@@ -292,6 +292,7 @@ pub fn run_checks(probe: &dyn Probe) -> Report {
             adb.as_deref().filter(|_| running),
             &daemon,
         ));
+        checks.push(scrcpy_check(&daemon));
     }
     checks.push(tool_check(
         probe,
@@ -670,6 +671,37 @@ fn iphones_check(probe: &dyn Probe) -> Check {
         check(NAME, Status::Ok, listed.join("; "))
     } else {
         hinted(NAME, Status::Warn, listed.join("; "), steps.join("; "))
+    }
+}
+
+/// Whether the server jar that gives Android devices a frame stream is
+/// found, from the daemon's `androidScrcpy`.
+fn scrcpy_check(daemon: &Result<Value, String>) -> Check {
+    const NAME: &str = "scrcpy";
+    let Ok(data) = daemon else {
+        return check(NAME, Status::Skip, "needs the daemon");
+    };
+    let scrcpy = &data["androidScrcpy"];
+    let Some(setting) = scrcpy["setting"].as_str() else {
+        return check(
+            NAME,
+            Status::Skip,
+            "the daemon does not register the Android driver",
+        );
+    };
+    match (setting, scrcpy["jar"].as_str()) {
+        ("off", _) => check(
+            NAME,
+            Status::Skip,
+            "MOBIPILOT_ANDROID_FRAMES=off: devices get no scrcpy frame stream",
+        ),
+        (_, Some(jar)) => check(NAME, Status::Ok, format!("server jar at {jar}")),
+        (_, None) => hinted(
+            NAME,
+            Status::Warn,
+            "no scrcpy server jar found: Android devices get no frame stream (emulators use their controller)",
+            "install scrcpy (its package holds the server jar), or set MOBIPILOT_SCRCPY_SERVER to the jar",
+        ),
     }
 }
 

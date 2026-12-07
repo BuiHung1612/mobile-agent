@@ -3,6 +3,7 @@
 
 mod act;
 mod aim;
+mod capabilities;
 mod link;
 mod view;
 
@@ -49,6 +50,7 @@ pub(crate) fn handle(daemon: &Daemon, request: &Request) -> Outcome {
         Command::Cancel(_) => cancel(daemon, request),
         Command::SetTimeout(args) => set_timeout(daemon, &request.session, args),
         Command::Doctor(_) => doctor(daemon),
+        Command::Capabilities(_) => capabilities::capabilities(daemon, request),
         Command::Open(args) => run(daemon, request, args, open),
         Command::Link(args) => run(daemon, request, args, link::link),
         Command::Snapshot(args) => run(daemon, request, args, view::snapshot),

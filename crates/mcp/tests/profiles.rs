@@ -16,7 +16,8 @@ use support::{Client, ERAS, Raw, TestEnv, ok};
 
 /// The tools that change nothing on the device, which the read-only
 /// profile serves alone, sorted by name.
-const READ_ONLY: [&str; 9] = [
+const READ_ONLY: [&str; 10] = [
+    "capabilities",
     "devices",
     "diff_snapshot",
     "doctor",

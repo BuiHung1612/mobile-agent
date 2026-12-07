@@ -7,6 +7,7 @@
   {"argv": ["close", "--keep"], "line": {"action": "close", "id": "r123456", "keep": true, "session": "default"}},
   {"argv": ["cancel"], "line": {"action": "cancel", "id": "r123456", "session": "default"}},
   {"argv": ["shutdown"], "line": {"action": "shutdown", "id": "r123456", "session": "default"}},
+  {"argv": ["capabilities"], "line": {"action": "capabilities", "id": "r123456", "session": "default"}},
   {"argv": ["doctor"], "line": {"action": "doctor", "id": "r123456", "session": "default"}},
   {"argv": ["set", "timeout", "5000"], "line": {"action": "set_timeout", "id": "r123456", "ms": 5000, "session": "default"}},
   {"argv": ["open", "dev.mobipilot.fixture.expo"], "line": {"action": "open", "app": "dev.mobipilot.fixture.expo", "id": "r123456", "session": "default"}},

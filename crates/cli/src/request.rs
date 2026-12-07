@@ -62,6 +62,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
         Command::Close(close) => wire::Command::Close(wire::Close { keep: close.keep }),
         Command::Cancel => wire::Command::Cancel(wire::Cancel {}),
         Command::Status => wire::Command::Status(wire::Status {}),
+        Command::Capabilities => wire::Command::Capabilities(wire::Capabilities {}),
         Command::Shutdown => wire::Command::Shutdown(wire::Shutdown {}),
         Command::Open(open) => wire::Command::Open(wire::Open {
             app: open.app.clone(),

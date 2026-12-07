@@ -189,6 +189,72 @@ pub struct Doctor {
     /// driver).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ios_runner: Option<Value>,
+    /// The Android driver's check of scrcpy's server jar, which gives
+    /// frames on devices: `setting` (`auto`, `off` or `jar`) and the `jar`
+    /// found, null when none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub android_scrcpy: Option<Value>,
+}
+
+/// `capabilities`: what each connected target supports, from what its
+/// class guarantees and what its driver reports once attached.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(deny_unknown_fields)]
+pub struct Capabilities {
+    pub targets: Vec<CapabilitiesTarget>,
+    /// What the drivers add about the host, as `doctor` gives it, such as
+    /// `androidScrcpy`: whether the jar that gives Android frames is found.
+    pub host: Map<String, Value>,
+}
+
+/// One target's capabilities.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CapabilitiesTarget {
+    pub id: String,
+    /// `ios` or `android`.
+    pub platform: String,
+    /// `simulator`, `android-emulator`, `android-device` or `ios-device`.
+    pub class: String,
+    pub name: String,
+    pub attached: bool,
+    pub capabilities: TargetCapabilities,
+}
+
+/// The capabilities of a target, each `yes`, `no` or `unknown`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TargetCapabilities {
+    /// A frame stream, which tells the daemon the screen changed; `via`
+    /// names its source. `unknown` until the target is attached.
+    pub frames: Capability,
+    /// `permission grant|reset` (iOS Simulators on a macOS host only).
+    pub permission: Capability,
+    /// `alert accept|dismiss`, which needs a system dialog in the tree.
+    pub alert: Capability,
+    /// `keyboard hide`, which never sends Return.
+    pub keyboard_hide: Capability,
+    /// `fill`'s way of entering a text in one piece, as `via`: `set` or
+    /// `paste`.
+    pub text_entry: Capability,
+    /// `type --verify-each`; its note names what it needs.
+    pub verify_each: Capability,
+}
+
+/// One capability.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(deny_unknown_fields)]
+pub struct Capability {
+    /// `yes`, `no` or `unknown`.
+    pub supported: String,
+    /// The source or method, where the capability has one.
+    pub via: Option<String>,
+    /// A constraint, or why it is `no` or `unknown`.
+    pub note: Option<String>,
 }
 
 /// The rows the drivers contribute to the compatibility table.

@@ -19,7 +19,7 @@ fn of<T: JsonSchema>() -> Schema {
     schema_for!(T)
 }
 
-const REQUESTS: [Expected; 20] = [
+const REQUESTS: [Expected; 21] = [
     Expected {
         action: "status",
         schema: of::<wire::Status>,
@@ -53,6 +53,12 @@ const REQUESTS: [Expected; 20] = [
     Expected {
         action: "doctor",
         schema: of::<wire::Doctor>,
+        parameters: &[],
+        required: &[],
+    },
+    Expected {
+        action: "capabilities",
+        schema: of::<wire::Capabilities>,
         parameters: &[],
         required: &[],
     },
@@ -217,13 +223,14 @@ fn every_request_schema_is_a_flat_object_of_typed_and_described_parameters() {
 
 #[test]
 fn every_reply_schema_is_an_object() {
-    let replies: [(&str, Schema); 20] = [
+    let replies: [(&str, Schema); 21] = [
         ("status", of::<wire::reply::Status>()),
         ("devices", of::<wire::reply::Devices>()),
         ("close", of::<wire::reply::Close>()),
         ("cancel", of::<wire::reply::Cancel>()),
         ("set_timeout", of::<wire::reply::SetTimeout>()),
         ("doctor", of::<wire::reply::Doctor>()),
+        ("capabilities", of::<wire::reply::Capabilities>()),
         ("open", of::<wire::reply::Open>()),
         ("link", of::<wire::reply::Link>()),
         ("snapshot", of::<wire::reply::Snapshot>()),

@@ -462,13 +462,13 @@ fn the_xcode_compatibility_table_waits_for_the_simulator_driver() {
 }
 
 /// The checks of the Simulator's driver.
-const SIMULATOR_CHECKS: [&str; 3] = ["xcode", "simulator-runtimes", "xcode-compatibility"];
+const SIMULATOR_CHECKS: &[&str] = &["xcode", "simulator-runtimes", "xcode-compatibility"];
 
 /// The checks of Android's driver.
-const ANDROID_CHECKS: [&str; 3] = ["android-sdk", "adb-server", "emulator-control"];
+const ANDROID_CHECKS: &[&str] = &["android-sdk", "adb-server", "emulator-control", "scrcpy"];
 
 /// The checks of the physical iPhone driver.
-const IOS_CHECKS: [&str; 3] = ["ios-signing", "ios-runner", "ios-devices"];
+const IOS_CHECKS: &[&str] = &["ios-signing", "ios-runner", "ios-devices"];
 
 /// Task 10.24: doctor reads the run's `MOBIPILOT_DRIVERS` as the daemon
 /// does, comma-separated names in any case, or `none`, and asks the host
@@ -499,7 +499,7 @@ fn the_run_s_drivers_choose_which_checks_ask_the_host() {
             (ANDROID_CHECKS, android),
             (IOS_CHECKS, ios),
         ] {
-            for name in names {
+            for &name in names {
                 let check = report
                     .checks
                     .iter()
@@ -744,6 +744,27 @@ fn the_iphone_checks_need_macos_and_the_device_rows_fill_the_table() {
     }
 }
 
+/// The scrcpy check reads the daemon's `androidScrcpy`: a jar found is ok,
+/// none is a warning that names the step, an off setting and a daemon
+/// without the Android driver are skipped.
+#[test]
+fn doctor_checks_the_scrcpy_server_jar_the_daemon_found() {
+    let with = |scrcpy: Value| {
+        let mut host = Host::healthy();
+        host.daemon = Ok(json!({"pid": 1, "version": "v", "drivers": ["android"],
+            "androidScrcpy": scrcpy, "compatibility": {"rows": [], "note": null}}));
+        host.check("scrcpy")
+    };
+    let (status, message, _) = with(json!({"setting": "auto", "jar": "/opt/scrcpy-server"}));
+    assert_eq!(status, Status::Ok, "{message}");
+    assert!(message.contains("/opt/scrcpy-server"), "{message}");
+    let (status, _, hint) = with(json!({"setting": "auto", "jar": null}));
+    assert_eq!(status, Status::Warn);
+    assert!(hint.unwrap_or_default().contains("MOBIPILOT_SCRCPY_SERVER"));
+    assert_eq!(with(json!({"setting": "off", "jar": null})).0, Status::Skip);
+    assert_eq!(Host::healthy().check("scrcpy").0, Status::Skip);
+}
+
 #[test]
 fn doctor_lists_every_check_with_a_status_in_both_outputs() {
     let env = TestEnv::start("android");
@@ -759,6 +780,7 @@ fn doctor_lists_every_check_with_a_status_in_both_outputs() {
         "android-sdk",
         "adb-server",
         "emulator-control",
+        "scrcpy",
         "sfw",
         "just",
         "xcode-compatibility",
@@ -913,7 +935,7 @@ fn check_of<'a>(reply: &'a Value, name: &str) -> &'a Value {
 /// Asserts that both outputs skip each of `names` as not consulted, naming
 /// the run's `MOBIPILOT_DRIVERS`.
 #[track_caller]
-fn assert_not_consulted(text: &str, reply: &Value, names: [&str; 3], drivers: &str) {
+fn assert_not_consulted(text: &str, reply: &Value, names: &[&str], drivers: &str) {
     let variable = format!("MOBIPILOT_DRIVERS={drivers}");
     for name in names {
         let line = line_of(text, name);

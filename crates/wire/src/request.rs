@@ -100,6 +100,7 @@ pub enum Command {
     Cancel(Cancel),
     SetTimeout(SetTimeout),
     Doctor(Doctor),
+    Capabilities(Capabilities),
     Open(Open),
     Link(Link),
     Snapshot(Snapshot),
@@ -119,13 +120,14 @@ pub enum Command {
 
 impl Command {
     /// Every action's name, as a line's `action` gives it.
-    pub const ACTIONS: [&'static str; 20] = [
+    pub const ACTIONS: [&'static str; 21] = [
         "status",
         "devices",
         "close",
         "cancel",
         "set_timeout",
         "doctor",
+        "capabilities",
         "open",
         "link",
         "snapshot",
@@ -151,6 +153,7 @@ impl Command {
             Command::Cancel(_) => "cancel",
             Command::SetTimeout(_) => "set_timeout",
             Command::Doctor(_) => "doctor",
+            Command::Capabilities(_) => "capabilities",
             Command::Open(_) => "open",
             Command::Link(_) => "link",
             Command::Snapshot(_) => "snapshot",
@@ -217,6 +220,11 @@ pub struct SetTimeout {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 pub struct Doctor {}
+
+/// `capabilities`: what each connected target supports.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+pub struct Capabilities {}
 
 /// `open`: launches an app and claims its target for the session.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

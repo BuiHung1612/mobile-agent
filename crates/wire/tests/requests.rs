@@ -335,6 +335,7 @@ fn an_action_s_default_parameters_are_those_of_a_request_that_gives_none() {
         Command::Cancel(Default::default()),
         Command::SetTimeout(Default::default()),
         Command::Doctor(Default::default()),
+        Command::Capabilities(Default::default()),
         Command::Open(Default::default()),
         Command::Snapshot(Default::default()),
         Command::DiffSnapshot(Default::default()),

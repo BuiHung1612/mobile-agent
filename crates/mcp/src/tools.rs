@@ -155,7 +155,7 @@ pub struct Tool {
 pub const IF_CHANGED: &str = "ifChanged";
 
 /// The tools, sorted by name, the order `tools/list` gives them in.
-pub const TOOLS: [Tool; 19] = [
+pub const TOOLS: [Tool; 20] = [
     Tool {
         name: "batch",
         action: "batch",
@@ -163,6 +163,15 @@ pub const TOOLS: [Tool; 19] = [
         effect: Effect::Acts,
         parameters: batch_parameters,
         reply: None,
+        changes: &[],
+    },
+    Tool {
+        name: "capabilities",
+        action: "capabilities",
+        description: "Say what each connected target supports (frames and their source, permission, alert, keyboard hide, text entry, `type --verify-each`) as `yes`, `no` or `unknown`, so unsupported actions are not tried; frames stay `unknown` until the target is attached.",
+        effect: Effect::Reads,
+        parameters: schema::<wire::Capabilities>,
+        reply: Some(reply_schema::<wire::reply::Capabilities>),
         changes: &[],
     },
     Tool {
