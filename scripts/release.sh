@@ -10,6 +10,8 @@ set -euo pipefail
 
 tag=${1:?usage: scripts/release.sh TAG [--dry-run]}
 dry=${2:-}
+# The tag reaches sed and gh: a plain version, with an optional prerelease part.
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "$tag is not a version tag such as v1.2.3 or v1.2.3-alpha.1" >&2; exit 1; }
 cd "$(dirname "$0")/.."
 target=aarch64-apple-darwin
 jar=agent-android/dist/mobipilot-android.jar
@@ -18,13 +20,21 @@ repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 
 run() { echo "+ $*"; [ -n "$dry" ] || "$@"; }
 
-git diff --quiet HEAD || { echo "the working tree has uncommitted changes" >&2; exit 1; }
+[ -z "$(git status --porcelain)" ] || { echo "the working tree has uncommitted changes" >&2; exit 1; }
 git fetch -q origin main
 git merge-base --is-ancestor "$sha" origin/main || { echo "$sha is not pushed to origin/main" >&2; exit 1; }
 [ "$(gh run list --workflow CI --commit "$sha" --status success --json databaseId --jq length)" -gt 0 ] ||
   { echo "CI has not passed on $sha" >&2; exit 1; }
 
 have_release() { gh release view "$tag" >/dev/null 2>&1; }
+sum_of() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
+# An existing release must be this commit's own draft: nothing is built,
+# uploaded or published onto a published release or another commit's draft.
+if have_release; then
+  state=$(gh release view "$tag" --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"')
+  [ "${state% *}" = true ] || { echo "$tag is already published; it is not uploaded onto" >&2; exit 1; }
+  [ "${state#* }" = "$sha" ] || { echo "the draft $tag targets ${state#* }, not HEAD $sha" >&2; exit 1; }
+fi
 flags=(--target "$sha" --generate-notes)
 case "$tag" in *-*) flags+=(--prerelease) ;; esac
 
@@ -32,6 +42,10 @@ if [ "$(uname -s)" != Darwin ] || [ "$(uname -m)" != arm64 ]; then
   run agent-android/build.sh
   if ! have_release; then run gh release create "$tag" --draft "${flags[@]}"; fi
   run gh release upload "$tag" "$jar" --clobber
+  if [ -z "$dry" ]; then
+    printf 'commit %s\nsha256 %s\n' "$sha" "$(sum_of "$jar")" > "$jar.provenance"
+    gh release upload "$tag" "$jar.provenance" --clobber
+  fi
   echo "jar attached to $tag; run this on the Mac to build and publish it"
   exit 0
 fi
@@ -39,7 +53,14 @@ fi
 # ponytail: no Kotlin here means the jar of the release, which another machine must have attached first
 if ! { command -v kotlinc >/dev/null && [ -n "${ANDROID_HOME:-}" ]; } || [ -n "${USE_RELEASE_JAR:-}" ]; then
   mkdir -p "$(dirname "$jar")"
-  run gh release download "$tag" -p mobipilot-android.jar -D "$(dirname "$jar")" --clobber
+  run gh release download "$tag" -p mobipilot-android.jar -p mobipilot-android.jar.provenance -D "$(dirname "$jar")" --clobber
+  # ponytail: the sidecar is written by whoever uploaded the jar, so this ties
+  # the jar to the commit by that uploader's word and catches a stale or
+  # corrupt asset, not a malicious one; reproducible jar builds would close it.
+  if [ -z "$dry" ]; then
+    [ "$(cat "$jar.provenance" 2>/dev/null)" = "$(printf 'commit %s\nsha256 %s' "$sha" "$(sum_of "$jar")")" ] ||
+      { echo "the release's jar has no provenance for $sha, or does not match it" >&2; exit 1; }
+  fi
 else
   run agent-android/build.sh
 fi
@@ -52,9 +73,12 @@ dir=target/$target/release
 name=mobipilot-$target
 if [ -z "$dry" ]; then
   "$dir/mobipilot" --version
-  if grep -q /opt/homebrew <<< "$(otool -L "$dir/mobipilot-daemon")"; then
-    echo "the daemon links a library from Homebrew" >&2; exit 1
-  fi
+  for bin in mobipilot mobipilot-daemon mobipilot-mcp; do
+    libs=$(otool -L "$dir/$bin") || { echo "otool failed on $bin" >&2; exit 1; }
+    if grep -q /opt/homebrew <<< "$libs"; then
+      echo "$bin links a library from Homebrew" >&2; exit 1
+    fi
+  done
   rm -rf dist && mkdir -p "dist/$name"
   cp "$dir"/{mobipilot,mobipilot-daemon,mobipilot-mcp} THIRD-PARTY-NOTICES.md "dist/$name/"
   tar -C dist -czf "dist/$name.tar.gz" "$name"
@@ -69,6 +93,7 @@ else
 fi
 
 # The tap, best effort with this machine's git credentials: CI does it with a deploy key.
+case "$tag" in *-*) echo "$tag is a prerelease; the tap's main is not updated" >&2; exit 0 ;; esac
 if [ -z "$dry" ]; then
   sum=$(cut -d' ' -f1 "dist/$name.tar.gz.sha256")
   tap=$(mktemp -d)
