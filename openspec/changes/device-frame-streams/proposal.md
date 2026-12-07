@@ -6,7 +6,7 @@ Android devices on the agent's path and physical iPhones had no cheap change sig
 
 ## What Changes
 
-- Android: scrcpy 4.1's server, when a jar of it is installed (`MOBIPILOT_SCRCPY_SERVER`, `SCRCPY_SERVER_PATH`), streams video packets whose arrival is the change signal; no pixels are decoded and screenshots stay with the agent. `MOBIPILOT_ANDROID_FRAMES=off` disables it.
+- Android: scrcpy's server (built from 4.1's protocol, run with 4.1 and 5.0.1), when a jar of it is installed (`MOBIPILOT_SCRCPY_SERVER`, `SCRCPY_SERVER_PATH`), streams video packets whose arrival is the change signal; no pixels are decoded and screenshots stay with the agent. `MOBIPILOT_ANDROID_FRAMES=off` disables it.
 - iPhone: the phone as a CoreMediaIO/AVFoundation capture device, behind the macOS Camera permission; a thumbnail-cell comparison turns the lossy stream into a change signal. `MOBIPILOT_IOS_FRAMES=auto|camera|screenshots`, `MOBIPILOT_IOS_CAMERA_THRESHOLD`. Falls back to polling, recording why.
 - Simulator: `get page` reads the visible Safari page (address, title, text) through the Web Inspector socket.
 
