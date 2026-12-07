@@ -2431,14 +2431,19 @@ pub(super) fn type_text(target: &mut Attached, call: &Call, args: &::wire::TypeT
                                 return Err(rejected("character retry"));
                             }
                         }
-                        _ => {
+                        other => {
+                            let value = match other {
+                                ReadBack::Other { held, .. } => held,
+                                _ => None,
+                            };
                             return Err(Failure::new(
                                 TEXT_MISMATCH,
                                 format!(
                                     "could not verify character {}; stopped before sending later characters; inspect the field before continuing",
                                     index + 1
                                 ),
-                            ));
+                            )
+                            .with_data(json!({"value": value})));
                         }
                     }
                 }
@@ -6010,7 +6015,13 @@ mod tests {
                 assert_eq!(result.unwrap().data["verified"], "text");
                 assert_eq!(held(&mut target, "#login-username"), "01234");
             } else {
-                assert_eq!(result.unwrap_err().code, TEXT_MISMATCH);
+                let failure = result.unwrap_err();
+                assert_eq!(failure.code, TEXT_MISMATCH);
+                assert_eq!(
+                    failure.data.as_ref().map(|data| &data["value"]),
+                    Some(&json!("012")),
+                    "the failure carries what the field holds: {failure:?}"
+                );
                 assert_eq!(held(&mut target, "#login-username"), "012");
                 let typed: Vec<_> = texts(&sent).into_iter().map(|(text, _)| text).collect();
                 assert_eq!(typed, ["1", "2", "3", "3"]);
