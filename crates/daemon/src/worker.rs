@@ -162,6 +162,9 @@ pub(crate) struct SessionOnTarget {
     /// The session's last input on the target, whose first effect a settle
     /// right after it waits for (design D2 of action-verdicts).
     pub input: Option<LastInput>,
+    /// The target of the last click when the screen did not change after it,
+    /// cleared by any other input: a second such click warns (no progress).
+    pub stuck: Option<String>,
 }
 
 /// The input a session's command injected last: the command's action, a

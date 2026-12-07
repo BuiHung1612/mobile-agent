@@ -777,6 +777,17 @@ pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) ->
         )),
         None => {}
     }
+    // The same click twice in a row with the screen unchanged after both:
+    // only a click's watch tells a change, so only clicks are counted.
+    let unchanged = spans.frame_change.is_none() && spans.tree_delta.is_none();
+    let state = target.session(session);
+    let repeated = unchanged && state.stuck.as_deref() == Some(clicked.as_str());
+    state.stuck = unchanged.then(|| clicked.clone());
+    if repeated {
+        warnings.push(format!(
+            "no progress: click on {clicked} twice with the screen unchanged; try a different target, or wait --text/--stable before repeating"
+        ));
+    }
     let warning = (!warnings.is_empty()).then(|| warnings.join("; "));
     Ok(aim::with_resolved(
         Success::new(Value::Object(data)).warn(warning),
@@ -6620,6 +6631,24 @@ mod tests {
             "{}",
             keys.data
         );
+    }
+
+    /// A4: the same click twice with the screen unchanged warns; a click
+    /// that changed the screen, another target or another input resets it.
+    #[test]
+    fn a_repeated_click_with_the_screen_unchanged_warns_of_no_progress() {
+        let mut target = login_on("android", Typing::Whole, Duration::ZERO);
+        let quiet = |target: &mut Attached| click_at(target, 200.0, 84.0).unwrap().warning;
+        assert!(quiet(&mut target).is_none(), "the first click");
+        let second = quiet(&mut target).expect("the second, unchanged");
+        assert!(second.contains("no progress: click on 200 84 twice"), "{second}");
+        let scroll = json!({"action": "scroll", "direction": "down"}).to_string();
+        let _ = super::super::run_on(&mut target, "default", &request(&scroll));
+        assert!(quiet(&mut target).is_none(), "another input reset it");
+        click_on(&mut target, "#login-username").unwrap();
+        assert!(quiet(&mut target).is_none(), "a different target");
+        let again = click_on(&mut target, "#login-username").unwrap();
+        assert!(again.warning.is_none(), "{:?}", again.warning);
     }
 
     /// Design D2 of android-pass-fixes, scenario "A tap on a plain text": a

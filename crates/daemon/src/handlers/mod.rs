@@ -133,7 +133,11 @@ fn noting_input(
     if let (Some(action), Some(at)) = (input, last)
         && went_in
     {
-        target.session(&call.session).input = Some(LastInput { action, at });
+        let session = target.session(&call.session);
+        session.input = Some(LastInput { action, at });
+        if action != "click" {
+            session.stuck = None;
+        }
     }
     match outcome {
         Err(failure) if input.is_some() => Err(with_dispatched(failure, went_in)),
