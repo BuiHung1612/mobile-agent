@@ -21,42 +21,14 @@ use std::path::Path;
 
 use serde_json::Value;
 
-const WORKFLOWS: [&str; 4] = [
+const WORKFLOWS: [&str; 3] = [
     ".github/workflows/ci.yml",
     ".github/workflows/benchmarks.yml",
     ".github/workflows/device-tests.yml",
-    ".github/workflows/release.yml",
 ];
 
-/// The only write scopes any job is granted: the release's build job mints
-/// an OIDC token for Sigstore and stores the attestations it signs, its
-/// publish job, after the `release` environment's gate, creates the release
-/// and with it the tag, its publish-npm job mints the OIDC token that npm's
-/// trusted publishing exchanges and its provenance is signed with, and its
-/// publish-crates job the one crates.io's trusted publishing exchanges.
-const WRITES: [(&str, &str, &str); 5] = [
-    (".github/workflows/release.yml", "build", "id-token: write"),
-    (
-        ".github/workflows/release.yml",
-        "build",
-        "attestations: write",
-    ),
-    (
-        ".github/workflows/release.yml",
-        "publish",
-        "contents: write",
-    ),
-    (
-        ".github/workflows/release.yml",
-        "publish-npm",
-        "id-token: write",
-    ),
-    (
-        ".github/workflows/release.yml",
-        "publish-crates",
-        "id-token: write",
-    ),
-];
+/// The only write scopes any job is granted: none.
+const WRITES: [(&str, &str, &str); 0] = [];
 
 /// The text of `path`, relative to the repository root.
 fn read(path: &str) -> String {
@@ -362,11 +334,6 @@ fn each_checkout_fetches_the_head_alone_unless_its_job_reads_history() {
         (".github/workflows/benchmarks.yml", "harness-emulator", "1"),
         (".github/workflows/device-tests.yml", "simulator", "1"),
         (".github/workflows/device-tests.yml", "emulator", "1"),
-        (".github/workflows/release.yml", "jar", "1"),
-        (".github/workflows/release.yml", "build", "1"),
-        (".github/workflows/release.yml", "publish", "1"),
-        (".github/workflows/release.yml", "npm-package", "1"),
-        (".github/workflows/release.yml", "publish-crates", "1"),
     ];
     let mut seen = Vec::new();
     for path in WORKFLOWS {

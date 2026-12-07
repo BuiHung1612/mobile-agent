@@ -11,7 +11,7 @@ A daemon keeps a live mirror of each attached screen (windows, accessibility tre
 
 ## Fork notice
 
-Mobipilot is a renamed fork of [gesposito/mobile-agent](https://github.com/gesposito/mobile-agent). All of the design and the code are the original author's work; thank you for building it and releasing it under the MIT License. This fork renames it, to avoid a clash with the original, adds a CI build that publishes ready-made binaries, so that a machine installs them instead of compiling Rust, and the changes below. Upstream's own release flow is kept as it was (`.github/workflows/release.yml`).
+Mobipilot is a renamed fork of [gesposito/mobile-agent](https://github.com/gesposito/mobile-agent). All of the design and the code are the original author's work; thank you for building it and releasing it under the MIT License. This fork renames it, to avoid a clash with the original, adds a CI build that publishes ready-made binaries, so that a machine installs them instead of compiling Rust, and the changes below. The fork follows its own course and takes nothing further from the original; its release flow is `.github/workflows/fork-release.yml`.
 
 ### Changes from the original
 
