@@ -166,6 +166,12 @@ pub struct MirrorConfig {
     /// iPhone's screenshots; `None` for a stream, the default. The driver's
     /// attachment sets it.
     pub slow_frames: Option<SlowFrames>,
+    /// Whether a frame change moves a settle wait's quiet window. A source
+    /// whose every packet counts as a change, scrcpy's stream, sets it
+    /// false: its frames still time the first change after an input, but
+    /// the screen is quiet when the tree is, since the packets keep coming
+    /// after the content has stopped moving. True by default.
+    pub frames_extend_quiet: bool,
 }
 
 impl Default for MirrorConfig {
@@ -177,6 +183,7 @@ impl Default for MirrorConfig {
             probe_anchors: DEFAULT_PROBE_ANCHORS,
             overscroll: DEFAULT_OVERSCROLL,
             slow_frames: None,
+            frames_extend_quiet: true,
         }
     }
 }
@@ -448,7 +455,10 @@ impl Mirror {
     pub fn timestamps(&self) -> Timestamps {
         Timestamps {
             last_frame: self.replica.frame,
-            last_frame_change: self.replica.last_frame_change,
+            last_frame_change: self
+                .replica
+                .last_frame_change
+                .filter(|_| self.config.frames_extend_quiet),
             last_tree_change: self.replica.last_tree_change,
             last_read: self.replica.last_read,
             last_action: self.replica.last_action,
@@ -1351,7 +1361,8 @@ impl Mirror {
                 .signals
                 .frames()
                 .then_some(self.replica.last_frame_change)
-                .flatten();
+                .flatten()
+                .filter(|_| self.config.frames_extend_quiet);
             let last = [tree, frames, self.replica.last_action]
                 .into_iter()
                 .flatten()

@@ -134,6 +134,27 @@ fn a_continuous_animation_is_not_settled_after_the_maximum_and_names_frame_chang
 }
 
 #[test]
+fn frames_that_do_not_extend_quiet_leave_the_wait_to_the_tree() {
+    let target = FakeTarget::new(Screen::load("compose-anim").read());
+    for k in 0..=250 {
+        target.at(ms(16 * k), Step::Frame(k % 2));
+    }
+    let config = MirrorConfig {
+        frames_extend_quiet: false,
+        ..MirrorConfig::default()
+    };
+    let mut mirror = Mirror::new(target.backend(), config);
+    mirror.pump().unwrap();
+    target.advance(ms(100));
+    mirror.pump().unwrap();
+
+    let settle = mirror.settle(&SettleOptions::default()).unwrap();
+    assert!(settle.settled, "packets after the content stopped do not hold it");
+    assert!(settle.elapsed < Duration::from_secs(1), "{:?}", settle.elapsed);
+    assert_eq!(mirror.timestamps().last_frame_change, None);
+}
+
+#[test]
 fn an_animation_that_also_sends_tree_events_names_both_signals() {
     let target = FakeTarget::new(Screen::load("login").read());
     for k in 0..=250 {

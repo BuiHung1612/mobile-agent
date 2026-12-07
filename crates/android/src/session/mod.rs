@@ -420,6 +420,12 @@ impl Session {
         }
     }
 
+    /// Whether the frames are scrcpy's packets, each one a change signal
+    /// whatever it shows; valid once [`Session::backend`] has run.
+    pub fn frames_are_packets(&self) -> bool {
+        self.inner.scrcpy_wired.load(Ordering::SeqCst)
+    }
+
     /// The scrcpy stream as the frame source, when it came up within
     /// [`SCRCPY_READY`]; otherwise it is stopped and the session has no
     /// frames, as before.

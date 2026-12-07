@@ -240,7 +240,10 @@ impl Driver for AndroidDevices {
                 _stop: stop,
             }),
             display: Box::new(display),
-            config: MirrorConfig::default(),
+            config: MirrorConfig {
+                frames_extend_quiet: !session.frames_are_packets(),
+                ..MirrorConfig::default()
+            },
             capture: Some(Box::new(AgentScreenshots(session.clone()))),
             report: Some(Arc::new(SessionReport {
                 session,
