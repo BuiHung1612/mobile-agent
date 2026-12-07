@@ -52,7 +52,7 @@ pub(super) fn of_class(
     let permission = if simulator {
         yes(
             Some("xcrun simctl privacy"),
-            Some("needs --device with the exact Simulator UDID and an app bundle id; the CLI runs it on a macOS host"),
+            Some("needs --device with the exact Simulator UDID and an app bundle id; the CLI runs it on a macOS host; which services work depends on the host's simctl (camera and notifications may be refused)"),
         )
     } else {
         cap(
@@ -61,15 +61,14 @@ pub(super) fn of_class(
             Some("permission supports iOS Simulators on macOS only"),
         )
     };
-    let alert = if simulator {
-        yes(
-            None,
-            Some("needs a system dialog in the tree; refused with no_system_alert otherwise"),
-        )
-    } else {
-        cap("unknown", None, Some(UNEXERCISED))
-    };
-    let keyboard_hide = if android {
+    // Not settled per target: the command is class-independent and has been
+    // exercised by hand on a Simulator only, so it is `unknown` everywhere.
+    let alert = cap(
+        "unknown",
+        None,
+        Some("needs a system dialog in the tree (refused with no_system_alert otherwise); not verified per target"),
+    );
+    let keyboard_hide = if class == TargetClass::AndroidEmulator {
         yes(Some("Back"), Some(HIDE_NOTE))
     } else if simulator {
         yes(Some("Escape"), Some(HIDE_NOTE))
@@ -81,10 +80,16 @@ pub(super) fn of_class(
             Some("paste"),
             Some("replaces the pasteboard and can show iOS's paste banner; a text of at most 32 US-keyboard characters is typed as keys"),
         )
-    } else {
+    } else if android {
         yes(
             Some("set"),
             Some("the field's value is set directly, not pasted"),
+        )
+    } else {
+        cap(
+            "unknown",
+            None,
+            Some("an iPhone may paste long or non-ASCII text through the clipboard; the method is not settled per device, a reply's `method` says"),
         )
     };
     json!({
@@ -93,10 +98,14 @@ pub(super) fn of_class(
         "alert": alert,
         "keyboardHide": keyboard_hide,
         "textEntry": text_entry,
-        "verifyEach": yes(
-            None,
-            Some("needs a readable, unmasked field value before typing; refused with invalid_argument, nothing sent, otherwise"),
-        ),
+        "verifyEach": if simulator {
+            yes(
+                None,
+                Some("needs a readable, unmasked field value before typing; refused with invalid_argument, nothing sent, otherwise"),
+            )
+        } else {
+            cap("unknown", None, Some(UNEXERCISED))
+        },
     })
 }
 
@@ -184,11 +193,11 @@ mod tests {
     }
 
     #[test]
-    fn text_entry_is_pasted_on_a_simulator_and_set_elsewhere() {
+    fn text_entry_is_pasted_on_a_simulator_set_on_android_and_unknown_on_an_iphone() {
         for (class, via) in [
-            (TargetClass::Simulator, "paste"),
-            (TargetClass::AndroidEmulator, "set"),
-            (TargetClass::IosDevice, "set"),
+            (TargetClass::Simulator, json!("paste")),
+            (TargetClass::AndroidEmulator, json!("set")),
+            (TargetClass::IosDevice, Value::Null),
         ] {
             assert_eq!(
                 of_class(class, None, None)["textEntry"]["via"],
@@ -203,5 +212,12 @@ mod tests {
         let phone = of_class(TargetClass::IosDevice, None, None);
         assert_eq!(supported(&phone, "alert"), "unknown");
         assert_eq!(supported(&phone, "keyboardHide"), "unknown");
+        assert_eq!(supported(&phone, "textEntry"), "unknown");
+        assert_eq!(supported(&phone, "verifyEach"), "unknown");
+        let device = of_class(TargetClass::AndroidDevice, None, None);
+        assert_eq!(supported(&device, "keyboardHide"), "unknown");
+        let sim = of_class(TargetClass::Simulator, None, None);
+        assert_eq!(supported(&sim, "alert"), "unknown");
+        assert_eq!(supported(&sim, "verifyEach"), "yes");
     }
 }

@@ -338,11 +338,11 @@ Not done: export to Maestro YAML, and recording `wait` steps.
 | Capability | Derived from |
 |---|---|
 | `frames` | `unknown` until the target is attached; then `yes` with `via` the driver's frame source (`scrcpy video stream`, `emulator controller`, `agent`, `camera`, `screenshots`; `display` on a Simulator), or `no` with the driver's `frameError` as the note |
-| `permission` | `yes` on a Simulator (`xcrun simctl privacy`, macOS host, exact UDID), `no` elsewhere (`crates/cli/src/privacy.rs`) |
-| `alert` | `yes` on a Simulator, where `alert accept\|dismiss` has been exercised; `unknown` on the other classes, which run the same code |
-| `keyboardHide` | `yes` with `via` `Back` on Android and `Escape` on a Simulator; `unknown` on a phone; never sends Return |
-| `textEntry` | `via` `paste` on a Simulator (pasteboard, paste banner) and `set` on Android and iPhones, as a reply's `method: direct` says |
-| `verifyEach` | `yes`; the note states its constraint, a readable unmasked field value |
+| `permission` | `yes` on a Simulator (`xcrun simctl privacy`, macOS host, exact UDID; the note says which services depend on the host's simctl, camera and notifications may be refused), `no` elsewhere (`crates/cli/src/privacy.rs`) |
+| `alert` | `unknown` on every class: the command is the same code everywhere and is not verified per target; it needs a system dialog in the tree |
+| `keyboardHide` | `yes` with `via` `Back` on an Android emulator and `Escape` on a Simulator; `unknown` on an Android device and an iPhone; never sends Return |
+| `textEntry` | `via` `paste` on a Simulator (pasteboard, paste banner) and `set` on Android; `unknown` on an iPhone, which may paste long or non-ASCII text, as a reply's `method` says |
+| `verifyEach` | `yes` on a Simulator, `unknown` elsewhere; the note states its constraint, a readable unmasked field value |
 
 `host` carries what the drivers add about the machine, as `doctor` does: `androidScrcpy` is `{setting: "auto"|"off"|"jar", jar}`, the jar that gives Android devices frames, null when none is found. `doctor` has a `scrcpy` check on the same data (warn without a jar, skip when `MOBIPILOT_ANDROID_FRAMES=off`).
 
