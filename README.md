@@ -11,7 +11,23 @@ A daemon keeps a live mirror of each attached screen (windows, accessibility tre
 
 ## Fork notice
 
-Mobipilot is a renamed fork of [gesposito/mobile-agent](https://github.com/gesposito/mobile-agent). All of the design and the code are the original author's work; thank you for building it and releasing it under the MIT License. This fork only renames it, to avoid a clash with the original, and adds a CI build that publishes ready-made binaries, so that a machine installs them instead of compiling Rust. Upstream's own release flow is kept as it was (`.github/workflows/release.yml`).
+Mobipilot is a renamed fork of [gesposito/mobile-agent](https://github.com/gesposito/mobile-agent). All of the design and the code are the original author's work; thank you for building it and releasing it under the MIT License. This fork renames it, to avoid a clash with the original, adds a CI build that publishes ready-made binaries, so that a machine installs them instead of compiling Rust, and the changes below. Upstream's own release flow is kept as it was (`.github/workflows/release.yml`).
+
+### Changes from the original
+
+Each is in the git history under its own commit; the measurements are in `docs/reference.md` and `CHANGELOG.md`.
+
+- **Fewer agent turns.** The MCP server has a `batch` tool (steps run in order in one call, stopping at the first failure, ending with the screen's delta) and `expect`, `expectGone` and `snapshot` on its action tools, so a plannable sequence is one call. On an Android phone, a scripted five-step task took 10 calls one by one (act, then snapshot) and 1 as a batch; no agent run has been timed. An action's delta is read at its first effect, without a settle, so a screen that never rests no longer costs 3 s per action; `--expect` waits for its text without settling first.
+- **Frame streams.** Android devices get a change signal from scrcpy's server, and an iPhone from the macOS camera stack when the Camera permission is given, so a click reports `first frame change` 30 to 150 ms before its first tree delta. `docs/reference.md` says, with the numbers, when to leave frames on or turn them off.
+- **Android fixes.** The screen's size is read from the default display, not scrcpy's capture display (wrong screenshot scale and scroll strokes before), and scrcpy's frames never extend a settle's quiet window.
+- **Acting more reliably.** Refs are re-verified before a click or fill; `ambiguous_match` names the click that picks each candidate; a stale ref says what removed it; `type --verify-each` retries a dropped key; `fill` focuses the requested field with the keyboard open; `fill` reads the field at once after the keys.
+- **More ways to select and tap.** `nth=` and `text=Name#2` pick the nth match; `role=` combines with text; `tap --pixels` and `tap --points` tell screenshot pixels from device points; deep-link URLs have their spaces encoded.
+- **Waits and settling.** `wait --stable` waits on the tree alone; `wait` takes several `--text` values at once; `wait` for an element or text lists the screen it found, with `--gone`; a settle ignores the caret, holds for new spinners and reports its re-reads; `click --expect-transient` sees a toast before it is gone.
+- **Snapshots and keyboards.** Snapshots warn of a modal covering the page and of a visible keyboard, and `snapshot --hints` names unnamed controls; `keyboard status` and `keyboard hide`; `alert accept|dismiss` needs an exact button label; `permission grant|reset` is scoped to one app.
+- **Sessions and tracing.** A device gets a session of its own by default, so refs, claims and cancel do not cross; a batch keeps an explicit session; `--trace` appends redacted JSONL request timings; errors carry a `Next:` step.
+- **Batch files and timing.** `batch --file` reads argv arrays or command strings; `--ms` and `sleep` work inside a batch; `type --delay` paces keys.
+- **iPhone and Simulator.** `get page` reads Safari's page text on a Simulator through the Web Inspector; the camera path for iPhone frames allows screen-capture devices before the first AVFoundation use (it listed no phone without that).
+- **Install and agent docs.** A Homebrew tap (`brew install mobipilot`) updated by each release, and `AGENTS.md` for agents: new-machine install, parallel runs, when to batch, and when to turn frames on or off.
 
 ## Install (prebuilt, no Rust needed)
 
