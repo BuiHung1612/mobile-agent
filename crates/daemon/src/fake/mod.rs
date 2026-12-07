@@ -339,6 +339,8 @@ pub struct FakeDriver {
     typing: Typing,
     /// Whether the keyboard stays up over every fixture screen.
     keyboard: bool,
+    /// Whether the frames are uniformly black, as a secure window's are.
+    black: bool,
     /// Whether fake iPhones' screenshots can be subscribed to.
     device_frames: bool,
     /// The runner processes of the fake iPhones.
@@ -435,6 +437,7 @@ impl FakeDriver {
             lists: Lists::default(),
             typing: Typing::Whole,
             keyboard: false,
+            black: false,
             device_frames: true,
             runners: Runners::default(),
             lost_runner: None,
@@ -512,6 +515,12 @@ impl FakeDriver {
     /// fixture apps when `up` is set, whether or not a field has focus.
     pub fn with_keyboard(mut self, up: bool) -> FakeDriver {
         self.keyboard = up;
+        self
+    }
+
+    /// These targets, their frames uniformly black when `black` is set.
+    pub fn with_black_frames(mut self, black: bool) -> FakeDriver {
+        self.black = black;
         self
     }
 
@@ -676,6 +685,7 @@ impl Driver for FakeDriver {
             FromDriver {
                 runner,
                 reads: Arc::clone(&self.reads.0),
+                black: self.black,
             },
         );
         if target.class == TargetClass::AndroidEmulator

@@ -107,6 +107,7 @@ struct State {
     frames: Vec<FrameMeta>,
     base_hash: u64,
     ignored: Option<FrameRegion>,
+    black: bool,
     read_cost: Duration,
     input_cost: Duration,
     probe_cost: Duration,
@@ -141,6 +142,7 @@ impl FakeTarget {
                 frames: Vec::new(),
                 base_hash: 0,
                 ignored: None,
+                black: false,
                 read_cost: Duration::ZERO,
                 input_cost: Duration::ZERO,
                 probe_cost: Duration::ZERO,
@@ -266,6 +268,11 @@ impl FakeTarget {
     /// than only the requested ones.
     pub fn whole_reads(&self, whole: bool) {
         self.lock().whole_reads = whole;
+    }
+
+    /// Whether the target's frames are uniformly black.
+    pub fn black(&self, black: bool) {
+        self.lock().black = black;
     }
 
     /// The region the mirror last asked the frame source to leave out of
@@ -578,6 +585,10 @@ impl FrameSource for FakeTarget {
         let now = s.now;
         s.happen(now);
         s.frames.last().copied()
+    }
+
+    fn latest_is_black(&self) -> bool {
+        self.lock().black
     }
 
     fn encode(&mut self, request: &EncodeRequest) -> Result<Vec<u8>, BackendError> {

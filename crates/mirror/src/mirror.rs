@@ -1860,6 +1860,15 @@ impl Mirror {
         })
     }
 
+    /// Whether the frame source's latest frame is uniformly black. A sampled
+    /// check, cheap enough for every snapshot; `false` without frames.
+    pub fn frame_is_black(&self) -> bool {
+        self.backend
+            .frames
+            .as_ref()
+            .is_some_and(|f| f.latest_is_black())
+    }
+
     /// The replica's revision: it grows whenever a read changes the replica.
     pub fn revision(&self) -> u64 {
         self.replica.revision

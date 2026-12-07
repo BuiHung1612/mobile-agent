@@ -241,6 +241,25 @@ pub fn encode_jpeg(frame: &Frame, request: &EncodeRequest) -> Result<Vec<u8>, Ba
     Ok(out)
 }
 
+/// Whether every pixel of a 64 by 64 grid over the RGB888 `pixels` is exactly
+/// 0, 0, 0. A dark theme is not black: its text, icons and status bar put
+/// non-zero samples on the grid, and one such sample says "not black".
+/// An empty or short buffer is not black.
+fn rgb_is_black(pixels: &[u8], width: u32, height: u32) -> bool {
+    const GRID: usize = 64;
+    let (w, h) = (width as usize, height as usize);
+    if w == 0 || h == 0 || pixels.len() < w * h * BYTES_PER_PIXEL {
+        return false;
+    }
+    (0..GRID).all(|j| {
+        let y = j * (h - 1) / (GRID - 1);
+        (0..GRID).all(|i| {
+            let at = (y * w + i * (w - 1) / (GRID - 1)) * BYTES_PER_PIXEL;
+            pixels[at..at + BYTES_PER_PIXEL] == [0; BYTES_PER_PIXEL]
+        })
+    })
+}
+
 /// The most recent frames with their metadata, newest last.
 #[derive(Default)]
 pub(crate) struct FrameStore {
@@ -341,6 +360,14 @@ impl FrameSource for ControllerFrames {
             .latest()
     }
 
+    fn latest_is_black(&self) -> bool {
+        let store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        store
+            .latest()
+            .and_then(|meta| store.get(meta.seq))
+            .is_some_and(|f| rgb_is_black(f.pixels(), f.width(), f.height()))
+    }
+
     fn encode(&mut self, request: &EncodeRequest) -> Result<Vec<u8>, BackendError> {
         let frame = self
             .store
@@ -363,6 +390,19 @@ impl FrameSource for ControllerFrames {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_uniformly_black_frame_is_black() {
+        let (w, h) = (100u32, 200u32);
+        let mut pixels = vec![0u8; (w * h) as usize * 3];
+        assert!(rgb_is_black(&pixels, w, h));
+        // A dark theme: near-black everywhere, one sample off by one.
+        pixels[0] = 1;
+        assert!(!rgb_is_black(&pixels, w, h));
+        assert!(!rgb_is_black(&[], 0, 0));
+        assert!(!rgb_is_black(&pixels[..10], w, h));
+    }
+
     use prost::bytes::Bytes;
 
     fn frame(width: u32, height: u32, fill: impl Fn(u32, u32) -> [u8; 3]) -> Frame {

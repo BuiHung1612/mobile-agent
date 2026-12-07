@@ -858,7 +858,11 @@ pub(crate) fn attach(
         home_returns,
         read_cost,
     } = timing;
-    let FromDriver { runner, reads } = driver;
+    let FromDriver {
+        runner,
+        reads,
+        black,
+    } = driver;
     let device = Device::new(platform)
         .with_keyboard(keyboard)
         .with_slide(slide)
@@ -870,6 +874,7 @@ pub(crate) fn attach(
     // with each read, so a window that appears, such as SpringBoard's
     // prompt, arrives with the next read.
     target.whole_reads(true);
+    target.black(black);
     target.frame_size(pixels(kit.width()), pixels(kit.height()), Rotation::R0);
     let shared = Arc::new(Shared {
         target: target.clone(),
@@ -942,6 +947,8 @@ pub(crate) struct FromDriver {
     pub runner: Option<FakeRunner>,
     /// The driver's count of the reads of its targets' trees.
     pub reads: Arc<AtomicUsize>,
+    /// Whether the target's frames are uniformly black.
+    pub black: bool,
 }
 
 /// One of the backend's parts; all share the target and the device.
@@ -992,6 +999,10 @@ impl FrameSource for Part {
         self.target
             .latest()
             .filter(|meta| from.is_none_or(|from| meta.at >= from))
+    }
+
+    fn latest_is_black(&self) -> bool {
+        self.target.latest_is_black()
     }
 
     fn encode(&mut self, request: &EncodeRequest) -> Result<Vec<u8>, BackendError> {

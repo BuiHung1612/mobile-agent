@@ -303,6 +303,13 @@ pub trait FrameSource: Send {
     /// The most recent frame, if any.
     fn latest(&self) -> Option<FrameMeta>;
 
+    /// Whether the latest frame is uniformly black, as a screenshot of a
+    /// secure window (Android's `FLAG_SECURE`) comes back. Sources that
+    /// cannot tell keep the default, `false`.
+    fn latest_is_black(&self) -> bool {
+        false
+    }
+
     /// Encodes frame `request.seq` as JPEG, rotated by `request.rotation`
     /// and then scaled to exactly `request.width` by `request.height`.
     fn encode(&mut self, request: &EncodeRequest) -> Result<Vec<u8>, BackendError>;

@@ -108,6 +108,9 @@ fn context_warning(
             "keyboard visible; keyboard hide dismisses it without submitting the form".into(),
         );
     }
+    if target.mirror.frame_is_black() {
+        notes.push("secure_surface: the screen is uniformly black while the tree answers, as a secure window (login, CAPTCHA, payment; FLAG_SECURE) draws; needs_human: ask a human to take over this step rather than retry, an agent can neither see nor reliably drive it".into());
+    }
     if hints {
         let unnamed: Vec<_> = snapshot
             .elements
@@ -962,6 +965,39 @@ mod tests {
             warning.contains("unnamed button") && warning.contains("points"),
             "{warning}"
         );
+    }
+
+    /// A5: uniformly black frames with a live tree warn `secure_surface`
+    /// and `needs_human`; ordinary frames do not.
+    #[test]
+    fn a_black_frame_warns_that_a_human_must_take_over() {
+        use crate::{
+            driver::{AttachOptions, Driver},
+            fake::FakeDriver,
+            worker::Attached,
+        };
+        use std::sync::{Arc, Mutex};
+        for (black, warned) in [(false, false), (true, true)] {
+            let driver = FakeDriver::parse("android")
+                .unwrap()
+                .with_black_frames(black)
+                .with_frame_delay(std::time::Duration::from_millis(1));
+            let info = driver.discover().unwrap().remove(0);
+            let attachment = driver.attach(&info, &AttachOptions::default()).unwrap();
+            let mut target = Attached::new(&info, attachment, &Arc::new(Mutex::default()));
+            let snapshot = target
+                .mirror
+                .snapshot(&mirror::SnapshotOptions::full())
+                .unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            let warning = super::context_warning(&mut target, &snapshot, false, None);
+            let text = warning.unwrap_or_default();
+            assert_eq!(
+                text.contains("secure_surface") && text.contains("needs_human"),
+                warned,
+                "black={black}: {text}"
+            );
+        }
     }
 
     #[test]
