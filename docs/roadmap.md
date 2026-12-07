@@ -12,10 +12,10 @@ Ideas taken from a survey of similar projects (agent-device, mobile-mcp, Maestro
 
 ## B. Tokens and latency
 
-- [ ] B1 Tiered element lookup: cheap native query first, full tree only on a miss. Measure latency first. (maestro-runner)
-- [ ] B2 Tree normalization: drop off-screen nodes; resolve a non-tappable match to its nearest tappable ancestor. (maestro-runner)
-- [ ] B3 Regex selectors (`label~=`), snapshot `--depth`/`--scope`, large dumps written to a file with only path and size returned. (agent-device, appium-mcp)
-- [ ] B4 State the agent-death policy: restart the agent, re-send reads only, never replay actions. (maestro-runner)
+- [x] B1 Tiered element lookup: evaluated, not built. A selector resolves on the in-memory replica (listing 0.73 ms p50 on the Simulator, 0.83 ms on the emulator, docs/spikes/s15-profiles.md); the click cost is the 200 ms quiet window and post-action tree reads, which a native query would not remove. iOS has no cheaper query. Open: whether Compose's full re-read after each action merits a narrower read. (maestro-runner)
+- [x] B2 Tree normalization: off-screen nodes are already left out of `snapshot -i` and counted in a hint line (refs stay stable); a label folded into a control gets no ref. Not built: re-aiming a tap at the ancestor's centre, which would move the tap off the drawn text and could hit another control. (maestro-runner)
+- [x] B3 (partial) Regex selector `text~=`, snapshot `--scope` and a note when `--depth` cuts a listing (`--depth` already existed). Not done: large dumps written to a file with only path and size returned. (agent-device, appium-mcp)
+- [x] B4 Agent-death policy stated in AGENTS.md: one read retry after 150 ms, inputs never replayed, a lost runner detaches the target and the next command attaches again. (maestro-runner)
 
 ## C. Larger features (need a product decision)
 
