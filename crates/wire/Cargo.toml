@@ -18,7 +18,7 @@ workspace = true
 [dependencies]
 schemars = { version = "1.2.3", optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde_json = "1.0.157"
 
 [features]
 # The JSON schemas of the requests and replies (schemars' JsonSchema on

@@ -3,7 +3,7 @@
 
 mod support;
 
-use serde_json::{Value, json};
+use serde_json::json;
 use support::{APP, TestEnv, ref_of};
 
 fn is_snake_case(code: &str) -> bool {

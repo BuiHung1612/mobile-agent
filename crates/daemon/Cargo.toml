@@ -32,7 +32,7 @@ mobipilot-mirror = { version = "0.1.0-alpha.1", path = "../mirror" }
 mobipilot-protocol = { version = "0.1.0-alpha.1", path = "../protocol" }
 mobipilot-simulator = { version = "0.1.0-alpha.1", path = "../simulator" }
 mobipilot-wire = { version = "0.1.0-alpha.1", path = "../wire" }
-serde_json = "1.0.151"
+serde_json = "1.0.157"
 
 [build-dependencies]
 xxhash-rust = { version = "0.8.18", features = ["xxh3"] }
