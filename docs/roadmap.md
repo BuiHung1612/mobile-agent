@@ -19,9 +19,9 @@ Ideas taken from a survey of similar projects (agent-device, mobile-mcp, Maestro
 
 ## C. Larger features (need a product decision)
 
-- [ ] C1 Record a verified session and export it as a replayable script, optionally Maestro YAML, with secrets as placeholders. (agent-device, Maestro, Mobilewright)
-- [ ] C2 Eval harness on offline, login-free apps with deterministic state checks (ADB, sqlite), no LLM judge. (AndroidWorld, Android-Lab)
-- [ ] C3 Machine-readable `capabilities` and a stronger `doctor`. (agent-device)
+- [x] C1 (partial) `--record FILE` writes succeeded actions as a replayable `batch --file` script with stable selectors and `${VAR}` secret placeholders (`--record-as`). Not done: Maestro YAML export, `wait` steps. Masked-field detection is by field name only; `open --env` and `link` URLs are recorded as given. (agent-device, Maestro, Mobilewright)
+- [x] C2 (partial) Design in docs/research/eval-harness.md and a 3-task runner on the fake driver (crates/bench/tests/tasks.rs). Not done: tasks against a real emulator, sqlite/adb checks (the fixture apps keep state in memory only), the `mobipilot-bench` command, a committed baseline. (AndroidWorld, Android-Lab)
+- [x] C3 `capabilities` (CLI, MCP) with six capabilities per target, `unknown` where there is no evidence; `doctor` checks scrcpy. Not done: Camera permission in `doctor`. (agent-device)
 
 ## D. Many agents on one host
 
