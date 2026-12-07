@@ -149,8 +149,15 @@ fn frames_that_do_not_extend_quiet_leave_the_wait_to_the_tree() {
     mirror.pump().unwrap();
 
     let settle = mirror.settle(&SettleOptions::default()).unwrap();
-    assert!(settle.settled, "packets after the content stopped do not hold it");
-    assert!(settle.elapsed < Duration::from_secs(1), "{:?}", settle.elapsed);
+    assert!(
+        settle.settled,
+        "packets after the content stopped do not hold it"
+    );
+    assert!(
+        settle.elapsed < Duration::from_secs(1),
+        "{:?}",
+        settle.elapsed
+    );
     assert_eq!(mirror.timestamps().last_frame_change, None);
 }
 
