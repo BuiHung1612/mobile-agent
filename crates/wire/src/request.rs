@@ -372,7 +372,7 @@ pub struct Get {
     #[cfg_attr(feature = "schema", schemars(!default))]
     pub what: String,
     /// The element: a ref such as `@e3`, or a selector (`#id`, `text=...`,
-    /// `text==...`, `role=...`). Not for `page`.
+    /// `text==...`, `text~=REGEX`, `role=...`). Not for `page`.
     #[serde(
         default,
         deserialize_with = "param::needed",
@@ -576,7 +576,7 @@ pub struct Click {
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
     pub pixels: bool,
     /// The element: a ref such as `@e3`, or a selector (`#id`, `text=...`,
-    /// `text==...`, `role=...`); not given when `x` and `y` give a point.
+    /// `text==...`, `text~=REGEX`, `role=...`); not given when `x` and `y` give a point.
     #[serde(
         default,
         deserialize_with = "param::text",

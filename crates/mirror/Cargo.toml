@@ -19,6 +19,7 @@ bench = false
 
 [dependencies]
 mobipilot-protocol = { version = "0.1.0-alpha.1", path = "../protocol" }
+regex = { version = "1.13.1", default-features = false, features = ["std", "perf", "unicode"] }
 
 [dev-dependencies]
 criterion = { version = "0.8.2", default-features = false }

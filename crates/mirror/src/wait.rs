@@ -10,6 +10,25 @@ use crate::refs::Ref;
 use crate::snapshot::{Element, Role};
 use crate::verdict::Verdict;
 
+/// A regular expression a selector's `text~=` matches against an element's
+/// name or value; equal when its source is.
+#[derive(Clone, Debug)]
+pub struct Pattern(regex::Regex);
+
+impl Pattern {
+    pub fn new(source: &str) -> Result<Pattern, regex::Error> {
+        regex::Regex::new(source).map(Pattern)
+    }
+}
+
+impl PartialEq for Pattern {
+    fn eq(&self, other: &Pattern) -> bool {
+        self.0.as_str() == other.0.as_str()
+    }
+}
+
+impl Eq for Pattern {}
+
 /// The elements a wait looks for: every field present must match.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selector {
@@ -22,6 +41,8 @@ pub struct Selector {
     /// Whether `text` is the element's whole name or value, as the CLI's
     /// `text==` asks.
     pub exact: bool,
+    /// A pattern the element's name or value matches somewhere (`text~=`).
+    pub pattern: Option<Pattern>,
     /// The element's exact test identifier.
     pub identifier: Option<String>,
     pub role: Option<Role>,
@@ -77,6 +98,9 @@ impl fmt::Display for Selector {
             let kind = if self.exact { "exact text" } else { "text" };
             parts.push(format!("{kind} {text:?}"));
         }
+        if let Some(pattern) = &self.pattern {
+            parts.push(format!("text matching {:?}", pattern.0.as_str()));
+        }
         if let Some(reference) = self.reference {
             parts.push(format!("@{reference}"));
         }
@@ -112,6 +136,10 @@ impl Selector {
                     name.contains(text) || value.is_some_and(|v| v.contains(text))
                 }
             })
+            && self
+                .pattern
+                .as_ref()
+                .is_none_or(|p| p.0.is_match(name) || value.is_some_and(|v| p.0.is_match(v)))
             && self
                 .identifier
                 .as_deref()
@@ -212,5 +240,23 @@ impl fmt::Display for SnapshotSummary {
             write!(f, "\n({} more lines)", self.omitted)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pattern_matches_the_name_or_the_value() {
+        let selector = Selector {
+            pattern: Some(Pattern::new("Wi-Fi|Control Center").unwrap()),
+            ..Selector::default()
+        };
+        let hit = |name, value| selector.matches(name, value, None, Role::Button, None);
+        assert!(hit("Open Control Center now", None));
+        assert!(hit("x", Some("Wi-Fi")));
+        assert!(!hit("Bluetooth", None));
+        assert!(Pattern::new("(").is_err());
     }
 }

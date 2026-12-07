@@ -32,7 +32,7 @@ Refs
 Selectors
   Where a ref goes, a selector works too: #login-submit (test id),
   text=Sign in (name or value contains it), text==Row 1 (the whole name
-  or value), role=switch, role=textbox text=Email, or bare text. A selector waits up to the timeout
+  or value), text~=Wi-Fi|Control (regex), role=switch, role=textbox text=Email, or bare text. A selector waits up to the timeout
   for a match, in view or not; a match that is covered or out of view is
   refused at once, as its ref would be. Refs never wait.
 

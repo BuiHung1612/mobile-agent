@@ -20,7 +20,7 @@ Commands
   batch 'click @e3 --expect Cart' 'snapshot -i'   steps in order; --expect/--expect-gone
                                    stop it on a mismatch; the last step gives its delta
 
-Targets: @e4, #test-id, text=contains, text==exact, role=switch, or x y points.
+Targets: @e4, #test-id, text=contains, text==exact, text~=regex, role=switch, or x y points.
 Output: --json prints {"success","data","error"}; a failure exits 1 with a
 snake_case code. Several devices: --device ID or --platform; --session NAME
 keeps claims and refs apart; --force takes a target over.

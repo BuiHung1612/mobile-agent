@@ -33,6 +33,7 @@ use mirror::{
     Condition, Element, MirrorError, Rect, Ref, Role, Selector, Snapshot, SnapshotOptions,
     SnapshotSummary, Target, WaitOutcome,
 };
+use mirror::Pattern;
 use serde_json::{Value, json};
 
 use crate::wire::code::{self, AMBIGUOUS_MATCH, ELEMENT_CHANGED, ELEMENT_NOT_FOUND};
@@ -152,6 +153,12 @@ impl Aim {
             }
             return Ok(Aim::Exact(text.to_owned()));
         }
+        if let Some(source) = trimmed.strip_prefix("text~=") {
+            return Ok(Aim::Select(Selector {
+                pattern: Some(pattern(source, text)?),
+                ..Selector::default()
+            }));
+        }
         if let Some(name) = trimmed.strip_prefix("role=") {
             let (name, text) = name
                 .split_once(' ')
@@ -165,12 +172,18 @@ impl Aim {
                 ..Selector::default()
             };
             if let Some(text) = text {
+                if let Some(source) = text.strip_prefix("text~=") {
+                    selector.pattern = Some(pattern(source, text)?);
+                    return Ok(Aim::Select(selector));
+                }
                 let (text, exact) = if let Some(text) = text.strip_prefix("text==") {
                     (text, true)
                 } else if let Some(text) = text.strip_prefix("text=") {
                     (text, false)
                 } else {
-                    return Err(invalid("a role followed by text=... or text==..."));
+                    return Err(invalid(
+                        "a role followed by text=..., text==... or text~=...",
+                    ));
                 };
                 if text.is_empty() {
                     return Err(invalid("a nonempty text"));
@@ -186,6 +199,16 @@ impl Aim {
         }
         Ok(Aim::Select(Selector::text(text)))
     }
+}
+
+/// The pattern of a `text~=` selector; `whole` is the selector as written.
+fn pattern(source: &str, whole: &str) -> Result<Pattern, Failure> {
+    Pattern::new(source).map_err(|e| {
+        Failure::new(
+            code::INVALID_ARGUMENT,
+            format!("{whole:?} has no valid regular expression after text~=: {e}"),
+        )
+    })
 }
 
 /// A stale ref that stood for its twin (design D3 of action-verdicts): the
@@ -1258,6 +1281,20 @@ mod tests {
     }
 
     #[test]
+    fn a_text_pattern_selects_by_regular_expression() {
+        let Aim::Select(selector) = Aim::parse("text~=Wi-Fi|Control Center").unwrap() else {
+            panic!("not a selector");
+        };
+        assert_eq!(selector.pattern, Some(Pattern::new("Wi-Fi|Control Center").unwrap()));
+        assert_eq!(selector.text, None);
+        let Aim::Select(narrowed) = Aim::parse("role=button text~=^Al+ow$").unwrap() else {
+            panic!("not a selector");
+        };
+        assert_eq!(narrowed.role, Some(Role::Button));
+        assert!(Aim::parse("nth=2 text~=a|b").is_ok());
+    }
+
+    #[test]
     fn a_role_can_be_narrowed_by_contained_or_exact_text() {
         assert_eq!(
             Aim::parse("role=textbox text=Email").unwrap(),
@@ -1304,7 +1341,9 @@ mod tests {
                 ..Selector::default()
             })
         );
-        for bad in ["@x1", "ref=", "#", "role=nothing", "  ", "text=="] {
+        for bad in [
+            "@x1", "ref=", "#", "role=nothing", "  ", "text==", "text~=(", "role=button text~=[",
+        ] {
             assert_eq!(
                 Aim::parse(bad).unwrap_err().code,
                 code::INVALID_ARGUMENT,

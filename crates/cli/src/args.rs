@@ -214,7 +214,7 @@ Examples:
         visible_alias = "tap",
         after_help = "\
 Targets: @e3, ref=e3 or e3 from the last snapshot; #id; text=Sign in (contains);
-text==Sign in (the whole name or value); role=switch; or x y in device points.
+text==Sign in (the whole name or value); text~=Wi-Fi|Control (regex); role=switch; or x y in device points.
 
 The reply comes once the tap's first frame change and first tree delta have
 arrived, or after 200 ms without a change, at most 1 s, and reports them from
@@ -554,7 +554,7 @@ pub struct ClickArgs {
     /// Observe text appearing after dispatch, before it can vanish during settle (up to 3s)
     #[arg(long, value_name = "TEXT")]
     pub expect_transient: Option<String>,
-    /// A ref (@e3, ref=e3, e3), a selector (#id, text=..., text==..., role=...) or x and y in device points
+    /// A ref (@e3, ref=e3, e3), a selector (#id, text=..., text==..., text~=REGEX, role=...) or x and y in device points
     #[arg(required_unless_present_any = ["points", "pixels"], num_args = 1..=2, value_name = "TARGET")]
     pub target: Vec<String>,
     /// Tap X,Y in device points
