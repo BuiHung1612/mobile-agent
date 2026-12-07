@@ -154,41 +154,12 @@ fn after_of(env: &TestEnv, target: &str) -> serde_json::Value {
 }
 
 #[test]
-fn a_click_that_changes_the_screen_settles_again_and_reads_it_whole() {
+fn a_click_answers_at_its_first_effect_without_settling_again() {
     let env = TestEnv::start("android");
     log_in(&env);
     env.cli(&["press", "Back"]).ok();
     let after = after_of(&env, "#tab-list");
-    assert_eq!(after["settledAgain"], true, "{after}");
-    assert_eq!(after["snapshot"]["kind"], "full", "{after}");
-    assert!(
-        after["snapshot"]["tree"]
-            .as_str()
-            .is_some_and(|tree| tree.contains("Row 1")),
-        "{after}"
-    );
-}
-
-#[test]
-fn a_click_that_changes_little_is_not_read_again() {
-    let env = TestEnv::start("android");
-    log_in(&env);
-    env.cli(&["press", "Back"]).ok();
-    after_of(&env, "#tab-list");
-    let after = after_of(&env, "#tab-list");
     assert!(after.get("settledAgain").is_none(), "{after}");
-}
-
-#[test]
-fn a_scroll_is_never_read_again() {
-    let env = TestEnv::start("android");
-    log_in(&env);
-    env.cli(&["press", "Back"]).ok();
-    click(&env, &["#tab-list"]).ok();
-    let run = env.cli_env(
-        &["--json", "scroll", "down", "400"],
-        &[("MOBIPILOT_NO_DELTA", "0")],
-    );
-    let after = run.ok().json()["data"]["after"].clone();
-    assert!(after.get("settledAgain").is_none(), "{after}");
+    assert!(after.get("settled").is_none(), "{after}");
+    assert!(after["snapshot"].is_object(), "{after}");
 }

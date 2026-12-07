@@ -219,10 +219,10 @@ text==Sign in (the whole name or value); role=switch; or x y in device points.
 The reply comes once the tap's first frame change and first tree delta have
 arrived, or after 200 ms without a change, at most 1 s, and reports them from
 the dispatch: dispatchMs, frameChangeMs and treeDeltaMs, the last two absent
-when they did not come. The screen's delta follows once it settled; when the
-action changed the screen (a whole new listing, a new heading or three refs
-gone) it settles again for 400 ms of quiet and lists the whole screen, so no
-snapshot -i is needed; --no-delta leaves it out.
+when they did not come. The screen's delta follows at once, read at that first effect without
+waiting for the screen to settle (content that comes later: --expect TEXT,
+wait --text or wait --settle), so no snapshot -i is needed; --no-delta leaves
+it out.
 
 Examples:
   mobipilot click @e3
@@ -452,7 +452,7 @@ Examples:
 /// What an action that changes the screen answers with besides its own line.
 #[derive(Args, Debug, Clone, Default)]
 pub struct After {
-    /// Answer with the action's line alone, without the screen's delta once it has settled (for a wait on an element or text, without the listing)
+    /// Answer with the action's line alone, without the screen's delta (for a wait on an element or text, without the listing)
     #[arg(long, env = "MOBIPILOT_NO_DELTA", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub no_delta: bool,
     /// After the action, wait for an element showing this text, up to the default timeout (3000 ms); else fail with expectation_failed and the screen, stopping a batch

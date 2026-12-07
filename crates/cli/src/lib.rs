@@ -473,9 +473,7 @@ pub(crate) fn follow_up(
             with_listing(reply, settings)
         }
         _ => match after(command) {
-            Some(after) if !after.no_delta => {
-                with_delta(reply, settings, rereads(command), enters_text(command))
-            }
+            Some(after) if !after.no_delta => with_delta(reply, settings),
             _ => reply,
         },
     }
@@ -593,134 +591,29 @@ fn with_listing(mut reply: Reply, settings: &Settings) -> Reply {
     reply
 }
 
-/// The quiet window of the second settle after an action that changed the
-/// screen, in ms.
-const SCREEN_QUIET_MS: u64 = 400;
-
-/// The longest the screen is given to settle before its delta, in ms: a
-/// screen that never rests, a carousel or a banner, made every action wait
-/// the 3 s a settle gives up after, and the delta of a screen that has not
-/// rested by now reads the same.
-const DELTA_SETTLE_MS: u64 = 1000;
-
-/// Whether the action may have opened another screen, which settles again:
-/// a tap, a key or a field's text, but not a scroll or a swipe, which move
-/// the same screen's content.
-fn rereads(command: &args::Command) -> bool {
-    !matches!(command, args::Command::Scroll(_) | args::Command::Swipe(_))
-}
-
-/// Whether the command enters text into a field, whose ref stays on a screen
-/// that is the same one.
-fn enters_text(command: &args::Command) -> bool {
-    matches!(command, args::Command::Fill(_) | args::Command::Type(_))
-}
-
-/// Whether a whole listing that came for a text entry still holds the field
-/// the reply names: the screen is the same one, shown whole because a tiny
-/// listing (a field and its Cancel button under the keyboard) changed by more
-/// than the delta's share, so that no second settle is called for.
-fn keeps_field(reply: &Value, delta: &Value) -> bool {
-    reply["ref"]
-        .as_str()
-        .and_then(|field| field.strip_prefix('@'))
-        .is_some_and(|field| delta["refs"].get(field).is_some())
-}
-
-/// Whether a delta snapshot says the screen is another: the whole listing
-/// came in place of a splice, a heading came, or three refs or more went.
-fn screen_changed(delta: &Value) -> bool {
-    match delta["kind"].as_str() {
-        Some("full") => true,
-        Some("delta") => {
-            let removed = delta["changes"]
-                .as_array()
-                .map_or(0, |c| c.iter().filter(|c| c["op"] == "remove").count());
-            let heading = delta["treeChange"]["lines"]
-                .as_array()
-                .is_some_and(|lines| {
-                    lines
-                        .iter()
-                        .filter_map(Value::as_str)
-                        .any(|line| line.trim_start().starts_with("- heading"))
-                });
-            heading || removed >= 3
-        }
-        _ => false,
-    }
-}
-
-/// `reply` with `after`: the screen's delta once it settled, as `wait
-/// --settle` and `snapshot -i --delta` give it, so that an agent needs
-/// neither after an action. A delta that cannot be had leaves the reply as
-/// it was.
-fn with_delta(mut reply: Reply, settings: &Settings, reread: bool, text: bool) -> Reply {
-    let ask = |command| ask(settings, command);
-    let settle = wire::Command::Wait(wire::Wait {
-        settle: true,
-        timeout: Some(DELTA_SETTLE_MS).into(),
-        tree_only: request::settle_tree_only(),
-        ..wire::Wait::default()
-    });
+/// `reply` with `after`: the screen's delta, as `snapshot -i --delta` gives
+/// it, so that an agent needs no snapshot after an action. It is read right
+/// after the action's first effect, which the action's own reply waited for,
+/// and not after a settle: a frame signal says the screen changed, not that
+/// it stopped, and a screen that never rests, a carousel or a banner, made
+/// every action wait the 3 s a settle gives up after. An agent that needs
+/// content that comes later asks for it, with `--expect TEXT`, `wait --text`
+/// or `wait --settle`. A delta that cannot be had leaves the reply as it
+/// was.
+fn with_delta(mut reply: Reply, settings: &Settings) -> Reply {
     let delta = wire::Command::Snapshot(wire::Snapshot {
         interactive: true,
         delta: true,
         ..wire::Snapshot::default()
     });
-    let mut settled = ask(settle).filter(|r| r.success);
-    let mut unsettled = settled.as_ref().and_then(|r| r.warning.clone());
-    let Some(mut delta) = ask(delta).filter(|r| r.success) else {
+    let Some(delta) = ask(settings, delta).filter(|r| r.success) else {
         return reply;
     };
-    let mut again = false;
-    let snapshot = &delta.data["snapshot"];
-    let same_field = text && snapshot["kind"] == "full" && keeps_field(&reply.data, snapshot);
-    if reread && unsettled.is_none() && !same_field && screen_changed(snapshot) {
-        // (Not on a screen that did not rest in the first settle: a second
-        // quiet window would only run out its maximum too.)
-        // A new screen's content often comes after its first nodes, as a
-        // product page's did on the settle bench: wait out a longer quiet
-        // window and read the whole listing, which becomes the delta's base.
-        let quiet = wire::Command::Wait(wire::Wait {
-            settle: true,
-            quiet: SCREEN_QUIET_MS.into(),
-            timeout: Some(DELTA_SETTLE_MS).into(),
-            tree_only: request::settle_tree_only(),
-            ..wire::Wait::default()
-        });
-        let whole = wire::Command::Snapshot(wire::Snapshot {
-            interactive: true,
-            delta: true,
-            full: true,
-            ..wire::Snapshot::default()
-        });
-        if let Some(read) = ask(quiet)
-            .filter(|r| r.success)
-            .and_then(|r| ask(whole).filter(|w| w.success).map(|w| (r, w)))
-        {
-            unsettled = read.0.warning.clone();
-            settled = Some(read.0);
-            delta = read.1;
-            again = true;
-        }
-    }
     if let Value::Object(data) = &mut reply.data {
-        let mut after = serde_json::json!({
-            "settled": settled.map(|r| r.data["settled"].clone()),
-            "snapshot": delta.data["snapshot"],
-        });
-        if again {
-            after["settledAgain"] = true.into();
-        }
-        data.insert("after".to_owned(), after);
-    }
-    // The settle's own warning would otherwise be lost: it waited its whole
-    // maximum and the agent was told nothing.
-    if let Some(unsettled) = unsettled.filter(|w| !w.is_empty()) {
-        reply.warning = Some(match reply.warning.take() {
-            Some(warning) => format!("{warning}; {unsettled}"),
-            None => unsettled,
-        });
+        data.insert(
+            "after".to_owned(),
+            serde_json::json!({"snapshot": delta.data["snapshot"]}),
+        );
     }
     reply
 }
@@ -762,42 +655,5 @@ mod tests {
         assert!(reply.success);
         assert_eq!(calls, 2);
         assert!(reply.warning.unwrap().contains("no input was replayed"));
-    }
-    use serde_json::json;
-
-    use super::{keeps_field, screen_changed};
-
-    #[test]
-    fn a_whole_listing_that_holds_the_filled_field_is_the_same_screen() {
-        let reply = json!({"ref": "@e11", "filled": "@e11"});
-        let whole = |refs: serde_json::Value| json!({"kind": "full", "refs": refs});
-        assert!(keeps_field(&reply, &whole(json!({"e11": {}, "e12": {}}))));
-        assert!(!keeps_field(&reply, &whole(json!({"e20": {}}))));
-        assert!(!keeps_field(
-            &json!({"ref": null}),
-            &whole(json!({"e11": {}}))
-        ));
-    }
-
-    #[test]
-    fn a_whole_listing_a_heading_or_three_removed_refs_say_the_screen_changed() {
-        assert!(screen_changed(&json!({"kind": "full", "tree": ""})));
-        assert!(!screen_changed(&json!({"kind": "unchanged"})));
-        let delta = |lines: &[&str], removed: usize| {
-            json!({
-                "kind": "delta",
-                "changes": vec![json!({"op": "remove", "ref": "e1"}); removed],
-                "treeChange": {"lines": lines},
-            })
-        };
-        assert!(!screen_changed(&delta(
-            &["- button \"Cart, 1 items\" [ref=e2]"],
-            2
-        )));
-        assert!(screen_changed(&delta(&["- button \"Cart\" [ref=e2]"], 3)));
-        assert!(screen_changed(&delta(
-            &["- heading \"My cart\" [ref=e2]"],
-            0
-        )));
     }
 }

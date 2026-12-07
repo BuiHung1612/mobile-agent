@@ -465,18 +465,24 @@ fn a_settle_counts_its_re_reads_and_their_time() {
     assert!(data["readMs"].is_f64() || data["readMs"].is_u64(), "{data}");
 }
 
-/// The delta that follows an action hides a settle that hit its maximum:
-/// the agent waited 3 s and was told nothing.
+/// The delta that follows an action is read at the action's first effect,
+/// so a screen that never rests costs the agent no settle's 3 s.
 #[test]
-fn an_action_whose_screen_never_settles_says_so_beside_its_delta() {
+fn an_action_whose_screen_never_settles_answers_with_its_delta_at_once() {
     let env = TestEnv::start("android");
     env.cli(&["open", APP]).ok();
+    let started = std::time::Instant::now();
     let run = env.cli_env(&["click", "#tab-anim"], &[("MOBIPILOT_NO_DELTA", "0")]);
     let run = run.ok();
     assert!(
-        run.stderr.contains("did not settle"),
+        !run.stderr.contains("did not settle") && run.stdout.contains("id=anim-toggle"),
         "stderr: {}\nstdout: {}",
         run.stderr,
         run.stdout
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(2500),
+        "{:?}",
+        started.elapsed()
     );
 }

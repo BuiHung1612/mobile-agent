@@ -3,8 +3,8 @@ mobipilot: drive Android and iOS targets; refs, selectors and JSON follow agent-
 Loop
   mobipilot snapshot -i   actionable elements, each ending in a ref
                              - button "Sign in" [id=login-submit, ref=e4]
-  mobipilot click @e4     an action answers with the screen's delta once it
-                             settled: no wait --settle, no second snapshot
+  mobipilot click @e4     an action answers with the screen's delta at its
+                             first effect: no second snapshot; --expect TEXT waits for later content
   Act on refs from that listing or the delta; stale_ref means snapshot again.
   --no-delta (or MOBIPILOT_NO_DELTA=1) answers with the action's line alone;
   MOBIPILOT_SETTLE_TREE_ONLY=1 settles on the tree, not frames (video, maps).

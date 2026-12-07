@@ -391,7 +391,7 @@ fn batch_parameters() -> Arc<JsonObject> {
                 "default": true,
             },
             "snapshot": {
-                "description": "End the answer with the screen's delta once it settled after the last step.",
+                "description": "End the answer with the screen's delta after the last step.",
                 "type": "boolean",
                 "default": true,
             },
@@ -548,7 +548,7 @@ impl Tool {
                     );
                     properties.insert(
                         "snapshot".to_owned(),
-                        json!({"default": false, "description": "End the answer with the screen's delta once it settled, so no snapshot call follows.", "type": "boolean"}),
+                        json!({"default": false, "description": "End the answer with the screen's delta, so no snapshot call follows.", "type": "boolean"}),
                     );
                 }
             }
