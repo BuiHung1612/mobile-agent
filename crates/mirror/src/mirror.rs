@@ -621,6 +621,16 @@ impl Mirror {
         }
     }
 
+    /// Reads the windows that send no change events when their latest read
+    /// began `every` ago or input was just injected: a caller waiting for a
+    /// field to show typed text polls faster than the mirror's own poll,
+    /// which an accessibility tree that lags the frames would otherwise
+    /// leave to a second.
+    pub fn poll_every(&mut self, every: Duration) -> Result<(), MirrorError> {
+        self.pump()?;
+        self.reread_quietly(every)
+    }
+
     /// Reads again until the target's application is back in the replica,
     /// when the latest tap answered a dialog of system UI's and the replica
     /// holds system UI's windows alone, without the dialog

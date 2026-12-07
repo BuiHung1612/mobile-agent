@@ -939,6 +939,12 @@ fn hold_after(method: Option<TextMethod>) -> Duration {
 /// target reports and reads what falls due in between.
 const READ_BACK_SLICE: Duration = Duration::from_millis(10);
 
+/// How often a read-back or an emptying that has not yet seen its text
+/// reads the field's window again: an accessibility tree can show the last
+/// key's text after the last frame change, which no re-read then waits for
+/// but the mirror's one-second poll.
+const READ_BACK_POLL: Duration = Duration::from_millis(50);
+
 /// The characters a secure field shows for each of its own: the bullet iOS
 /// and Android show, and the black circle of some Android fonts.
 const MASKS: [char; 2] = ['\u{2022}', '\u{25CF}'];
@@ -1482,6 +1488,7 @@ fn read_back(
         // A frame the last keys changed is read at once, not a minimum
         // re-read interval after the read before.
         target.mirror.reread_now()?;
+        target.mirror.poll_every(READ_BACK_POLL)?;
         let Some(element) = field.element(target)? else {
             return Ok(ReadBack::Gone);
         };
@@ -1605,6 +1612,7 @@ fn emptied(
         // minimum re-read interval after the read before, shows the field
         // empty 50 to 360 ms sooner.
         target.mirror.reread_now()?;
+        target.mirror.poll_every(READ_BACK_POLL)?;
         let Some(element) = field.element(target)? else {
             return Ok((before.to_owned(), None));
         };
