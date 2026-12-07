@@ -108,6 +108,9 @@ pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapsh
     Ok(Success::new(Value::Object(data)).warn(warning))
 }
 
+/// The most interactive elements a tree may show for a black frame to warn.
+const BLACK_MAX_CONTROLS: usize = 3;
+
 fn context_warning(
     target: &mut Attached,
     snapshot: &Snapshot,
@@ -123,7 +126,18 @@ fn context_warning(
             "keyboard visible; keyboard hide dismisses it without submitting the form".into(),
         );
     }
-    if target.mirror.frame_is_black() {
+    // A black frame is a secure window only when the tree is also nearly
+    // empty of controls (a dark themed app has many) and a second read in a
+    // row agrees (one frame can be a transition).
+    let controls = snapshot
+        .elements
+        .iter()
+        .filter(|e| e.actionable || e.role.is_interactive())
+        .count();
+    let black = target.mirror.frame_is_black() && controls <= BLACK_MAX_CONTROLS;
+    let confirmed = black && target.black_seen;
+    target.black_seen = black;
+    if confirmed {
         notes.push("secure_surface: the screen is uniformly black while the tree answers, as a secure window (login, CAPTCHA, payment; FLAG_SECURE) draws; needs_human: ask a human to take over this step rather than retry, an agent can neither see nor reliably drive it".into());
     }
     if hints {
@@ -1007,6 +1021,11 @@ mod tests {
                 .snapshot(&mirror::SnapshotOptions::full())
                 .unwrap();
             std::thread::sleep(std::time::Duration::from_millis(50));
+            let first = super::context_warning(&mut target, &snapshot, false, None);
+            assert!(
+                !first.unwrap_or_default().contains("secure_surface"),
+                "one black read is not enough, black={black}"
+            );
             let warning = super::context_warning(&mut target, &snapshot, false, None);
             let text = warning.unwrap_or_default();
             assert_eq!(
@@ -1014,6 +1033,37 @@ mod tests {
                 warned,
                 "black={black}: {text}"
             );
+        }
+    }
+
+    /// A5: a black themed app whose tree is full of controls is not a secure
+    /// surface, however many reads see the black frame.
+    #[test]
+    fn a_black_frame_over_a_populated_tree_does_not_warn() {
+        use crate::{
+            driver::{AttachOptions, Driver},
+            fake::FakeDriver,
+            worker::Attached,
+        };
+        use std::sync::{Arc, Mutex};
+        let driver = FakeDriver::parse("android")
+            .unwrap()
+            .with_black_frames(true)
+            .with_frame_delay(std::time::Duration::from_millis(1));
+        let info = driver.discover().unwrap().remove(0);
+        let attachment = driver.attach(&info, &AttachOptions::default()).unwrap();
+        let mut target = Attached::new(&info, attachment, &Arc::new(Mutex::default()));
+        let open = r#"{"action": "open", "app": "dev.mobipilot.fixture.expo"}"#;
+        let request = crate::wire::parse(open).unwrap();
+        super::super::run_on(&mut target, "default", &request).unwrap();
+        let snapshot = target
+            .mirror
+            .snapshot(&mirror::SnapshotOptions::full())
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        for _ in 0..3 {
+            let warning = super::context_warning(&mut target, &snapshot, false, None);
+            assert!(!warning.unwrap_or_default().contains("secure_surface"));
         }
     }
 

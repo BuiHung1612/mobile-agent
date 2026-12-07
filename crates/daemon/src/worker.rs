@@ -204,6 +204,9 @@ pub(crate) struct Attached {
     /// the field's focus, as a number pad brings up no window at all
     /// (rn-app-fixes, design D57).
     pub keys_hidden_seen: bool,
+    /// Whether the last read showed a black frame over a tree with almost
+    /// no interactive elements: the secure-surface warning needs two in a row.
+    pub black_seen: bool,
     status: Arc<Mutex<Status>>,
 }
 
@@ -229,6 +232,7 @@ impl Attached {
             sessions: HashMap::new(),
             delta_session: None,
             keys_hidden_seen: false,
+            black_seen: false,
             status: Arc::clone(status),
         }
     }
