@@ -540,11 +540,11 @@ impl Tool {
                 Change::After => {
                     properties.insert(
                         "expect".to_owned(),
-                        json!({"default": null, "description": "Once the screen settled, wait for an element showing this text, up to 3 s; else the call fails with `expectation_failed` and the screen as it is, and a batch stops.", "type": ["string", "null"]}),
+                        json!({"default": null, "description": "Wait up to 3 s after the action for an element showing this text; else the call fails with `expectation_failed` and the screen as it is, and a batch stops.", "type": ["string", "null"]}),
                     );
                     properties.insert(
                         "expectGone".to_owned(),
-                        json!({"default": null, "description": "Once the screen settled, wait for no element to show this text; else as `expect`.", "type": ["string", "null"]}),
+                        json!({"default": null, "description": "Wait up to 3 s after the action for no element to show this text; else as `expect`.", "type": ["string", "null"]}),
                     );
                     properties.insert(
                         "snapshot".to_owned(),

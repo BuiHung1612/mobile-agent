@@ -55,6 +55,11 @@ const GRACE: Duration = Duration::from_secs(5);
 const EXPECT_MS: u64 = 3000;
 const LISTING_LINES: usize = 60;
 
+/// How long the screen is given to settle before a listing, in ms: a screen
+/// that never rests, a carousel or a banner, would otherwise cost the 3 s
+/// a settle gives up after, at every listing.
+const SETTLE_MS: u64 = 1000;
+
 /// How far before the bound a batch starts no further step.
 const BATCH_ROOM: Duration = Duration::from_secs(10);
 
@@ -203,11 +208,11 @@ impl Server {
         Ok((results::of(tool.action, &reply), reply.data))
     }
 
-    /// What `call` asked of the screen once its action went in: the screen
-    /// settled, then the text it expected, then the delta. `Err` is the
+    /// What `call` asked of the screen once its action went in: the text it
+    /// expected, which a wait polls for and which needs no settle first,
+    /// then the screen settled and its delta. `Err` is the
     /// failure of an expectation, with the screen as it is.
     async fn after(&self, call: &Call) -> Result<Result<Option<Reply>, Reply>, ErrorData> {
-        self.ask(call, "wait", json!({"settle": true})).await?;
         if let Some((text, gone)) = call.after.expectation() {
             let state = if gone { "hidden" } else { "visible" };
             let waited = self
@@ -225,13 +230,15 @@ impl Server {
                 return Ok(Err(Reply::failed(Failure::new(
                     cli::code::EXPECTATION_FAILED,
                     format!(
-                        "{text:?} {says} within {EXPECT_MS} ms of the screen settling; the screen shows:\n{}",
+                        "{text:?} {says} within {EXPECT_MS} ms of the action; the screen shows:\n{}",
                         listing.join("\n")
                     ),
                 ))));
             }
         }
         if call.after.snapshot {
+            self.ask(call, "wait", json!({"settle": true, "timeout": SETTLE_MS}))
+                .await?;
             let screen = self.ask(call, "snapshot", json!({})).await?;
             return Ok(Ok(Some(screen).filter(|screen| screen.success)));
         }
