@@ -485,8 +485,9 @@ pub(crate) fn follow_up(
 const EXPECT_MS: u64 = 3000;
 
 /// The failure of an action whose `--expect` text did not show, or whose
-/// `--expect-gone` text still does, once the screen settled, with the screen
-/// as it is; `None` when it was as expected or nothing was asked.
+/// `--expect-gone` text still does, within the timeout after the action (the
+/// wait polls, and a settle first would cost 3 s on a screen that never
+/// rests), with the screen as it is; `None` when it was as expected or nothing was asked.
 fn unmet_expectation(command: &args::Command, action: &str, settings: &Settings) -> Option<Reply> {
     let flags = match command {
         args::Command::Click(a) => &a.after,
@@ -504,14 +505,6 @@ fn unmet_expectation(command: &args::Command, action: &str, settings: &Settings)
         _ => return None,
     };
     let timeout = settings.default_timeout.unwrap_or(EXPECT_MS);
-    ask(
-        settings,
-        wire::Command::Wait(wire::Wait {
-            settle: true,
-            tree_only: request::settle_tree_only(),
-            ..wire::Wait::default()
-        }),
-    );
     let waited = ask(
         settings,
         wire::Command::Wait(wire::Wait {
@@ -541,7 +534,7 @@ fn unmet_expectation(command: &args::Command, action: &str, settings: &Settings)
     Some(Reply::failed(Failure::new(
         code::EXPECTATION_FAILED,
         format!(
-            "after {action}, {says} within {timeout} ms of the screen settling; the screen shows:\n{}",
+            "after {action}, {says} within {timeout} ms of the action; the screen shows:\n{}",
             screen.data["snapshot"]
                 .as_str()
                 .unwrap_or_default()
