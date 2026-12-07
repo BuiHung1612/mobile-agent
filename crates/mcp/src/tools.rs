@@ -645,6 +645,9 @@ impl Tool {
         }
         for change in self.changes {
             match *change {
+                // The daemon rejects `scope` with `delta`, so a scoped
+                // snapshot is a plain listing unless the call asked for delta.
+                Change::On("delta") if line.contains_key("scope") => {}
                 Change::On(name) if !line.contains_key(name) => {
                     line.insert(name.to_owned(), true.into());
                 }
@@ -752,6 +755,11 @@ mod tests {
             Value::Object(line("snapshot", json!({}))),
             json!({"action": "snapshot", "session": "mcp-1", "interactive": true, "delta": true}),
             "snapshot is interactive and a delta by default"
+        );
+        assert_eq!(
+            Value::Object(line("snapshot", json!({"scope": "#list"}))),
+            json!({"action": "snapshot", "session": "mcp-1", "interactive": true, "scope": "#list"}),
+            "a scoped snapshot is not a delta unless asked"
         );
         assert_eq!(
             Value::Object(line(
