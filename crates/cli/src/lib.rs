@@ -597,6 +597,12 @@ fn with_listing(mut reply: Reply, settings: &Settings) -> Reply {
 /// screen, in ms.
 const SCREEN_QUIET_MS: u64 = 400;
 
+/// The longest the screen is given to settle before its delta, in ms: a
+/// screen that never rests, a carousel or a banner, made every action wait
+/// the 3 s a settle gives up after, and the delta of a screen that has not
+/// rested by now reads the same.
+const DELTA_SETTLE_MS: u64 = 1000;
+
 /// Whether the action may have opened another screen, which settles again:
 /// a tap, a key or a field's text, but not a scroll or a swipe, which move
 /// the same screen's content.
@@ -652,6 +658,7 @@ fn with_delta(mut reply: Reply, settings: &Settings, reread: bool, text: bool) -
     let ask = |command| ask(settings, command);
     let settle = wire::Command::Wait(wire::Wait {
         settle: true,
+        timeout: Some(DELTA_SETTLE_MS).into(),
         tree_only: request::settle_tree_only(),
         ..wire::Wait::default()
     });
@@ -668,13 +675,16 @@ fn with_delta(mut reply: Reply, settings: &Settings, reread: bool, text: bool) -
     let mut again = false;
     let snapshot = &delta.data["snapshot"];
     let same_field = text && snapshot["kind"] == "full" && keeps_field(&reply.data, snapshot);
-    if reread && !same_field && screen_changed(snapshot) {
+    if reread && unsettled.is_none() && !same_field && screen_changed(snapshot) {
+        // (Not on a screen that did not rest in the first settle: a second
+        // quiet window would only run out its maximum too.)
         // A new screen's content often comes after its first nodes, as a
         // product page's did on the settle bench: wait out a longer quiet
         // window and read the whole listing, which becomes the delta's base.
         let quiet = wire::Command::Wait(wire::Wait {
             settle: true,
             quiet: SCREEN_QUIET_MS.into(),
+            timeout: Some(DELTA_SETTLE_MS).into(),
             tree_only: request::settle_tree_only(),
             ..wire::Wait::default()
         });
