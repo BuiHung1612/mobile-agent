@@ -57,6 +57,15 @@ A frame stream tells the daemon the screen changed, from pixels instead of the a
 - **Not measured:** screens whose tree does not change, such as a canvas, a game or a WebView, where frames may be the only signal; a whole task's time; the stream's CPU and battery use. On such a screen do not take a returned `settle` or a missing `no change` as proof: read the screenshot or `wait --text`.
 - **Choose:** leave frames on (the default) when the jar or permission is there. Turn them off to rule out the stream when a screen reads oddly, or when you want the same numbers on a host without it. A result is data; confirm a state change with `snapshot`, `get` or `wait --text`, not with a frame signal.
 
+## Fewer turns: batch and expect
+
+Each model turn costs seconds; a daemon call costs milliseconds. Cut turns before you cut milliseconds.
+
+- **Plan, then send.** When the next steps do not depend on reading the screen between them, send them together. Over MCP that is the `batch` tool: `steps: [{tool: "click", selector: "#add", expect: "Cart"}, {tool: "fill", selector: "#qty", text: "2"}, ...]`. In the CLI it is `mobipilot batch 'click #add --expect Cart' 'fill #qty 2'`. It runs in order, stops at the first failure (`bail: false` runs on), and ends with the screen's delta after the last step (`snapshot: false` leaves it out).
+- **Guard each step with `expect` or `expectGone`.** Once the screen settles, the step waits up to 3 s for an element showing the text (or for none to show it). A mismatch fails with `expectation_failed`, names the text and gives the screen as it is, and the batch stops there, so one reply tells you where the plan broke and what to do next.
+- **One action, one reply.** `click`, `fill`, `type`, `press`, `swipe`, `scroll`, `open` and `link` over MCP take `snapshot: true` to end their answer with the screen's delta, so no `snapshot` call follows.
+- **Read the screen yourself only where the next step depends on it**: choosing among search results, reading a value, a screen you have not seen. Refs from before the batch are stale after it; take the refs from its final listing, or use stable `#id` and `text=` selectors inside it.
+
 ## Batches, tracing and secrets
 
 Prefer argv arrays over shell strings. `batch --file commands.json` accepts either JSON argv arrays or JSON command strings; plain `batch` reads the same JSON from stdin. Example: `[["link","myapp://search?q=Rose Allure"],["wait","--stable"],["snapshot","-i"]]`. Links encode spaces. Use `--bail` to stop on any failure. A final snapshot makes the final state reviewable.

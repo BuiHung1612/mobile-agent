@@ -325,6 +325,10 @@ $ mobipilot --json batch --bail 'get text #settings-wifi' 'click @e99' 'snapshot
 
 The full lists are in `crates/daemon/README.md` (Errors) and `crates/cli/README.md` (Output).
 
+### Fewer turns: batch and expect
+
+An agent's time goes to its own turns, not to the daemon's few hundred milliseconds. Steps that can be planned without reading the screen go in one call: the MCP tool `batch` (`steps: [{tool, ...arguments}]`, `bail`, `snapshot`) or `mobipilot batch`. Each step may carry `expect TEXT` or `expectGone TEXT`: once the screen settles it waits up to 3 s, and a miss fails the step with `expectation_failed` and the screen as it is, which stops the batch. Over MCP, `click`, `fill`, `type`, `press`, `swipe`, `scroll`, `open` and `link` also take `expect`, `expectGone` and `snapshot: true` (the answer ends with the screen's delta) on their own. A batch ends with the screen's delta after its last step, and starts no step within 10 s of the server's bound. Read the screen between steps only where the next step depends on what it shows.
+
 ### Frames: on or off
 
 Frames are a second signal that the screen changed, read from pixels where the tree has none. `status` says which source a target has (`frames: scrcpy video stream`, `the phone as a camera`, `screenshots polled`, or `none`), and a click's reply carries `first frame change` only while there are frames. The sources, their switches and limits are in Quick start.

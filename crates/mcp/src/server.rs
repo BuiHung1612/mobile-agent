@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cli::client::{Data, Endpoint, Reply};
+use cli::client::{Data, Endpoint, Failure, Reply};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     ListToolsResult, PaginatedRequestParams, ProgressNotificationParam, ServerCapabilities,
@@ -32,7 +32,7 @@ use rmcp::model::{
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::sessions::{self, Sessions};
 use crate::tools::{Call, IF_CHANGED, Profile, Tool};
@@ -48,6 +48,15 @@ const PROGRESS: Duration = Duration::from_secs(5);
 /// it cancels the call, and how long after the cancel before it gives the
 /// call up.
 const GRACE: Duration = Duration::from_secs(5);
+
+/// How long an expectation waits for its text once the screen settled, in
+/// ms, as the CLI's `--expect` does, and the most lines of the screen a
+/// failed one names.
+const EXPECT_MS: u64 = 3000;
+const LISTING_LINES: usize = 60;
+
+/// How far before the bound a batch starts no further step.
+const BATCH_ROOM: Duration = Duration::from_secs(10);
 
 /// What the command line set.
 #[derive(Clone, Copy, Debug)]
@@ -126,7 +135,7 @@ impl Server {
     async fn answer(
         &self,
         tool: &'static Tool,
-        mut call: Call,
+        call: Call,
     ) -> Result<(CallToolResult, Value), ErrorData> {
         if tool.action == "help" {
             let text = results::lines(&instructions::help());
@@ -142,6 +151,19 @@ impl Server {
             let report = blocking(move || cli::doctor::run_checks(&probe)).await?;
             return Ok((results::doctor(&report), report.to_json()));
         }
+        if tool.action == "batch" {
+            return self.batch(call).await;
+        }
+        self.act(tool, call).await
+    }
+
+    /// Runs `call` of an ordinary `tool`: its request, then what the call
+    /// asked of the screen once the action went in.
+    async fn act(
+        &self,
+        tool: &'static Tool,
+        mut call: Call,
+    ) -> Result<(CallToolResult, Value), ErrorData> {
         let mut reply = self.send(std::mem::take(&mut call.line)).await?;
         if !call.capped.is_empty() {
             let capped = call.capped.join("; ");
@@ -150,10 +172,25 @@ impl Server {
                 None => capped,
             });
         }
+        if let Some(session) = &call.session {
+            self.0.sessions.record(session, tool.action, &reply);
+        }
+        if reply.success && !call.after.is_empty() {
+            return match self.after(&call).await? {
+                Err(failed) => Ok((results::of(tool.action, &failed), failed.data)),
+                Ok(screen) => {
+                    let result = results::of(tool.action, &reply);
+                    let result = match &screen {
+                        Some(screen) => results::then(result, screen),
+                        None => result,
+                    };
+                    Ok((result, reply.data))
+                }
+            };
+        }
         let Some(session) = &call.session else {
             return Ok((results::of(tool.action, &reply), reply.data));
         };
-        self.0.sessions.record(session, tool.action, &reply);
         if tool.action == "screenshot" && reply.success {
             let unchanged = reply.data["image"].as_str().is_some_and(|image| {
                 self.0
@@ -164,6 +201,171 @@ impl Server {
             return Ok((result, reply.data));
         }
         Ok((results::of(tool.action, &reply), reply.data))
+    }
+
+    /// What `call` asked of the screen once its action went in: the screen
+    /// settled, then the text it expected, then the delta. `Err` is the
+    /// failure of an expectation, with the screen as it is.
+    async fn after(&self, call: &Call) -> Result<Result<Option<Reply>, Reply>, ErrorData> {
+        self.ask(call, "wait", json!({"settle": true})).await?;
+        if let Some((text, gone)) = call.after.expectation() {
+            let state = if gone { "hidden" } else { "visible" };
+            let waited = self
+                .ask(
+                    call,
+                    "wait",
+                    json!({"text": text, "state": state, "timeout": EXPECT_MS}),
+                )
+                .await?;
+            if !waited.success {
+                let screen = self.ask(call, "snapshot", json!({"delta": false})).await?;
+                let listing = screen.data["snapshot"].as_str().unwrap_or_default();
+                let listing: Vec<&str> = listing.lines().take(LISTING_LINES).collect();
+                let says = if gone { "still shows" } else { "did not show" };
+                return Ok(Err(Reply::failed(Failure::new(
+                    cli::code::EXPECTATION_FAILED,
+                    format!(
+                        "{text:?} {says} within {EXPECT_MS} ms of the screen settling; the screen shows:\n{}",
+                        listing.join("\n")
+                    ),
+                ))));
+            }
+        }
+        if call.after.snapshot {
+            let screen = self.ask(call, "snapshot", json!({})).await?;
+            return Ok(Ok(Some(screen).filter(|screen| screen.success)));
+        }
+        Ok(Ok(None))
+    }
+
+    /// The tool `name` called with `arguments` in `call`'s session and on
+    /// its device.
+    async fn ask(&self, call: &Call, name: &str, mut arguments: Value) -> Result<Reply, ErrorData> {
+        let Some((tool, definition)) = self.0.tools.iter().find(|(tool, _)| tool.name == name)
+        else {
+            return Ok(Reply::failed(Failure::new(
+                cli::code::INVALID_ARGUMENT,
+                format!("{name} is not served"),
+            )));
+        };
+        if let Some(object) = arguments.as_object_mut() {
+            if let Some(session) = &call.session {
+                object.insert("session".to_owned(), session.clone().into());
+            }
+            if let Some(device) = &call.device {
+                object.insert("device".to_owned(), device.clone().into());
+            }
+        }
+        let arguments = arguments.as_object().cloned().unwrap_or_default();
+        let ask = tool.call(
+            definition,
+            &arguments,
+            &self.0.sessions.own,
+            &self.0.cwd,
+            self.0.options.bound,
+        );
+        self.send(ask.line).await
+    }
+
+    /// Runs the steps of a `batch` in order, each as the call of its tool
+    /// would be, and answers with every step's result and the screen's
+    /// delta after the last. It stops at the first failure unless `bail` is
+    /// false, and before a step that would start too near the bound.
+    async fn batch(&self, call: Call) -> Result<(CallToolResult, Value), ErrorData> {
+        let started = std::time::Instant::now();
+        let steps = call.line["steps"].as_array().cloned().unwrap_or_default();
+        let bail = call.line.get("bail") != Some(&Value::Bool(false));
+        let snapshot = call.line.get("snapshot") != Some(&Value::Bool(false));
+        let room = self.0.options.bound.saturating_sub(BATCH_ROOM);
+        let total = steps.len();
+        let (mut texts, mut data) = (Vec::new(), Vec::new());
+        let mut failed = false;
+        let mut last = None;
+        for (index, step) in steps.iter().enumerate() {
+            let n = index + 1;
+            if started.elapsed() >= room {
+                texts.push(format!(
+                    "⚠ stopped before step {n} of {total}: the server's bound of {} s is near",
+                    self.0.options.bound.as_secs()
+                ));
+                failed = true;
+                break;
+            }
+            let mut arguments = step.as_object().cloned().unwrap_or_default();
+            let name = arguments
+                .remove("tool")
+                .and_then(|name| name.as_str().map(str::to_owned))
+                .unwrap_or_default();
+            let found = self.0.tools.iter().find(|(tool, _)| {
+                tool.name == name && !crate::tools::STANDALONE.contains(&tool.name)
+            });
+            let Some((tool, definition)) = found else {
+                texts.push(format!(
+                    "✗ step {n} of {total}: {name:?} is no tool a step can be"
+                ));
+                failed = true;
+                break;
+            };
+            for key in ["session", "device"] {
+                if let Some(value) = call.line.get(key)
+                    && !arguments.contains_key(key)
+                {
+                    arguments.insert(key.to_owned(), value.clone());
+                }
+            }
+            let step_call = tool.call(
+                definition,
+                &arguments,
+                &self.0.sessions.own,
+                &self.0.cwd,
+                self.0.options.bound,
+            );
+            let own_snapshot = step_call.after.snapshot;
+            let (session, device) = (step_call.session.clone(), step_call.device.clone());
+            let (result, step_data) = self.act(tool, step_call).await?;
+            let ok = result.is_error != Some(true);
+            texts.push(format!(
+                "[{n}/{total}] {name}\n{}",
+                results::text_of(&result)
+            ));
+            data.push(
+                json!({"tool": name, "success": ok, "result": results::structured(step_data)}),
+            );
+            last = Some((tool, session, device, own_snapshot));
+            if !ok {
+                failed = true;
+                if bail {
+                    break;
+                }
+            }
+        }
+        if let Some((tool, session, device, own_snapshot)) = last
+            && snapshot
+            && !own_snapshot
+            && tool.effect == crate::tools::Effect::Acts
+        {
+            let screen_call = Call {
+                session,
+                device,
+                line: Map::new(),
+                flags: Vec::new(),
+                capped: Vec::new(),
+                after: Default::default(),
+            };
+            self.ask(&screen_call, "wait", json!({"settle": true}))
+                .await?;
+            let screen = self.ask(&screen_call, "snapshot", json!({})).await?;
+            if screen.success {
+                texts.push(results::text_of(&results::of("snapshot", &screen)));
+            }
+        }
+        let text = texts.join("\n\n");
+        let result = if failed {
+            CallToolResult::error(vec![ContentBlock::text(text)])
+        } else {
+            CallToolResult::success(vec![ContentBlock::text(text)])
+        };
+        Ok((result, json!({"steps": data})))
     }
 
     /// Sends one request line to the daemon and waits for its reply, as

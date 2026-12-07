@@ -101,6 +101,37 @@ pub enum Change {
     Force,
     /// The parameter with the tool's description instead of the action's.
     Describe(&'static str, &'static str),
+    /// `expect`, `expectGone` and `snapshot`, which the server reads and
+    /// does not send: what it checks, and answers with, once the screen
+    /// settled after the action ([`After`]).
+    After,
+}
+
+/// What a call asks of the screen once its action went in, so that a check
+/// or a listing costs no turn of its own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct After {
+    /// Text an element must show.
+    pub expect: Option<String>,
+    /// Text no element may show.
+    pub gone: Option<String>,
+    /// Whether the answer ends with the screen's delta.
+    pub snapshot: bool,
+}
+
+impl After {
+    pub fn is_empty(&self) -> bool {
+        self.expect.is_none() && self.gone.is_none() && !self.snapshot
+    }
+
+    /// The text to look for and whether it must be gone; `expect` first.
+    pub fn expectation(&self) -> Option<(&str, bool)> {
+        match (&self.expect, &self.gone) {
+            (Some(text), _) => Some((text, false)),
+            (None, Some(text)) => Some((text, true)),
+            _ => None,
+        }
+    }
 }
 
 /// One tool.
@@ -124,7 +155,16 @@ pub struct Tool {
 pub const IF_CHANGED: &str = "ifChanged";
 
 /// The tools, sorted by name, the order `tools/list` gives them in.
-pub const TOOLS: [Tool; 18] = [
+pub const TOOLS: [Tool; 19] = [
+    Tool {
+        name: "batch",
+        action: "batch",
+        description: "Run several tools in order in one call, as `steps` of `{tool, ...that tool's arguments}`, and answer with each step's result and the screen's delta after the last; it stops at the first failure, and a step's `expect` or `expectGone` text that does not show is one. Use it for steps you can plan without reading the screen between them.",
+        effect: Effect::Acts,
+        parameters: batch_parameters,
+        reply: None,
+        changes: &[],
+    },
     Tool {
         name: "click",
         action: "click",
@@ -132,7 +172,7 @@ pub const TOOLS: [Tool; 18] = [
         effect: Effect::Acts,
         parameters: schema::<wire::Click>,
         reply: Some(reply_schema::<wire::reply::Click>),
-        changes: &[],
+        changes: &[Change::After],
     },
     Tool {
         name: "close",
@@ -177,7 +217,7 @@ pub const TOOLS: [Tool; 18] = [
         effect: Effect::Acts,
         parameters: schema::<wire::Fill>,
         reply: Some(reply_schema::<wire::reply::Fill>),
-        changes: &[],
+        changes: &[Change::After],
     },
     Tool {
         name: "get",
@@ -204,7 +244,7 @@ pub const TOOLS: [Tool; 18] = [
         effect: Effect::Acts,
         parameters: schema::<wire::Link>,
         reply: Some(reply_schema::<wire::reply::Link>),
-        changes: &[Change::Force],
+        changes: &[Change::Force, Change::After],
     },
     Tool {
         name: "open",
@@ -213,7 +253,7 @@ pub const TOOLS: [Tool; 18] = [
         effect: Effect::Acts,
         parameters: schema::<wire::Open>,
         reply: Some(reply_schema::<wire::reply::Open>),
-        changes: &[Change::Force],
+        changes: &[Change::Force, Change::After],
     },
     Tool {
         name: "press",
@@ -222,7 +262,7 @@ pub const TOOLS: [Tool; 18] = [
         effect: Effect::Acts,
         parameters: schema::<wire::Press>,
         reply: Some(reply_schema::<wire::reply::Press>),
-        changes: &[],
+        changes: &[Change::After],
     },
     Tool {
         name: "screenshot",
@@ -250,7 +290,7 @@ pub const TOOLS: [Tool; 18] = [
         effect: Effect::Acts,
         parameters: schema::<wire::Scroll>,
         reply: Some(reply_schema::<wire::reply::Scroll>),
-        changes: &[],
+        changes: &[Change::After],
     },
     Tool {
         name: "snapshot",
@@ -277,7 +317,7 @@ pub const TOOLS: [Tool; 18] = [
         effect: Effect::Acts,
         parameters: schema::<wire::Swipe>,
         reply: Some(reply_schema::<wire::reply::Swipe>),
-        changes: &[],
+        changes: &[Change::After],
     },
     Tool {
         name: "type",
@@ -286,7 +326,7 @@ pub const TOOLS: [Tool; 18] = [
         effect: Effect::Acts,
         parameters: schema::<wire::TypeText>,
         reply: Some(reply_schema::<wire::reply::TypeText>),
-        changes: &[],
+        changes: &[Change::After],
     },
     Tool {
         name: "wait",
@@ -320,6 +360,49 @@ fn no_parameters() -> Arc<JsonObject> {
     schema.insert("properties".to_owned(), Value::Object(Map::new()));
     Arc::new(schema)
 }
+
+/// The schema of `batch`: the steps, each a tool's name with that tool's
+/// arguments, and whether the answer ends with the screen.
+fn batch_parameters() -> Arc<JsonObject> {
+    let names: Vec<&str> = TOOLS
+        .iter()
+        .filter(|tool| !STANDALONE.contains(&tool.name))
+        .map(|tool| tool.name)
+        .collect();
+    let mut schema = JsonObject::new();
+    schema.insert("type".to_owned(), "object".into());
+    schema.insert(
+        "properties".to_owned(),
+        json!({
+            "steps": {
+                "description": "The steps, in order: each `{tool, ...arguments}` as that tool takes them, such as `{\"tool\": \"click\", \"selector\": \"#add\", \"expect\": \"Cart\"}`. A step names no `session` or `device` of its own unless it differs from the call's.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "properties": {"tool": {"type": "string", "enum": names}},
+                    "required": ["tool"],
+                    "additionalProperties": true,
+                },
+            },
+            "bail": {
+                "description": "Stop at the first failing step; false runs the steps after it too.",
+                "type": "boolean",
+                "default": true,
+            },
+            "snapshot": {
+                "description": "End the answer with the screen's delta once it settled after the last step.",
+                "type": "boolean",
+                "default": true,
+            },
+        }),
+    );
+    schema.insert("required".to_owned(), json!(["steps"]));
+    Arc::new(schema)
+}
+
+/// The tools a batch's step cannot be: the server answers them itself.
+pub const STANDALONE: [&str; 3] = ["batch", "doctor", "help"];
 
 /// The envelope's `session`, which every tool takes.
 fn session_schema() -> Value {
@@ -362,6 +445,8 @@ pub struct Call {
     pub flags: Vec<&'static str>,
     /// What the bound capped, one sentence each, for the result's text.
     pub capped: Vec<String>,
+    /// What the call asks of the screen after its action.
+    pub after: After,
 }
 
 impl Call {
@@ -452,6 +537,20 @@ impl Tool {
                         property["description"] = description.into();
                     }
                 }
+                Change::After => {
+                    properties.insert(
+                        "expect".to_owned(),
+                        json!({"default": null, "description": "Once the screen settled, wait for an element showing this text, up to 3 s; else the call fails with `expectation_failed` and the screen as it is, and a batch stops.", "type": ["string", "null"]}),
+                    );
+                    properties.insert(
+                        "expectGone".to_owned(),
+                        json!({"default": null, "description": "Once the screen settled, wait for no element to show this text; else as `expect`.", "type": ["string", "null"]}),
+                    );
+                    properties.insert(
+                        "snapshot".to_owned(),
+                        json!({"default": false, "description": "End the answer with the screen's delta once it settled, so no snapshot call follows.", "type": "boolean"}),
+                    );
+                }
             }
         }
         properties.insert("session".to_owned(), session_schema());
@@ -495,6 +594,7 @@ impl Tool {
         let takes = |name: &str| listed.and_then(|p| p.get(name)).is_some();
         let mut line = Map::new();
         let mut flags = Vec::new();
+        let mut after = After::default();
         line.insert("id".to_owned(), cli::client::request_id().into());
         line.insert("action".to_owned(), self.action.into());
         let session = match arguments.get("session") {
@@ -512,6 +612,18 @@ impl Tool {
         for (name, value) in arguments {
             if name == "session" || !takes(name) || value.is_null() {
                 continue;
+            }
+            if self.changes.contains(&Change::After) {
+                let text = value.as_str().map(str::to_owned);
+                match name.as_str() {
+                    "expect" => after.expect = text,
+                    "expectGone" => after.gone = text,
+                    "snapshot" => after.snapshot = *value == Value::Bool(true),
+                    _ => {}
+                }
+                if matches!(name.as_str(), "expect" | "expectGone" | "snapshot") {
+                    continue;
+                }
             }
             if let Some(flag) = self.own(name) {
                 if *value == Value::Bool(true) {
@@ -567,6 +679,7 @@ impl Tool {
             line,
             flags,
             capped,
+            after,
         }
     }
 }
@@ -613,7 +726,7 @@ mod tests {
         assert_eq!(names, sorted);
         for tool in &TOOLS {
             assert!(
-                tool.action == "help" || wire::Command::ACTIONS.contains(&tool.action),
+                STANDALONE.contains(&tool.action) || wire::Command::ACTIONS.contains(&tool.action),
                 "{}",
                 tool.action
             );
@@ -670,7 +783,7 @@ mod tests {
                 tool.name
             );
             let typed = tool.definition(true).output_schema;
-            let untyped = ["doctor", "help"].contains(&tool.name);
+            let untyped = STANDALONE.contains(&tool.name);
             assert_eq!(typed.is_none(), untyped, "{}", tool.name);
             if let Some(schema) = typed {
                 assert_eq!(
@@ -744,6 +857,30 @@ mod tests {
             settle.line["timeout"], 10_000,
             "a settle's timeout is capped"
         );
+    }
+
+    #[test]
+    fn expectations_and_the_snapshot_flag_stay_out_of_the_request() {
+        let sent = call(
+            "click",
+            json!({"selector": "#add", "expect": "Cart", "snapshot": true}),
+        );
+        assert_eq!(
+            Value::Object(sent.line.clone()),
+            json!({"action": "click", "session": "mcp-1", "target": "#add"})
+        );
+        assert_eq!(
+            sent.after,
+            After {
+                expect: Some("Cart".into()),
+                gone: None,
+                snapshot: true
+            }
+        );
+        assert_eq!(sent.after.expectation(), Some(("Cart", false)));
+        let gone = call("press", json!({"key": "Back", "expectGone": "Cart"}));
+        assert_eq!(gone.after.expectation(), Some(("Cart", true)));
+        assert!(call("wait", json!({"settle": true})).after.is_empty());
     }
 
     #[test]

@@ -26,6 +26,22 @@ pub fn of(action: &str, reply: &Reply) -> CallToolResult {
     }
 }
 
+/// The text blocks of `result`, joined.
+pub fn text_of(result: &CallToolResult) -> String {
+    result
+        .content
+        .iter()
+        .filter_map(|block| block.as_text().map(|text| text.text.clone()))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `result` with the screen a `snapshot` reply lists after it.
+pub fn then(result: CallToolResult, screen: &Reply) -> CallToolResult {
+    let text = format!("{}\n{}", text_of(&result), text_of(&of("snapshot", screen)));
+    CallToolResult::success(vec![ContentBlock::text(text)])
+}
+
 /// The CLI's lines for a failure, its `✗` line and any warning, with the
 /// failure's code after the mark: `✗ stale_ref: e2 is stale: ...`.
 fn failure(reply: &Reply, printed: &str) -> String {

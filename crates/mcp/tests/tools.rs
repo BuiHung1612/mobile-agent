@@ -15,7 +15,8 @@ use serde_json::{Value, json};
 use support::{APP, Client, ERAS, Raw, TestEnv, ends_with_ref, is_error, ok, ref_of, text};
 
 /// The tools, sorted by name.
-const TOOLS: [&str; 18] = [
+const TOOLS: [&str; 19] = [
+    "batch",
     "click",
     "close",
     "devices",
@@ -258,6 +259,9 @@ fn every_parameter_of_each_action_reaches_its_tool() {
         let mut server = vec!["device", "session"];
         if name == "open" {
             server.push("force");
+        }
+        if ["click", "fill", "open", "press", "scroll", "swipe", "type"].contains(&name) {
+            server.extend(["expect", "expectGone", "snapshot"]);
         }
         if name == "screenshot" {
             server.push("ifChanged");
@@ -514,4 +518,64 @@ fn a_failure_is_an_execution_error_naming_its_code_and_what_to_do() {
         );
         client.close();
     }
+}
+
+/// One call, several steps: each step's result, the screen after the last,
+/// and a stop at the first step whose expected text does not show.
+#[test]
+fn a_batch_runs_its_steps_in_one_call_and_stops_where_an_expectation_fails() {
+    let env = TestEnv::start("android");
+    let mut client = Raw::spawn(&env);
+    ok(&client.call("open", json!({"app": APP})));
+    let done = ok(&client.call(
+        "batch",
+        json!({"steps": [
+            {"tool": "click", "selector": "#tab-list", "expect": "Row 1"},
+            {"tool": "click", "selector": "#tab-login", "expectGone": "Row 1"},
+        ]}),
+    ));
+    assert!(
+        done.contains("[1/2] click") && done.contains("[2/2] click") && done.contains("ref=e"),
+        "both steps, then the screen's listing: {done}"
+    );
+    let stopped = client.call(
+        "batch",
+        json!({"steps": [
+            {"tool": "click", "selector": "#tab-list", "expect": "Never there"},
+            {"tool": "click", "selector": "#tab-login"},
+        ]}),
+    );
+    assert!(is_error(&stopped), "{stopped}");
+    let message = text(&stopped);
+    assert!(
+        message.contains("[1/2] click")
+            && message.contains("expectation_failed")
+            && message.contains("Row 1")
+            && !message.contains("[2/2]"),
+        "the screen is in the message and step 2 never ran: {message}"
+    );
+    let unknown = client.call("batch", json!({"steps": [{"tool": "help"}]}));
+    assert!(is_error(&unknown), "{unknown}");
+    client.close();
+}
+
+/// `snapshot` on an action brings the screen back with it, and `expect`
+/// fails the call with the screen.
+#[test]
+fn an_action_can_end_with_the_screen_or_an_expectation() {
+    let env = TestEnv::start("android");
+    let mut client = Raw::spawn(&env);
+    ok(&client.call("open", json!({"app": APP})));
+    let listed = ok(&client.call("click", json!({"selector": "#tab-list", "snapshot": true})));
+    assert!(
+        listed.starts_with("✓ Done (") && listed.contains("Row 1"),
+        "the line, then the screen: {listed}"
+    );
+    let failed = client.call(
+        "click",
+        json!({"selector": "#tab-login", "expect": "Never there"}),
+    );
+    assert!(is_error(&failed), "{failed}");
+    assert!(text(&failed).contains("✗ expectation_failed: "), "{failed}");
+    client.close();
 }

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use support::{APP, Client, ERAS, Raw, TestEnv, is_error, ok, text};
 
 /// The tools the server answers itself, from no daemon reply: no schema.
-const UNTYPED: [&str; 2] = ["doctor", "help"];
+const UNTYPED: [&str; 3] = ["batch", "doctor", "help"];
 
 #[track_caller]
 fn tool<'a>(tools: &'a [Value], name: &str) -> &'a Value {

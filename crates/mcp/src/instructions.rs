@@ -19,6 +19,8 @@ const BODY: &str = "Selectors and refs: a ref names one element while it stays o
 
 Waiting: click names the element its tap hit, as hit button \"Sign in\", or hit text \"Address\" (no ref) for one you hold no ref for, warning when that is not the element you named, and waits for the tap's first effect, so a snapshot right after it sees the change; a click that reports no change may precede the app's reaction, which wait with change: true then collects; scroll answers once the content it set gliding has come to rest, at most 3 s after its last stroke, so a click can follow it at once. wait with change: true answers once the listing changed from your last snapshot, with the delta (frames: true ends it at a frame change too, for a canvas or a map); settle: true once nothing changed for 200 ms, at most 3 s, after the first effect of your action less than 1 s before, or saying nothing changed within 1 s of it, a settle that gives up answering settled: false with a warning, stoppedAfterMs and reason; text: \"Welcome\" once an element shows the text; selector with state (visible, hidden, enabled, attached, detached) once the element reaches it; ms for a fixed pause. Waits for a change, a text or an element, and a selector's search for its element, end at 10 s with wait_timeout or element_not_found and the screen's summary, and open's launch with deadline_exceeded: pass timeout, in ms, to wait longer.
 
+Fewer turns: when you can plan several steps without reading the screen between them, send them as one batch call, each step's expect (or expectGone) text guarding it, rather than one call per step; on a single action, snapshot: true brings the screen back with it. Read the screen yourself only where the next step depends on it.
+
 Sessions: this server acts in a session of its own, which holds the target it drives; name session on a call to resume another session's refs. close stops the app and releases the target; close with keep: true releases the target and leaves the app running, which this server also does for its own session when it exits, so the next session finds the app as it was.
 
 Screenshots: screenshot answers with the JPEG inline, its long edge at most 1000 px; with ifChanged: true it answers unchanged since the last screenshot instead of a second image of a still screen; with path it writes the file and answers the path and the sizes. A screenshot right after a click can show the transition the tap set off, since click answers at its first effect: wait with settle: true before one.";
@@ -56,7 +58,10 @@ const TABLE: &str = "The guide below is the mobipilot CLI's; through this server
   --session NAME                   session: \"NAME\" on any call; without it, this server's own session
   set timeout 5000                 no tool: pass timeout on each waiting call
   cancel                           no tool: this server cancels a call its client abandons, and one past its bound
-  batch, --json                    no tool: calls go one by one, and a reply is the CLI's text
+  batch 'click @e3 --expect Cart' 'snapshot'
+                                   batch {steps: [{tool: \"click\", selector: \"@e3\", expect: \"Cart\"}]}; stops at the first failure, ends with the screen's delta
+  click @e3 --expect Cart          click {selector: \"@e3\", expect: \"Cart\"}; expectGone: TEXT likewise, snapshot: true ends the answer with the screen's delta (also fill, type, press, swipe, scroll, open, link)
+  --json                           no tool: a reply is the CLI's text
   help agent                       help (this text)";
 
 /// The instructions card for a server that serves `profile`'s tools with
