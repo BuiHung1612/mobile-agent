@@ -323,7 +323,12 @@ fn dependabot_waits_a_week_and_ci_checks_the_dependencies_with_cargo_deny() {
 #[test]
 fn each_checkout_fetches_the_head_alone_unless_its_job_reads_history() {
     let depths = [
-        (".github/workflows/ci.yml", "changes", "2"),
+        // A pull request needs its merge commit and two parents; a push, the history its range spans.
+        (
+            ".github/workflows/ci.yml",
+            "changes",
+            "${{ github.event_name == 'push' && '0' || '2' }}",
+        ),
         (".github/workflows/ci.yml", "audit", "1"),
         (".github/workflows/ci.yml", "linux", "1"),
         (".github/workflows/ci.yml", "macos-26", "1"),

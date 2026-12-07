@@ -596,9 +596,9 @@ change_commit() {
 }
 documentation=(README.md docs/guide.md "docs/a guide.md" crates/core/README.md reports/run/report.md
   openspec/changes/placeholder/tasks.md LICENSE .github/ISSUE_TEMPLATE/bug.yml
-  .github/PULL_REQUEST_TEMPLATE.md CHANGELOG.md)
+  .github/PULL_REQUEST_TEMPLATE.md CHANGELOG.md .github/CODEOWNERS .github/dependabot.yml)
 code=(crates/core/src/lib.rs reports/run/report.json .github/workflows/ci.yml scripts/check.sh justfile
-  docs-tool/LICENSE.rs)
+  docs-tool/LICENSE.rs agent-android/build.sh fixtures/build.sh)
 for path in "${documentation[@]}" "${code[@]}"; do
   mkdir -p "$(dirname "$changes/$path")"
   printf 'first\n' > "$changes/$path"
@@ -643,6 +643,24 @@ git -C "$changes" checkout -q --detach "$base"
 change_commit "nothing"
 classify_head "$base"
 expect "the classifier answers code=true for a diff that changes nothing" same "$scratch/out.txt" "code=true"
+# artifacts <path...>: the artifacts answer for a commit that appends to the paths.
+artifacts() {
+  git -C "$changes" checkout -q --detach "$base"
+  local path
+  for path in "$@"; do printf 'third\n' >> "$changes/$path"; done
+  change_commit "an artifacts change"
+  (cd "$changes" && "$root/scripts/ci-changes.sh" "$base" HEAD artifacts) > "$scratch/out.txt" 2> /dev/null
+}
+artifacts crates/core/src/lib.rs
+expect "the artifacts answer is false for the Rust code alone" same "$scratch/out.txt" "artifacts=false"
+for path in agent-android/build.sh fixtures/build.sh scripts/check.sh justfile .github/workflows/ci.yml; do
+  artifacts crates/core/src/lib.rs "$path"
+  expect "the artifacts answer is true once $path changes" same "$scratch/out.txt" "artifacts=true"
+done
+git -C "$changes" checkout -q --detach "$base"
+change_commit "nothing again"
+(cd "$changes" && "$root/scripts/ci-changes.sh" "$base" HEAD artifacts) > "$scratch/out.txt" 2> /dev/null
+expect "the artifacts answer is true for a diff that changes nothing" same "$scratch/out.txt" "artifacts=true"
 classify_head 0000000000000000000000000000000000000000
 expect "the classifier fails on a commit that does not exist" test "$status" != 0
 expect "the classifier prints no answer for a commit that does not exist" test ! -s "$scratch/out.txt"

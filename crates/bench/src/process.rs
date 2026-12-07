@@ -24,18 +24,38 @@ pub struct Finished {
     pub elapsed: Duration,
 }
 
+/// Spawns `command` and returns the child with the instant just before the
+/// spawn call that worked. A program that was written an instant ago can fail
+/// to start with `ETXTBSY` (Text file busy) while another thread's `fork`
+/// still holds the write handle open, which the kernel lets go within
+/// milliseconds; that error alone is tried again, a few times, and the time
+/// of the attempts that failed is not counted.
+fn spawn(command: &mut Command, program: &str) -> Result<(Child, Instant), String> {
+    const TEXT_FILE_BUSY: i32 = 26;
+    let mut attempts = 0;
+    loop {
+        let start = Instant::now();
+        match command.spawn() {
+            Ok(child) => return Ok((child, start)),
+            Err(e) if e.raw_os_error() == Some(TEXT_FILE_BUSY) && attempts < 20 => {
+                attempts += 1;
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            Err(e) => return Err(format!("cannot start {program}: {e}")),
+        }
+    }
+}
+
 /// Runs `command` with stdin closed and stdout and stderr captured, killing it
 /// once `timeout` has passed. Errors name the program and say whether it could
 /// not start or timed out.
 pub fn run(command: &mut Command, timeout: Duration) -> Result<Finished, String> {
     let program = command.get_program().to_string_lossy().into_owned();
-    let start = Instant::now();
-    let mut child = command
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("cannot start {program}: {e}"))?;
+        .stderr(Stdio::piped());
+    let (mut child, start) = spawn(command, &program)?;
     // Both pipes drain on their own threads, so a chatty process never blocks
     // on a full pipe while it is being waited for.
     let stdout = child.stdout.take().map(drain);
@@ -58,13 +78,11 @@ pub fn run(command: &mut Command, timeout: Duration) -> Result<Finished, String>
 /// name the program and say whether it could not start or timed out.
 pub fn time(command: &mut Command, timeout: Duration) -> Result<(ExitStatus, Duration), String> {
     let program = command.get_program().to_string_lossy().into_owned();
-    let start = Instant::now();
-    let mut child = command
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("cannot start {program}: {e}"))?;
+        .stderr(Stdio::null());
+    let (mut child, start) = spawn(command, &program)?;
     let status = wait(&mut child, start, timeout, &program)?;
     Ok((status, start.elapsed()))
 }

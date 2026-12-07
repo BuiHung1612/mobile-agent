@@ -13,6 +13,14 @@ name: CI
 # is evaluated before a matrix expands, so a skipped matrix job would report
 # one check under its unexpanded name; the macOS job is therefore not part of
 # a matrix. Audit runs on every change.
+#
+# A push to main is classified too, against the commit it replaced. The Rust
+# checks (build, lint, format, tests, scripts' tests) are separate steps, so a
+# run shows where its time went; the apps and agents built besides them (the
+# Android agent's codec check and the fixtures) run only when the diff touches
+# what builds them (scripts/ci-changes.sh ... artifacts). The publish scan,
+# actionlint, zizmor, cargo-deny and the OpenSpec validation run once, in
+# Audit, not again in each job.
 on:
   push:
     branches: [main]
@@ -39,24 +47,30 @@ jobs:
       contents: read
     outputs:
       code: ${{ steps.classify.outputs.code }}
+      artifacts: ${{ steps.classify.outputs.artifacts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'workflow_dispatch'
         with:
-          # The pull request's merge commit and its two parents, the base branch's tip and the head.
-          fetch-depth: 2
+          # A pull request: its merge commit and its two parents, the base branch's tip and the
+          # head. A push: the whole history, since the commit it replaced may be several back.
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
           persist-credentials: false
-      - name: Classify the change as code or documentation alone
+      - name: Classify the change as code or documentation alone, and whether it needs the artifacts built
         id: classify
-        # A push to main and a dispatch always count as code: main's runs are what the others are
-        # compared with.
+        # A dispatch, and any case where the diff cannot be had (a new branch, a force push), count
+        # as code that needs everything.
         env:
           EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          if [ "$EVENT" = pull_request ]; then
-            scripts/ci-changes.sh HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+          base=
+          if [ "$EVENT" = pull_request ]; then base=HEAD^1; elif [ "$EVENT" = push ]; then base=$BEFORE; fi
+          if [ -n "$base" ] && code=$(scripts/ci-changes.sh "$base" HEAD) \
+            && artifacts=$(scripts/ci-changes.sh "$base" HEAD artifacts); then
+            printf '%s\n%s\n' "$code" "$artifacts" >> "$GITHUB_OUTPUT"
           else
-            echo "code=true" >> "$GITHUB_OUTPUT"
+            printf 'code=true\nartifacts=true\n' >> "$GITHUB_OUTPUT"
           fi
 
   audit:
@@ -195,11 +209,17 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ runner.os }}-gradle-${{ hashFiles('fixtures/compose/**/*.gradle*', 'fixtures/compose/gradle/**') }}
           restore-keys: ${{ runner.os }}-gradle-
-      - name: just validate
+      - name: Build, lint and check the format
+        run: just build lint fmt-check
+      - name: Test the workspace and the scripts
+        run: just test scripts-test
+      - name: Build the Android agent, check its codec and build the Compose fixture
+        # Only when the diff touches what builds them; the daemon embeds the agent in the build above.
+        if: ${{ needs.changes.outputs.artifacts != 'false' }}
         env:
-          # The Android agent, its codec cross-check and the Compose fixture; Expo and SwiftUI build on macOS.
+          # The Compose fixture; Expo and SwiftUI build on macOS.
           FIXTURES: compose
-        run: just validate
+        run: just agent-build codec-test fixtures-test fixtures-build
 
   macos-26:
     name: macOS (Xcode 26)
@@ -287,14 +307,24 @@ jobs:
           chmod +x "$HOME/.local/bin/sfw"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           file "$HOME/.local/bin/sfw"
-      - name: just validate
+      - name: Build, lint and check the format
         if: steps.xcode.outputs.available == 'true'
         env:
-          # macOS builds the Apple-side fixtures, and builds and tests the iPhone driver (crates/ios, on
-          # its fake device) and the runner's crate (agent-ios, on the host); their device tests skip
-          # without MOBIPILOT_IOS_UDID, so nothing runs against a phone. Without MOBIPILOT_IOS_TEAM
-          # the fixtures' device builds skip; SKIP_AGENT_BUILD skips the iOS runner's signed bundle and
-          # the Android agent, which the Linux job builds with the Compose fixture.
+          SKIP_AGENT_BUILD: "1"
+        run: just build lint fmt-check
+      - name: Test the workspace and the scripts
+        if: steps.xcode.outputs.available == 'true'
+        # This job builds and tests the iPhone driver (crates/ios, on its fake device) and the
+        # runner's crate (agent-ios, on the host); their device tests skip without
+        # MOBIPILOT_IOS_UDID, so nothing runs against a phone. SKIP_AGENT_BUILD skips the iOS
+        # runner's signed bundle and the Android agent, which the Linux job builds.
+        env:
+          SKIP_AGENT_BUILD: "1"
+        run: just test scripts-test
+      - name: Build the Apple-side fixtures
+        # Only when the diff touches what builds them. Without MOBIPILOT_IOS_TEAM the device builds skip.
+        if: ${{ steps.xcode.outputs.available == 'true' && needs.changes.outputs.artifacts != 'false' }}
+        env:
           FIXTURES: expo,swiftui
           SKIP_AGENT_BUILD: "1"
-        run: just validate
+        run: just fixtures-test fixtures-build

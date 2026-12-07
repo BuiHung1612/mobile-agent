@@ -6,7 +6,8 @@
 # macOS jobs skip a change of documentation alone.
 #
 # The documentation set: Markdown files anywhere (*.md), docs/, openspec/,
-# the root's LICENSE files and .github/ISSUE_TEMPLATE/. No build, test or
+# the root's LICENSE files, .github/ISSUE_TEMPLATE/, CODEOWNERS and
+# dependabot.yml (the Audit job reads the last). No build, test or
 # script reads them, which is what lets them skip the build and the tests; a
 # Markdown file that a build or a test came to read would have to leave the
 # set. Everything else is code: the workflows, the scripts, the crates, the
@@ -15,7 +16,14 @@
 # a file moved out of the code is code, and a diff that changes nothing is
 # code, so that CI runs everything when there is nothing to classify.
 #
-# Usage: scripts/ci-changes.sh <base> <head>
+# With a third argument, `artifacts`, it answers whether the apps and agents
+# CI builds besides the Rust workspace need building: artifacts=true when the
+# diff touches agent-android/, agent-ios/, fixtures/, the justfile, scripts/
+# or the CI workflow itself, and artifacts=false otherwise, so that a change
+# to the Rust code alone skips the fixtures' app builds. A diff that changes
+# nothing counts as artifacts=true.
+#
+# Usage: scripts/ci-changes.sh <base> <head> [artifacts]
 #
 # Prints code=true or code=false on stdout, the line a step appends to
 # $GITHUB_OUTPUT, and on stderr each path that made the change code, as
@@ -23,15 +31,15 @@
 # arguments and with git's status when git fails, printing no answer.
 set -euo pipefail
 
-if [ $# -ne 2 ]; then
-  echo "usage: scripts/ci-changes.sh <base> <head>" >&2
+if [ $# -lt 2 ] || [ $# -gt 3 ] || { [ $# -eq 3 ] && [ "$3" != artifacts ]; }; then
+  echo "usage: scripts/ci-changes.sh <base> <head> [artifacts]" >&2
   exit 2
 fi
 
 # documentation <path>: whether the path is in the documentation set.
 documentation() {
   case $1 in
-    *.md | docs/* | openspec/* | .github/ISSUE_TEMPLATE/*) return 0 ;;
+    *.md | docs/* | openspec/* | .github/ISSUE_TEMPLATE/* | .github/CODEOWNERS | .github/dependabot.yml) return 0 ;;
     */*) return 1 ;;
     LICENSE*) return 0 ;;
   esac
@@ -42,6 +50,20 @@ scratch="$(mktemp -d "${TMPDIR:-/tmp}/ci-changes.XXXXXX")"
 trap 'rm -rf "${scratch:?}"' EXIT
 # Into a file first, so that a failing git fails the script before any answer.
 git diff --no-renames --name-only -z "$1" "$2" -- > "$scratch/paths"
+
+if [ $# -eq 3 ]; then
+  touched=false
+  count=0
+  while IFS= read -r -d '' path; do
+    count=$((count + 1))
+    case $path in
+      agent-android/* | agent-ios/* | fixtures/* | scripts/* | justfile | .github/workflows/ci.yml) touched=true ;;
+    esac
+  done < "$scratch/paths"
+  [ "$count" -eq 0 ] && touched=true
+  echo "artifacts=$touched"
+  exit 0
+fi
 
 documents=0
 code=()

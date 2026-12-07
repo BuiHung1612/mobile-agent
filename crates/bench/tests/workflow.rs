@@ -485,8 +485,8 @@ fn a_change_to_documentation_alone_skips_the_heavy_ci_jobs_and_keeps_their_check
     let text = read(".github/workflows/ci.yml");
 
     // The classifier: quick, reading the contents alone, on a pull request's
-    // merge commit and its two parents; a push to main and a dispatch always
-    // count as code.
+    // merge commit and its two parents, and on a push against the commit it
+    // replaced; a dispatch and a diff that cannot be had count as code.
     let changes = jobs.get("changes");
     assert_eq!(changes.get("runs-on").text(), "ubuntu-latest");
     assert_eq!(changes.get("timeout-minutes").text(), "5");
@@ -496,18 +496,23 @@ fn a_change_to_documentation_alone_skips_the_heavy_ci_jobs_and_keeps_their_check
         "${{ steps.classify.outputs.code }}"
     );
     let classifier = steps(&text, "changes");
+    assert_eq!(
+        changes.at("outputs/artifacts").text(),
+        "${{ steps.classify.outputs.artifacts }}"
+    );
     let checkout = step_with(&classifier, &["uses: actions/checkout@"]);
     for wanted in [
-        "if: github.event_name == 'pull_request'",
-        "fetch-depth: 2\n",
+        "if: github.event_name != 'workflow_dispatch'",
+        "fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}",
     ] {
         assert!(checkout.contains(wanted), "{wanted} in {checkout}");
     }
     let classify = step_with(&classifier, &["id: classify"]);
     for wanted in [
         "EVENT: ${{ github.event_name }}",
-        "scripts/ci-changes.sh HEAD^1 HEAD >> \"$GITHUB_OUTPUT\"",
-        "echo \"code=true\" >> \"$GITHUB_OUTPUT\"",
+        "BEFORE: ${{ github.event.before }}",
+        "scripts/ci-changes.sh \"$base\" HEAD artifacts",
+        "printf 'code=true\\nartifacts=true\\n' >> \"$GITHUB_OUTPUT\"",
     ] {
         assert!(classify.contains(wanted), "{wanted} in {classify}");
     }
@@ -544,7 +549,15 @@ fn a_change_to_documentation_alone_skips_the_heavy_ci_jobs_and_keeps_their_check
     assert_eq!(leg.get("runs-on").text(), "macos-26");
     assert_eq!(leg.at("env/XCODE_MAJOR").text(), "26");
     assert_eq!(leg.get("timeout-minutes").text(), "30");
-    step_with(&macos, &["just validate", "FIXTURES: expo,swiftui"]);
+    step_with(&macos, &["just build lint fmt-check"]);
+    step_with(&macos, &["just test scripts-test"]);
+    step_with(
+        &macos,
+        &[
+            "just fixtures-test fixtures-build",
+            "FIXTURES: expo,swiftui",
+        ],
+    );
 
     // Audit runs on every change, and with it the checks a change to the
     // documentation needs: the publish scan and the OpenSpec validation, the
