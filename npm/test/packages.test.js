@@ -38,7 +38,7 @@ function workspaceVersion() {
 function repository(dir) {
   return {
     type: 'git',
-    url: 'git+https://github.com/gesposito/mobile-agent.git',
+    url: 'git+https://github.com/BuiHung1612/mobile-agent.git',
     directory: `npm/${dir}`,
   };
 }

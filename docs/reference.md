@@ -35,7 +35,7 @@ npm install --global @mobipilot/cli@alpha                      # mobipilot, mobi
 
 Codex's, Claude Desktop's and Cursor's entries are in Agent surfaces. On another host, or when optional dependencies are omitted, a command prints the supported platforms and exits 1.
 
-**The release's tarballs.** Each pre-release on the [releases page](https://github.com/gesposito/mobile-agent/releases) holds a tarball per target, `mobipilot-<version>-<target>.tar.gz`, with `mobipilot`, `mobipilot-daemon`, `mobipilot-mcp`, `THIRD-PARTY-NOTICES.md` and the four files' `SHA256SUMS`, and beside it the tarball's own sum, `<tarball>.sha256`. The tarball and its three binaries carry an attestation of the release workflow's run that built them (`.github/workflows/release.yml`), and the release is immutable: its tag and assets cannot change.
+**The release's tarballs.** Each pre-release on the [releases page](https://github.com/BuiHung1612/mobile-agent/releases) holds a tarball per target, `mobipilot-<version>-<target>.tar.gz`, with `mobipilot`, `mobipilot-daemon`, `mobipilot-mcp`, `THIRD-PARTY-NOTICES.md` and the four files' `SHA256SUMS`, and beside it the tarball's own sum, `<tarball>.sha256`. This fork's releases are built by `.github/workflows/fork-release.yml`; they carry no attestation, and a release can be replaced.
 
 | Target | Host | Drives |
 |---|---|---|
@@ -49,8 +49,7 @@ With GitHub's CLI, `gh`, signed in:
 version=0.1.0-alpha.1
 target=aarch64-apple-darwin                # or x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu
 name="mobipilot-$version-$target"
-gh release download "v$version" -R gesposito/mobile-agent -p "$name.tar.gz" -p "$name.tar.gz.sha256"
-gh attestation verify "$name.tar.gz" -R gesposito/mobile-agent   # built by this repository's release workflow
+gh release download "v$version" -R BuiHung1612/mobile-agent -p "$name.tar.gz" -p "$name.tar.gz.sha256"
 shasum -a 256 -c "$name.tar.gz.sha256"     # sha256sum -c on a Linux without shasum
 tar -xzf "$name.tar.gz"
 (cd "$name" && shasum -a 256 -c SHA256SUMS)
@@ -60,8 +59,8 @@ export PATH="$HOME/.local/bin:$PATH"       # and in the shell's profile; the CLI
 mobipilot --version                     # mobipilot 0.1.0-alpha.1 (<the commit's first 12 digits>)
 ```
 
-- `gh release verify "v$version" -R gesposito/mobile-agent` checks that the release is immutable and carries its attestation, and `gh release verify-asset "v$version" "$name.tar.gz" -R gesposito/mobile-agent` that the tarball is the one it holds. `gh attestation verify` also takes each binary, and `--signer-workflow gesposito/mobile-agent/.github/workflows/release.yml` and `--source-digest <commit>` narrow who signed it.
-- The binaries are signed ad hoc by the linker, not notarized. A browser marks what it downloads as quarantined, and macOS may then refuse to run them; `gh`, as above, and `curl -LO https://github.com/gesposito/mobile-agent/releases/download/v$version/$name.tar.gz` mark nothing.
+- This fork's pre-releases are built by `fork-release.yml` and carry no attestation: the tarball's sum is what to check.
+- The binaries are signed ad hoc by the linker, not notarized. A browser marks what it downloads as quarantined, and macOS may then refuse to run them; `gh`, as above, and `curl -LO https://github.com/BuiHung1612/mobile-agent/releases/download/v$version/$name.tar.gz` mark nothing.
 - On the Mac, the Simulator and iPhone drivers need Xcode 26 or 27, selected with `xcode-select`, with an iOS Simulator runtime (Supported platforms); the Mac's binaries are built on GitHub's `xcode-27` image, with its Xcode 27, and the daemon carries the Simulator reader and the Android agent. A physical iPhone also needs the runner, built and signed for a development team from a checkout of the same version and named by an absolute path in `MOBIPILOT_IOS_RUNNER_APP` (Quick start; `agent-ios/README.md`). Android needs the SDK's `platform-tools` (Quick start).
 - Linux hosts drive Android only: the Simulator and iPhone drivers are stubs there (Supported platforms).
 
