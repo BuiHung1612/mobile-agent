@@ -56,8 +56,6 @@ mobipilot --version                     # mobipilot 0.1.0-alpha.1 (<the commit's
 - On the Mac, the Simulator and iPhone drivers need Xcode 26 or 27, selected with `xcode-select`, with an iOS Simulator runtime (Supported platforms); the Mac's binaries are built on GitHub's `xcode-27` image, with its Xcode 27, and the daemon carries the Simulator reader and the Android agent. A physical iPhone also needs the runner, built and signed for a development team from a checkout of the same version and named by an absolute path in `MOBIPILOT_IOS_RUNNER_APP` (Quick start; `agent-ios/README.md`). Android needs the SDK's `platform-tools` (Quick start).
 - Linux hosts drive Android only: the Simulator and iPhone drivers are stubs there (Supported platforms).
 
-**crates.io.** `cargo install mobipilot@0.1.0-alpha.1 mobipilot-daemon@0.1.0-alpha.1 mobipilot-mcp@0.1.0-alpha.1` builds the three from their packages, each version named, since Cargo picks a pre-release only when its version is named; the packages lack the Android agent, the Simulator reader and the checkout's libjpeg-turbo settings (Crates).
-
 ## Build
 
 The alternative to Install: the three binaries built from a checkout, for `main` between alphas, a change of your own or a target the releases do not carry.
@@ -84,7 +82,7 @@ export PATH="$PWD/target/release:$PATH"    # the CLI starts the daemon it finds 
 
 ## Crates
 
-The workspace's packages carry the names they have on crates.io, where `0.1.0-alpha.1` is the first version and the release workflow publishes the next ones after their release; each library keeps the short name the code imports, and each binary its name.
+The workspace's packages carry the names the original published on crates.io; this fork publishes none. Each library keeps the short name the code imports, and each binary its name.
 
 | Package | Directory | Library | What it holds |
 |---|---|---|---|
@@ -101,7 +99,7 @@ The workspace's packages carry the names they have on crates.io, where `0.1.0-al
 | `mobipilot-ios-runner` | `agent-ios` | `agent_ios` | the iPhone runner's agent, which `agent-ios/build.sh` links into the signed runner |
 | `mobipilot-bench` | `crates/bench` | `bench` | the benchmark harness, binary `mobipilot-bench`; never published (`publish = false`), since it runs in a checkout |
 
-A build of the packages, as `cargo install mobipilot-daemon` makes from crates.io, has three differences from a checkout's: the daemon embeds no Android agent, whose sources are outside its package, and deploys one only from the jar `MOBIPILOT_JAR` names; the Simulator driver embeds no tree reader, a package of its own, and reads trees through the host translator unless `MOBIPILOT_READER` names a reader built in a checkout; and on macOS libjpeg-turbo is found only where `TURBOJPEG_LIB_DIR` and `TURBOJPEG_INCLUDE_DIR` name it, since `.cargo/config.toml` is the checkout's (`crates/simulator/README.md`, From the crate's package; `crates/daemon/README.md`). Every release daemon embeds the agent, and the Mac's also the reader and libjpeg-turbo (Install).
+A build of the packages, as `cargo install mobipilot-daemon` makes from a published crate, has three differences from a checkout's: the daemon embeds no Android agent, whose sources are outside its package, and deploys one only from the jar `MOBIPILOT_JAR` names; the Simulator driver embeds no tree reader, a package of its own, and reads trees through the host translator unless `MOBIPILOT_READER` names a reader built in a checkout; and on macOS libjpeg-turbo is found only where `TURBOJPEG_LIB_DIR` and `TURBOJPEG_INCLUDE_DIR` name it, since `.cargo/config.toml` is the checkout's (`crates/simulator/README.md`, From the crate's package; `crates/daemon/README.md`). Every release daemon embeds the agent, and the Mac's also the reader and libjpeg-turbo (Install).
 
 ## Quick start
 
