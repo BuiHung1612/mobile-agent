@@ -174,3 +174,22 @@ fn recording_into_a_file_that_is_no_recording_leaves_it_alone() {
         "[[\"wait\",\"1\"]]"
     );
 }
+
+#[test]
+fn text_into_an_unidentified_field_is_never_recorded_as_text() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("r.json");
+    let path = file.to_str().unwrap();
+    env.cli(&["open", APP]).ok();
+    // The focused field, no target.
+    let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
+    env.cli(&["click", &ref_of(&listing, "login-password")]).ok();
+    env.cli(&["--record", path, "type", "hunter2"]).ok();
+    // A selector the name of which does not look secret.
+    env.cli(&["--record", path, "fill", "role=textbox text=Password", "hunter3"])
+        .ok();
+    let (text, json) = read(&file);
+    assert!(!text.contains("hunter"), "{text}");
+    assert_eq!(json["steps"][0], serde_json::json!(["type", "${SECRET_1}"]));
+    assert_eq!(json["secrets"][0], "SECRET_1");
+}

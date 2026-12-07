@@ -6,9 +6,10 @@
 //! A step names its element by a stable selector (`#id`, else `role=R
 //! text==NAME`) read from the screen before the action when the command
 //! gave a ref, which does not survive a session; a ref that names nothing
-//! stable is recorded as given, with a warning. Typed text of a masked
-//! field, and of `--record-as VAR`, is written as `${VAR}` and never as
-//! text; replay reads each name `secrets` lists from the environment.
+//! stable is recorded as given, with a warning. Typed text is written as
+//! text only when the field was identified, is not secret-looking and the
+//! daemon read it back unmasked; otherwise, and for `--record-as VAR`, it
+//! is written as `${VAR}`; replay reads each name `secrets` lists from the environment.
 //! Reads (snapshot, get, screenshot, wait) are not recorded.
 
 use std::{
@@ -111,7 +112,8 @@ fn parse_line(listing: &str) -> Option<(String, String, Option<String>)> {
 /// `None` without `--record`, for a selector, or for a ref that is gone.
 pub(crate) fn probe(command: &Command, settings: &Settings) -> Option<Probe> {
     settings.record.as_ref()?;
-    let target = target_of(command).filter(|t| is_ref(t))?;
+    let target = target_of(command)
+        .filter(|t| is_ref(t) || matches!(command, Command::Fill(_) | Command::Type(_)))?;
     let listing = crate::ask(
         settings,
         wire::Command::Snapshot(wire::Snapshot {
@@ -171,7 +173,10 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
         warnings: Vec::new(),
     };
     let selector = |given: &str, action: &str, step: &mut Step| -> String {
-        let derived = probe.as_ref().and_then(|p| p.selector.clone());
+        let derived = probe
+            .as_ref()
+            .filter(|_| is_ref(given))
+            .and_then(|p| p.selector.clone());
         if is_ref(given) && derived.is_none() {
             step.warnings.push(format!(
                 "{action} {given}: no stable selector (no id, no name); recorded with the ref, which will not survive a session"
@@ -179,7 +184,14 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
         }
         derived.unwrap_or_else(|| given.to_owned())
     };
-    let secret_given = |given: &str| looks_secret(given);
+    // Typed text is plain only when the field was identified, its name
+    // does not look secret and the daemon read the text back unmasked;
+    // anything else is a secret placeholder.
+    let not_plain = |given: Option<&str>| {
+        probe.as_ref().is_none_or(|p| p.secret)
+            || given.is_some_and(looks_secret)
+            || reply.data["verified"] != "text"
+    };
     let mut derive_expect = false;
     let mut flags = None;
     match command {
@@ -205,7 +217,7 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
             flags = Some(&a.after);
         }
         Command::Fill(a) => {
-            step.masked = probe.as_ref().is_some_and(|p| p.secret) || secret_given(&a.target);
+            step.masked = not_plain(Some(&a.target));
             step.var = a.record_as.clone();
             let sel = selector(&a.target, "fill", &mut step);
             step.argv.extend(["fill".into(), sel, a.text.clone()]);
@@ -215,8 +227,8 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
         Command::Type(a) => {
             step.var = a.record_as.clone();
             step.argv.push("type".into());
+            step.masked = not_plain(a.args.first().filter(|_| a.args.len() == 2).map(String::as_str));
             if let [given, _] = a.args.as_slice() {
-                step.masked = probe.as_ref().is_some_and(|p| p.secret) || secret_given(given);
                 let sel = selector(given, "type", &mut step);
                 step.argv.push(sel);
             }
@@ -364,7 +376,7 @@ fn append(path: &Path, mut step: Step) -> io::Result<()> {
                 secrets.push(var.clone().into());
             }
             if step.masked {
-                step.warnings.push(format!("the field looks masked, so its text is recorded as ${{{var}}}; set {var} to replay"));
+                step.warnings.push(format!("the field is masked, secret-looking or not identified, so its text is recorded as ${{{var}}}; set {var} to replay (--record-as names it)"));
             }
         }
     }
