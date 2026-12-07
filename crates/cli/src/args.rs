@@ -434,6 +434,24 @@ Examples:
   mobipilot --json doctor")]
     Doctor,
 
+    /// Register mobipilot-mcp with your agent clients (Claude Code, Codex, Cursor, Claude Desktop)
+    #[command(after_help = "\
+Asks which agents and which scope in a terminal; --agent and --scope answer
+for a script. user scope registers it for every project, project scope for
+this directory (Claude Desktop has no project scope). It writes only the
+mobipilot entry of each client's own file, or runs `claude mcp add`, and
+refuses a file it cannot parse. --dry-run shows what it would do, --remove
+takes the entries out again, --read-only registers the server with
+--tools read-only.
+
+Examples:
+  mobipilot setup
+  mobipilot setup --agent claude-code --agent codex --scope user
+  mobipilot setup --agent all --yes
+  mobipilot setup --agent cursor --scope project --dry-run
+  mobipilot setup --agent codex --remove")]
+    Setup(SetupArgs),
+
     /// Stop the daemon; the next command starts a new one
     #[command(after_help = "\
 Examples:
@@ -615,6 +633,28 @@ pub struct AlertArgs {
 pub enum AlertAction {
     Accept { label: String },
     Dismiss { label: String },
+}
+
+#[derive(Args, Debug)]
+pub struct SetupArgs {
+    /// The client: claude-code, codex, cursor, claude-desktop or all; repeat for several [default: ask, else every one found]
+    #[arg(long, value_name = "AGENT", value_parser = ["claude-code", "codex", "cursor", "claude-desktop", "all"])]
+    pub agent: Vec<String>,
+    /// user (every project) or project (this directory) [default: ask, else user]
+    #[arg(long, value_parser = ["user", "project"])]
+    pub scope: Option<String>,
+    /// Take the mobipilot entry out instead
+    #[arg(long)]
+    pub remove: bool,
+    /// Show what would change and change nothing
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Register the server with --tools read-only: it observes the device and acts on nothing
+    #[arg(long)]
+    pub read_only: bool,
+    /// Ask nothing: every client found, user scope unless --scope says otherwise
+    #[arg(short, long)]
+    pub yes: bool,
 }
 
 #[derive(Args, Debug)]

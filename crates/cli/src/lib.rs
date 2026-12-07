@@ -12,6 +12,7 @@ pub mod doctor;
 pub mod output;
 mod privacy;
 pub mod request;
+mod setup;
 mod trace;
 
 use std::ffi::OsString;
@@ -369,6 +370,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         args::Command::Batch(batch) => return batch::run(batch, &settings, &cwd),
         args::Command::Help(help) => return help_topic(&help.topic, settings.json),
         args::Command::Doctor => return doctor_command(&settings),
+        args::Command::Setup(setup) => return setup::run(setup),
         args::Command::Permission(permission) => {
             return finish(
                 settings.json,

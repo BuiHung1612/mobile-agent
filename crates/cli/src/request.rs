@@ -51,6 +51,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
         Command::Help(_) => return Err(invalid("help is answered without the daemon")),
         Command::Doctor => return Err(invalid("doctor runs its checks on this host")),
         Command::Permission(_) => return Err(invalid("permission runs simctl on this host")),
+        Command::Setup(_) => return Err(invalid("setup registers the server on this host")),
         Command::Set(set) => {
             let SetWhat::Timeout { ms } = &set.what;
             wire::Command::SetTimeout(wire::SetTimeout {

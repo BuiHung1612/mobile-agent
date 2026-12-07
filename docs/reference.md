@@ -2,7 +2,7 @@
 
 mobipilot drives Android devices, Android emulators, iOS Simulators and physical iPhones for AI agents, and is designed around the latency of each tap-and-observe step. A daemon keeps a live mirror of every attached screen (its windows, accessibility tree and latest frame), updates it from the platform's change events and frame callbacks, and answers snapshots, waits and settle checks from that mirror instead of reading the device and sleeping on every request. On Android, a single-dex agent pushed over adb runs as the shell user under `app_process` and holds the device's UI automation role: no APK is installed and no instrumentation runs. On the iOS Simulator the driver works from the host: input goes through the Simulator's dtuhidd HID service, frames come from the display's IOSurface, and the accessibility tree comes from a Rust reader that the daemon spawns into the Simulator, with no XCTest runner and nothing installed. A physical iPhone's tree can be read only from an XCTest runner, so there a Rust runner built in this repository, started through the phone's test manager and kept for the session, serves the tree and text entry over the same device protocol, while the driver does the rest from the host: input through the developer disk image's dtuhidd, frames from screenshots it polls, and the phone's services over a CoreDevice tunnel it opens in its own process, without root or a helper. The `mobipilot` CLI follows agent-browser's command grammar, `@eN` refs and JSON envelope, so prompts and skills written for agent-browser carry over where devices have the same concepts, and the `mobipilot-mcp` server gives an MCP client the same tools, refs and replies (Agent surfaces).
 
-**Status.** Experimental and pre-release: alphas of the three binaries are released on GitHub for Macs with Apple silicon and for Linux and packed for npm as `@mobipilot/cli` (Install), its crates are on crates.io (Crates), and `main` is the version CI builds and tests on macOS and Linux; the command-line and MCP interfaces may change between alphas. The drivers rely on private Apple and hidden Android interfaces, which makes this development tooling, never something to ship inside an app (Status and limitations). It is under the MIT License (`LICENSE`, `THIRD-PARTY-NOTICES.md`); `CONTRIBUTING.md` says how a change is made and checked, `SECURITY.md` how to report a vulnerability, and `CHANGELOG.md` what has changed.
+**Status.** Experimental and pre-release: alphas of the three binaries are released on GitHub for Macs with Apple silicon and through a Homebrew tap (Install), Linux builds from source, and `main` is the version CI builds and tests on macOS and Linux; the command-line and MCP interfaces may change between alphas. The drivers rely on private Apple and hidden Android interfaces, which makes this development tooling, never something to ship inside an app (Status and limitations). It is under the MIT License (`LICENSE`, `THIRD-PARTY-NOTICES.md`); `CONTRIBUTING.md` says how a change is made and checked, `SECURITY.md` how to report a vulnerability, and `CHANGELOG.md` what has changed.
 
 ## Supported platforms
 
@@ -23,17 +23,9 @@ CI (`.github/workflows/ci.yml`) validates and runs no benchmark; the benchmarks 
 
 Experimental, pre-release: the drivers use private Apple Simulator frameworks, Apple's developer services on an iPhone and hidden Android APIs; the command-line and MCP interfaces may change between alphas.
 
-Three ways, the first for an MCP client: npm, the release's tarballs, or crates.io.
+Two ways on a Mac with Apple silicon, the first the shorter:
 
-**npm.** `@mobipilot/cli` gives the three commands through a small launcher and installs the binaries of the host's target from one platform package, `@mobipilot/cli-darwin-arm64`, `-linux-x64` or `-linux-arm64`, as an optional dependency, with no install script; the binaries are the release's tarballs' (below), and from the second version on npm the release workflow publishes the packages with npm's provenance (`npm/cli/README.md`). It needs Node 22 or newer on the targets below. The package has three commands, so `npx` takes it with `--package` and the command by its name, and `npx mobipilot-mcp` alone would fetch an unrelated package of that name; `@alpha` is the newest alpha, and `@mobipilot/cli@<version>` keeps one:
-
-```sh
-claude mcp add --transport stdio mobipilot -- npx -y --package=@mobipilot/cli@alpha mobipilot-mcp   # Claude Code
-npx -y --package=@mobipilot/cli@alpha mobipilot --version   # mobipilot <version> (<the commit's first 12 digits>)
-npm install --global @mobipilot/cli@alpha                      # mobipilot, mobipilot-daemon and mobipilot-mcp on PATH
-```
-
-Codex's, Claude Desktop's and Cursor's entries are in Agent surfaces. On another host, or when optional dependencies are omitted, a command prints the supported platforms and exits 1.
+**Homebrew.** `brew tap BuiHung1612/tap && brew install mobipilot` puts the three commands on `PATH`, and each release updates the formula. Register the MCP server with your client as Agent surfaces says, or as the README's Add it to your agent does, with `/opt/homebrew/bin/mobipilot-mcp` as the command.
 
 **The release's tarballs.** Each pre-release on the [releases page](https://github.com/BuiHung1612/mobile-agent/releases) holds a tarball per target, `mobipilot-<version>-<target>.tar.gz`, with `mobipilot`, `mobipilot-daemon`, `mobipilot-mcp`, `THIRD-PARTY-NOTICES.md` and the four files' `SHA256SUMS`, and beside it the tarball's own sum, `<tarball>.sha256`. This fork's releases are built by `.github/workflows/fork-release.yml`; they carry no attestation, and a release can be replaced.
 
@@ -349,9 +341,11 @@ What an agent should take from it: frames are for noticing a change sooner, neve
 Two surfaces drive the same daemon, and a session one of them leaves is where the other finds it.
 
 - **The CLI**, `mobipilot`, for a shell, a script, a harness and the skills written for agent-browser: it follows that tool's grammar, `@eN` refs and JSON envelope, one process per command at about 5 ms (Agent guide; `crates/cli/README.md`).
-- **The MCP server**, `mobipilot-mcp`, for a client that calls tools over the Model Context Protocol, Claude Code, Claude Desktop, Codex or Cursor: a stdio server the client starts, with one tool per action an agent drives, 18 with `help`, under agent-browser's names where the concepts match (`snapshot`, `click`, `fill`, `type`, `press`, `swipe`, `scroll`, `screenshot`, `wait`, `get`, `open`, `link`, `close`) and the daemon's elsewhere (`devices`, `status`, `doctor`, `diff_snapshot`), input schemas from the request types, results as the CLI prints them, the same refs, codes and sessions, and the agent guide behind its `help` tool. It starts the daemon beside itself on the first call, as the CLI does, acts in a session of its own and releases its target with the app running when it exits (`crates/mcp/README.md`).
+- **The MCP server**, `mobipilot-mcp`, for a client that calls tools over the Model Context Protocol, Claude Code, Claude Desktop, Codex or Cursor: a stdio server the client starts, with one tool per action an agent drives, 19 with `help` and `batch`, under agent-browser's names where the concepts match (`snapshot`, `click`, `fill`, `type`, `press`, `swipe`, `scroll`, `screenshot`, `wait`, `get`, `open`, `link`, `close`) and the daemon's elsewhere (`devices`, `status`, `doctor`, `diff_snapshot`), input schemas from the request types, results as the CLI prints them, the same refs, codes and sessions, and the agent guide behind its `help` tool. It starts the daemon beside itself on the first call, as the CLI does, acts in a session of its own and releases its target with the app running when it exits (`crates/mcp/README.md`).
 
-Take the CLI where the agent runs commands, the server where the client speaks MCP and would otherwise wrap the CLI in a shell tool. Both come out of `cargo build --release`, the release's tarballs and the npm package (Install), and the server takes the CLI's environment (`MOBIPILOT_SOCKET_DIR`, `MOBIPILOT_DRIVERS` for a phone, the settings file) from the entry that starts it.
+Take the CLI where the agent runs commands, the server where the client speaks MCP and would otherwise wrap the CLI in a shell tool. Both come out of `cargo build --release`, the release's tarballs and Homebrew (Install), and the server takes the CLI's environment (`MOBIPILOT_SOCKET_DIR`, `MOBIPILOT_DRIVERS` for a phone, the settings file) from the entry that starts it.
+
+`mobipilot setup` registers the server with Claude Code, Codex, Cursor and Claude Desktop in one command (`--agent`, `--scope user|project`, `--dry-run`, `--remove`, `--read-only`); by hand, per client:
 
 **Claude Code.** `claude mcp add --transport stdio mobipilot -- /path/to/target/release/mobipilot-mcp`, with `--scope project` for a `.mcp.json` the repository shares, or the entry in a JSON file passed as `--mcp-config`, the form the acceptance used:
 
@@ -359,15 +353,9 @@ Take the CLI where the agent runs commands, the server where the client speaks M
 {"mcpServers": {"mobipilot": {"command": "/path/to/target/release/mobipilot-mcp", "env": {"MOBIPILOT_DRIVERS": "simulator"}}}}
 ```
 
-From npm (Install), `npx` starts the server, the binary's path left to the platform package: `claude mcp add --transport stdio mobipilot -- npx -y --package=@mobipilot/cli@alpha mobipilot-mcp`, or in the JSON:
-
-```json
-{"mcpServers": {"mobipilot": {"command": "npx", "args": ["-y", "--package=@mobipilot/cli@alpha", "mobipilot-mcp"]}}}
-```
-
 The permission rule for every tool of the server is `mcp__mobipilot__*`, which print mode (`claude -p --allowedTools`) needs, since it cannot ask.
 
-**Claude Desktop.** The same entry under `mcpServers` in `claude_desktop_config.json` (Settings, Developer, Edit Config), with the binary's full path, since the app does not read a shell's `PATH`, or the `npx` entry above with `npx`'s full path (`command -v npx`):
+**Claude Desktop.** The same entry under `mcpServers` in `claude_desktop_config.json` (Settings, Developer, Edit Config), with the binary's full path, since the app does not read a shell's `PATH`, or the entry with the full path (`command -v npx`):
 
 ```json
 {"mcpServers": {"mobipilot": {"command": "/path/to/target/release/mobipilot-mcp", "args": [], "env": {}}}}
@@ -380,8 +368,6 @@ The permission rule for every tool of the server is `mcp__mobipilot__*`, which p
 command = "/path/to/target/release/mobipilot-mcp"
 default_tools_approval_mode = "approve"   # "writes" asks before each acting tool in the interactive client
 ```
-
-From npm, `command = "npx"` and `args = ["-y", "--package=@mobipilot/cli@alpha", "mobipilot-mcp"]` in place of the path.
 
 Codex gives a call 60 s, which the server's bound of 55 s stays under, and shows the model a result's `structuredContent` alone when there is one, so leave `--structured` off there (`docs/research/agent-surfaces.md`, How the clients consume servers).
 

@@ -31,22 +31,38 @@ Each is in the git history under its own commit; the measurements are in `docs/r
 
 ## Install (prebuilt, no Rust needed)
 
-Binaries for macOS on Apple silicon are built by CI and attached to each [release](https://github.com/BuiHung1612/mobile-agent/releases). With [`gh`](https://cli.github.com) signed in:
+With Homebrew, on a Mac with Apple silicon:
+
+```sh
+brew tap BuiHung1612/tap
+brew install mobipilot        # mobipilot, mobipilot-daemon, mobipilot-mcp on PATH; brew upgrade mobipilot later
+mobipilot devices
+```
+
+Or from the release, with [`gh`](https://cli.github.com) signed in (binaries are attached to each [release](https://github.com/BuiHung1612/mobile-agent/releases)):
 
 ```sh
 scripts/install.sh            # newest release into ~/.local/bin (BIN_DIR to change)
 scripts/install.sh v0.1.0-alpha.1
 ```
 
-The script checks the SHA-256 sum and installs `mobipilot`, `mobipilot-daemon` and `mobipilot-mcp`; the CLI starts the daemon it finds beside itself. Make sure `~/.local/bin` is on `PATH`.
+The script checks the SHA-256 sum and installs the same three binaries; the CLI starts the daemon it finds beside itself. Make sure `~/.local/bin` is on `PATH`.
 
-Register the MCP server:
+### Add it to your agent
+
+One command registers the MCP server with the clients you pick:
 
 ```sh
-claude mcp add --transport stdio mobipilot -- ~/.local/bin/mobipilot-mcp
+mobipilot setup                                   # asks which agents and which scope
+mobipilot setup --agent claude-code --agent codex --scope user
+mobipilot setup --agent all --yes                 # every client found, user scope, no questions
+mobipilot setup --agent cursor --scope project --dry-run   # show the change, make none
+mobipilot setup --agent codex --remove            # take the entry out again
 ```
 
-Other clients' entries (Codex, Claude Desktop, Cursor) are in [docs/reference.md](docs/reference.md#agent-surfaces).
+Agents: `claude-code`, `codex`, `cursor`, `claude-desktop`. Scope `user` registers it for every project, `project` for the current directory (Claude Desktop has user scope only). `--read-only` registers the server with `--tools read-only`, for a client that may only look. It writes only the `mobipilot` entry of each client's own file (Claude Code through its own `claude mcp add`), keeps the rest, and leaves a file it cannot parse as it was. Restart the client, then ask it to call the `devices` tool.
+
+By hand, the entry is the path `which mobipilot-mcp` prints as the command: `claude mcp add --transport stdio mobipilot -- "$(which mobipilot-mcp)"` for Claude Code, `[mcp_servers.mobipilot]` with `command = "..."` in `~/.codex/config.toml` for Codex, and `{"mcpServers": {"mobipilot": {"command": "..."}}}` in `~/.cursor/mcp.json` or Claude Desktop's `claude_desktop_config.json` (full path, since those apps do not read your `PATH`). A non-interactive `claude -p` needs `--allowedTools 'mcp__mobipilot__*'`. Without MCP, `mobipilot help agent` prints the CLI's guide, and [AGENTS.md](AGENTS.md) says how to work safely and with few turns. More on each client: [docs/reference.md](docs/reference.md#agent-surfaces).
 
 ### Requirements at run time
 
