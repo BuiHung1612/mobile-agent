@@ -1520,7 +1520,7 @@ The mirror's codes pass through: `stale_ref`, `unknown_ref`,
 a twin, naming the dialog of system UI in front when one holds the screen
 (see Protocol). `click` also fails with
 `element_offscreen` itself, for an element nothing of which a tap reaches
-is in view after its window was read again (see Tap spans and settle signals). The Simulator driver's keep its
+is in view after its window was read again (see Tap spans and settle signals), and with `target_still_moving` when the tree changed within 100 ms before the tap and the element's bounds still differ between reads after 1 s (nothing tapped). The Simulator driver's keep its
 names (`unsupported_xcode`, `target_unavailable`, `no_foreground`,
 `no_input_transport`, `framework_error` and the rest in
 `crates/simulator/src/error.rs`). The physical iPhone driver's keep theirs

@@ -18,7 +18,7 @@ use super::{Call, millis, timeout};
 use crate::driver::{Platform, TargetClass};
 use crate::keys;
 use crate::wire::code::{
-    self, COVERED_BY_KEYBOARD, INPUT_REJECTED, STROKE_TOO_SHORT, TEXT_MISMATCH,
+    self, COVERED_BY_KEYBOARD, INPUT_REJECTED, STROKE_TOO_SHORT, TARGET_STILL_MOVING, TEXT_MISMATCH,
 };
 use crate::wire::{Failure, Success, arg, needed};
 use crate::worker::{Attached, Outcome};
@@ -125,6 +125,22 @@ const FRESH_WATCH_MAX: Duration = Duration::from_millis(2500);
 /// start later than the quiet window, which reported such taps as no change
 /// when the screen had changed.
 const SIMULATOR_FIRST_CHANGE: Duration = Duration::from_millis(200);
+
+/// A tap waits for its element's bounds to stop moving only when the tree
+/// changed within this long before it (roadmap A3), so a quiet screen pays
+/// nothing.
+const STILL_FOR: Duration = Duration::from_millis(100);
+
+/// How long the tap's wait lets the replica take in changes between two
+/// looks at the element's bounds.
+const STILL_STEP: Duration = Duration::from_millis(50);
+/// Steps of the same bounds after which `still` reads them again to confirm
+/// (about 200 ms).
+const STILL_CONFIRM: u32 = 4;
+
+/// How long the tap waits for the element's bounds to stop moving before
+/// it fails with `target_still_moving`.
+const STILL_BUDGET: Duration = Duration::from_millis(1000);
 
 /// How often the watch looks at what arrived; the spans come from the
 /// signals' own times, not from these looks.
@@ -356,6 +372,7 @@ fn sight(
     given: &str,
     aimed: &mut Target,
 ) -> Result<Option<Visibility>, Failure> {
+    still(target, element, given)?;
     if let Some(refused) = covered(target, element, given, aimed, false) {
         return refused;
     }
@@ -392,6 +409,67 @@ fn sight(
         *point = part.center();
     }
     Ok(Some(seen))
+}
+
+/// Before a tap on `element`, which `given` names: when the tree changed
+/// within [`STILL_FOR`], lets the replica take in changes in steps of
+/// [`STILL_STEP`] until the element's bounds are the same on two reads in a
+/// row, and fails with `target_still_moving` when they are not within
+/// [`STILL_BUDGET`]; nothing is tapped then. A tap on bounds mid-animation
+/// lands where the element was.
+fn still(target: &mut Attached, element: &Element, given: &str) -> Result<(), Failure> {
+    let changed = |target: &Attached| {
+        let stamps = target.mirror.timestamps();
+        stamps.last_tree_change.max(stamps.last_frame_change)
+    };
+    let recent = |target: &Attached| changed(target).is_some_and(|at| at.elapsed() < STILL_FOR);
+    if !recent(target) {
+        return Ok(());
+    }
+    let bounds = |target: &Attached| target.mirror.visibility(element.id).map(|s| s.bounds);
+    let read = |target: &Attached| target.mirror.timestamps().last_read;
+    let deadline = Instant::now() + STILL_BUDGET;
+    let mut last = bounds(target);
+    let mut last_read = read(target);
+    let mut equal = 0;
+    while Instant::now() < deadline {
+        target
+            .mirror
+            .run_until((Instant::now() + STILL_STEP).min(deadline))?;
+        let now = bounds(target);
+        // The same bounds count once a read took them in again, or nothing
+        // changed for a while (a Simulator's list gliding on sends no tree
+        // event, and the replica reads it only after its frames settle).
+        let seen = read(target);
+        equal = if now == last { equal + 1 } else { 0 };
+        if now == last && (seen != last_read || !recent(target)) {
+            return Ok(());
+        }
+        // Frames that never stop (a spinner, a video) under a button that
+        // does not move, or a glide the replica has not read: after
+        // STILL_CONFIRM the same bounds are read again, once, to tell which.
+        if equal >= STILL_CONFIRM {
+            target.mirror.note_window_change();
+            target.mirror.pump()?;
+            let fresh = bounds(target);
+            if fresh == now {
+                return Ok(());
+            }
+            equal = 0;
+            last = fresh;
+            last_read = read(target);
+            continue;
+        }
+        last = now;
+        last_read = seen;
+    }
+    Err(Failure::new(
+        TARGET_STILL_MOVING,
+        format!(
+            "{given} kept moving for {} ms, so nothing was tapped; wait --stable, then click again",
+            STILL_BUDGET.as_millis()
+        ),
+    ))
 }
 
 /// Refuses `element`, which `given` names for text that `action`, the
@@ -7692,6 +7770,36 @@ mod tests {
                 opened.is_ok(),
                 "{platform}: row {n} opened, from rows {rows:?}: {opened:?}"
             );
+        }
+    }
+
+    /// Roadmap A3: a click on a row of a list that is still gliding waits
+    /// for the row's bounds to stop (Android's glide ends within the 1 s
+    /// budget, so the row opens), and fails `target_still_moving` with
+    /// nothing tapped where the glide outlasts it (iOS's, 2.3 s).
+    #[test]
+    fn a_click_on_a_row_of_a_gliding_list_waits_for_it_or_refuses() {
+        for (platform, moves_on) in [("android", false), ("ios", true)] {
+            let driver = FakeDriver::parse(platform).unwrap().with_fling(true);
+            let (mut target, sent) = recorded(&driver, FIXTURE, &[]);
+            click_on(&mut target, "#tab-list").unwrap();
+            let swipe = request(
+                r#"{"action": "swipe", "from": [200, 600], "to": [200, 300], "duration": 300}"#,
+            );
+            super::super::run_on(&mut target, "default", &swipe).unwrap();
+            let rows = listed_rows(&mut target);
+            let (n, row) = rows[rows.len() / 2].clone();
+            sent.lock().unwrap().clear();
+            let clicked = click_on(&mut target, &row);
+            if moves_on {
+                let failure = clicked.expect_err("the glide outlasts the wait");
+                assert_eq!(failure.code, "target_still_moving", "{platform}: {failure:?}");
+                assert!(taps(&sent).is_empty(), "{platform}: nothing was tapped");
+            } else {
+                clicked.unwrap();
+                let opened = query(&mut target, "wait", "visible", &format!("#detail-{n}"), 1000);
+                assert!(opened.is_ok(), "{platform}: row {n} opened: {opened:?}");
+            }
         }
     }
 

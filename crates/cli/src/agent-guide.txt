@@ -58,7 +58,7 @@ Acting
   warning when that is not what you named. element_covered: less than 8 points
   show from under its cover, named as hints name it: a dialog, a button, also
   disabled, a bar or the keyboard; act on a dialog or scroll out from under.
-  element_offscreen: none of it in view; close the keyboard or scroll.
+  element_offscreen: none in view; scroll. target_still_moving: wait --stable.
   fill's and type's replies say what they read back: verified: text, or length
   for a masked field, from the field's value, a code field's value counting
   only when the text changed it; readFrom: descendants from its boxes,

@@ -47,6 +47,9 @@ pub mod code {
     /// take a stroke longer than a tap, and a stroke that came down on the
     /// keyboard would type.
     pub const COVERED_BY_KEYBOARD: &str = "covered_by_keyboard";
+    /// An element's bounds kept changing for 1 s before a tap, so nothing
+    /// was tapped; wait --stable, then click again.
+    pub const TARGET_STILL_MOVING: &str = "target_still_moving";
     /// `fill` left other text in the field than it entered, typed and then
     /// entered again in one piece; the message names what the field holds.
     pub const TEXT_MISMATCH: &str = "text_mismatch";
