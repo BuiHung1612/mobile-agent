@@ -346,6 +346,8 @@ fn signal_name(signal: &Signal) -> &'static str {
 
 pub(super) fn wait(target: &mut Attached, call: &Call, args: &::wire::Wait) -> Outcome {
     let session = call.session.as_str();
+    // The wait is what the no-progress warning tells to do before repeating.
+    target.session(session).stuck = None;
     let alternatives = arg("anyText", &args.any_text)?;
     if !alternatives.is_empty()
         && (alternatives.len() > 32

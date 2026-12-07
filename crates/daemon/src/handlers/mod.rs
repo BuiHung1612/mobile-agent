@@ -141,6 +141,11 @@ fn noting_input(
             session.stuck = None;
         }
     }
+    // A click that failed, whether or not its tap went in, gives no verdict
+    // on the screen, so it ends the run of repeated clicks.
+    if input == Some("click") && outcome.is_err() {
+        target.session(&call.session).stuck = None;
+    }
     match outcome {
         Err(failure) if input.is_some() => Err(with_dispatched(failure, went_in)),
         outcome => outcome,
@@ -521,6 +526,7 @@ fn devices(daemon: &Daemon, request: &Request) -> Outcome {
 
 fn open(target: &mut Attached, call: &Call, args: &::wire::Open) -> Outcome {
     let session = call.session.as_str();
+    target.session(session).stuck = None;
     let app = needed("open", "app", &args.app)?.to_owned();
     let mut env = Vec::new();
     for pair in arg("env", &args.env)? {
@@ -956,6 +962,7 @@ fn close(daemon: &Daemon, request: &Request, keep: bool) -> Outcome {
 /// and leaves it running, so that the session's next `close` stops nothing
 /// and `status` still names the app on the target.
 fn close_app(target: &mut Attached, call: &Call, keep: bool) -> Outcome {
+    target.session(&call.session).stuck = None;
     let app = target.session(&call.session).app.take();
     if let Some(app) = app.as_deref().filter(|_| !keep) {
         target.apps.terminate(app)?;

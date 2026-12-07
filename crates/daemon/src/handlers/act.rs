@@ -6694,8 +6694,33 @@ mod tests {
         assert!(quiet(&mut target).is_none(), "another input reset it");
         click_on(&mut target, "#login-username").unwrap();
         assert!(quiet(&mut target).is_none(), "a different target");
-        let again = click_on(&mut target, "#login-username").unwrap();
-        assert!(again.warning.is_none(), "{:?}", again.warning);
+        // An element whose click leaves the tree alone: the same ref twice.
+        assert!(click_on(&mut target, "#login-title").unwrap().warning.is_none());
+        let again = click_on(&mut target, "#login-title").unwrap().warning;
+        assert!(again.expect("the same ref twice").contains("no progress"));
+    }
+
+    /// A4: a failed click, a wait, an open and a link each end the run of
+    /// repeated clicks, so the next click does not warn.
+    #[test]
+    fn what_changes_the_screen_or_fails_a_click_resets_the_no_progress_run() {
+        let (mut target, armed) = failing_input();
+        let quiet = |target: &mut Attached| click_at(target, 200.0, 84.0).unwrap().warning;
+        assert!(quiet(&mut target).is_none());
+        *armed.lock().unwrap() = Some("disconnected");
+        click_at(&mut target, 200.0, 84.0).expect_err("the send fails");
+        *armed.lock().unwrap() = None;
+        assert!(quiet(&mut target).is_none(), "a failed click reset it");
+        let resets = [
+            r#"{"action": "wait", "ms": 1}"#.to_owned(),
+            json!({"action": "open", "app": FIXTURE}).to_string(),
+            r#"{"action": "close"}"#.to_owned(),
+        ];
+        for line in resets {
+            assert!(quiet(&mut target).is_some(), "the second, unchanged: {line}");
+            super::super::run_on(&mut target, "default", &request(&line)).unwrap();
+            assert!(quiet(&mut target).is_none(), "reset by {line}");
+        }
     }
 
     /// Design D2 of android-pass-fixes, scenario "A tap on a plain text": a
