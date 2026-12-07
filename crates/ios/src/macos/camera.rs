@@ -166,6 +166,7 @@ pub(crate) enum Access {
 }
 
 pub(crate) fn access() -> Access {
+    allow_screen_capture_devices();
     // SAFETY: AVMediaTypeVideo is a constant of the framework.
     let status = unsafe {
         let Some(video) = AVMediaTypeVideo else {
@@ -207,8 +208,15 @@ pub(crate) fn status() -> (bool, String) {
 }
 
 /// Lets screen capture devices, the phone's screen, be listed to this
-/// process.
+/// process. It must come before the process's first use of AVFoundation,
+/// even a permission check: after one, the phone is never listed, so every
+/// entry point calls it, and it runs once.
 fn allow_screen_capture_devices() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(allow_once);
+}
+
+fn allow_once() {
     let address = CMIOObjectPropertyAddress {
         mSelector: kCMIOHardwarePropertyAllowScreenCaptureDevices,
         mScope: kCMIOObjectPropertyScopeGlobal,
