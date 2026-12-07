@@ -108,6 +108,35 @@ fn depth_limits_the_listing() {
         "nothing below depth 0: {shallow}"
     );
     assert!(shallow.lines().count() < full.lines().count());
+    assert!(
+        shallow.contains("deeper elements not listed: depth limit 0"),
+        "a cut listing says so: {shallow}"
+    );
+    assert!(!full.contains("not listed"), "{full}");
+}
+
+#[test]
+fn scope_lists_only_the_subtree_with_depths_from_it_and_keeps_refs() {
+    let env = TestEnv::start("android");
+    env.cli(&["open", APP]).ok();
+    env.cli(&["click", "#tab-list"]).ok();
+    let full = env.cli(&["snapshot"]).ok().stdout;
+    let scoped = env.cli(&["snapshot", "--scope", "role=list"]).ok().stdout;
+    assert!(scoped.starts_with("- list [id=list"), "{scoped}");
+    assert!(
+        scoped.contains("\n  - button \"Row 1\""),
+        "depths count from the scope: {scoped}"
+    );
+    assert!(scoped.lines().count() < full.lines().count(), "{scoped}");
+    let row = |listing: &str| {
+        listing
+            .lines()
+            .find(|l| l.contains("button \"Row 1\""))
+            .map(|l| l[l.find("ref=").unwrap()..].to_owned())
+    };
+    assert_eq!(row(&scoped), row(&full), "refs stay the same");
+    assert!(!scoped.contains("12:30"), "the status bar is outside: {scoped}");
+    env.cli(&["snapshot", "--scope", "#nothing-here"]).failed();
 }
 
 #[test]

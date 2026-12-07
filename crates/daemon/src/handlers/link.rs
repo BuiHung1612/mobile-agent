@@ -91,6 +91,7 @@ fn front(target: &mut Attached) -> Result<(String, bool), Failure> {
     let probe = SnapshotOptions {
         interactive: true,
         max_depth: Some(1),
+        scope: None,
     };
     let snapshot = target.mirror.snapshot(&probe)?;
     let app = matches!(snapshot.foreground, Owner::Target);

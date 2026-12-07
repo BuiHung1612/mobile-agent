@@ -692,6 +692,7 @@ fn front_of(target: &mut Attached) -> Result<String, Failure> {
     let probe = SnapshotOptions {
         interactive: true,
         max_depth: Some(1),
+        scope: None,
     };
     Ok(origin(&target.mirror.snapshot(&probe)?))
 }
@@ -853,6 +854,7 @@ fn first_tree(
     let probe = SnapshotOptions {
         interactive: true,
         max_depth: Some(1),
+        scope: None,
     };
     let mut splash = false;
     loop {

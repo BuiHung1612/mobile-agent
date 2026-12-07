@@ -19,7 +19,7 @@ Snapshots
   -i leaves out what a tap reaches none of, as under a header or a footer;
   snapshot lists it at visible=0% unless a dialog covers it. Both say
   visible=35% of what a tap reaches part of. Every tab has a ref.
-  snapshot -i        only elements with refs; start here; without -i, all; -d 2
+  snapshot -i        only elements with refs; start here; without -i, all; -d 2 cuts deep; --scope T one subtree
                      at most two levels deep
   snapshot --grep RE --max-lines N   lines matching RE, texts without refs too
   snapshot --delta | --since last   changes since the last (delta) snapshot

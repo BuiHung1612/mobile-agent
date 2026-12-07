@@ -320,6 +320,15 @@ pub struct Snapshot {
     #[serde(default, skip_serializing_if = "Param::is_none")]
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
     pub max_depth: Param<Option<u64>>,
+    /// List only the subtree under the element this selector or ref names,
+    /// depths counted from it; not with `delta`.
+    #[serde(
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub scope: Option<String>,
     /// Answer with the delta against the session's last delta snapshot.
     #[serde(
         default,

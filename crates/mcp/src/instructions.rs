@@ -31,6 +31,7 @@ const TABLE: &str = "The guide below is the mobipilot CLI's; through this server
   snapshot -i                      snapshot (interactive and delta are the defaults)
   snapshot                         snapshot {interactive: false}
   snapshot -d 2                    snapshot {maxDepth: 2}
+  snapshot --scope '#list'         snapshot {scope: \"#list\"}
   snapshot --delta                 snapshot (the default); {full: true} for the whole listing again
   click @e4 | tap 200 480          click {selector: \"@e4\"} | click {x: 200, y: 480}
   click @e4 --hold 800             click {selector: \"@e4\", hold: 800}

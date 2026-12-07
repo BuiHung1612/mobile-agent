@@ -48,6 +48,9 @@ pub(crate) enum Line {
     /// How many elements with refs an interactive listing leaves out under
     /// the keyboard.
     UnderKeyboard { count: usize },
+    /// The listing stopped at `max_depth`: `count` elements at the next
+    /// level are not listed, and what lies below them.
+    Cut { count: usize, max_depth: usize },
     /// Entry `index` of the hints' counts of elements outside any scroll
     /// container that a view drawn over them leaves out.
     Covered { index: usize, depth: usize },
@@ -106,11 +109,16 @@ pub(crate) fn listing(
         reach,
         lines: Vec::new(),
         under_keyboard: 0,
+        base: None,
+        cut: 0,
     };
     for w in window_order(replica) {
         let window = &replica.windows[w];
         if window.kind == WindowType::INPUT_METHOD {
             let draws = !Rect::from_pixels(window.bounds, replica.scale).is_empty();
+            if options.scope.is_some() {
+                continue;
+            }
             if !options.interactive && draws && !window.nodes.is_empty() {
                 walker.lines.push(Line::Keyboard { w });
             }
@@ -125,6 +133,10 @@ pub(crate) fn listing(
             walker.walk(w, 0, 0, &keyboards);
         }
     }
+    if let (Some(max_depth), true) = (options.max_depth, walker.cut > 0) {
+        let count = walker.cut;
+        walker.lines.push(Line::Cut { count, max_depth });
+    }
     walker.lines
 }
 
@@ -138,12 +150,39 @@ struct Walker<'a> {
     /// The elements with refs an interactive listing has left out under the
     /// keyboard so far.
     under_keyboard: usize,
+    /// While inside the scope's element, the depth it lies at.
+    base: Option<usize>,
+    /// Elements a depth limit left out, at the first level it cut.
+    cut: usize,
 }
 
 impl Walker<'_> {
+    /// Whether what is walked now is listed: always, or inside the scope.
+    fn open(&self) -> bool {
+        self.options.scope.is_none() || self.base.is_some()
+    }
+
+    /// `depth` as the listing prints it, counted from the scope's element.
+    fn rel(&self, depth: usize) -> usize {
+        depth - self.base.unwrap_or(0)
+    }
+
+    /// Walks node `i`, entering the scope when it is the scope's element.
+    fn walk(&mut self, w: usize, i: usize, depth: usize, keyboards: &[Rect]) {
+        let entering = self.base.is_none()
+            && self.options.scope == Some(self.replica.windows[w].nodes[i].element);
+        if entering {
+            self.base = Some(depth);
+        }
+        self.walk_in(w, i, depth, keyboards);
+        if entering {
+            self.base = None;
+        }
+    }
+
     /// Lists node `i` of window `w` at `depth` and what it holds, the
     /// keyboard windows above the window lying at `keyboards`.
-    fn walk(&mut self, w: usize, i: usize, depth: usize, keyboards: &[Rect]) {
+    fn walk_in(&mut self, w: usize, i: usize, depth: usize, keyboards: &[Rect]) {
         let facts = &self.view.windows[w][i];
         let node = &self.replica.windows[w].nodes[i];
         // A view drawn over the node covers it whole: the full listing keeps
@@ -159,7 +198,7 @@ impl Walker<'_> {
         }
         let beside = beside(&facts.rect, keyboards);
         let under = self.options.interactive && beside.is_some_and(|share| share <= 0.0);
-        if under && facts.visible && facts.bears_ref && !facts.absorbed {
+        if under && facts.visible && facts.bears_ref && !facts.absorbed && self.open() {
             self.under_keyboard += 1;
         }
         let reached = self.reach.of(w, i);
@@ -172,10 +211,14 @@ impl Walker<'_> {
             } else {
                 listed_in_full(facts, node)
             };
-        if shown {
-            if self.options.max_depth.is_some_and(|max| depth > max) {
+        if shown && self.open() {
+            if let Some(max) = self.options.max_depth.filter(|max| self.rel(depth) > *max) {
+                if self.rel(depth) == max + 1 {
+                    self.cut += 1;
+                }
                 return;
             }
+            let depth = self.rel(depth);
             self.lines.push(Line::Element {
                 w,
                 i,
@@ -190,7 +233,8 @@ impl Walker<'_> {
         }
         self.hints_of(w, i, false, inner);
         for (index, (cw, ci, _, _)) in self.hints.covered.iter().enumerate() {
-            if (*cw, *ci) == (w, i) {
+            if (*cw, *ci) == (w, i) && self.open() {
+                let depth = self.rel(depth);
                 self.lines.push(Line::Covered { index, depth });
             }
         }
@@ -200,7 +244,8 @@ impl Walker<'_> {
     fn hints_of(&mut self, w: usize, i: usize, before: bool, depth: usize) {
         for (index, (hw, hi, hint)) in self.hints.scroll.iter().enumerate() {
             let leading = matches!(hint.direction, Direction::Above | Direction::Left);
-            if *hw == w && *hi == i && leading == before {
+            if *hw == w && *hi == i && leading == before && self.open() {
+                let depth = self.rel(depth);
                 self.lines.push(Line::Hint { index, depth });
             }
         }
@@ -304,6 +349,13 @@ pub(crate) fn hint_line(hint: &ScrollHint, depth: usize) -> String {
 pub(crate) fn under_keyboard_line(count: usize) -> String {
     let items = if count == 1 { "item" } else { "items" };
     format!("({count} more actionable {items} under the keyboard, close it to reveal)")
+}
+
+/// The line that says a depth limit cut the listing.
+pub(crate) fn cut_line(count: usize, max_depth: usize) -> String {
+    format!(
+        "({count}+ deeper elements not listed: depth limit {max_depth}; raise --depth to list them)"
+    )
 }
 
 /// The line that counts the `count` elements with refs outside any scroll

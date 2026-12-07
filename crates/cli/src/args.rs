@@ -529,6 +529,9 @@ pub struct SnapshotArgs {
     /// Deepest nesting level to list
     #[arg(short, long, value_name = "N")]
     pub depth: Option<u64>,
+    /// List only the subtree under this element (a ref or selector), depths counted from it
+    #[arg(long, value_name = "TARGET", conflicts_with_all = ["delta", "since"])]
+    pub scope: Option<String>,
     /// Answer with agent-browser's delta against this session's last delta snapshot
     #[arg(long)]
     pub delta: bool,

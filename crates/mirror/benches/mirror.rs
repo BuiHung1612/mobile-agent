@@ -512,6 +512,7 @@ fn snapshots(group: &mut Group<'_>, fixtures: [&Fixture; 4]) {
         let options = SnapshotOptions {
             interactive,
             max_depth: None,
+            scope: None,
         };
         for f in fixtures {
             let expected = listed(f.name, interactive);

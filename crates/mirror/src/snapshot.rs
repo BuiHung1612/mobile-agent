@@ -17,6 +17,9 @@ pub struct SnapshotOptions {
     pub interactive: bool,
     /// Deepest rendered level to list, as agent-browser's `-d`.
     pub max_depth: Option<usize>,
+    /// List only the subtree under this element, depths counted from it;
+    /// the refs of what lies outside it are left as they are.
+    pub scope: Option<ElementId>,
 }
 
 impl SnapshotOptions {
@@ -30,6 +33,7 @@ impl SnapshotOptions {
         SnapshotOptions {
             interactive: true,
             max_depth: None,
+            scope: None,
         }
     }
 }

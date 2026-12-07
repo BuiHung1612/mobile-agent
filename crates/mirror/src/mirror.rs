@@ -735,6 +735,9 @@ impl Mirror {
                 Line::UnderKeyboard { count } => {
                     text.push(render::under_keyboard_line(count));
                 }
+                Line::Cut { count, max_depth } => {
+                    text.push(render::cut_line(count, max_depth));
+                }
             }
         }
         let replica = &self.replica;
@@ -748,7 +751,13 @@ impl Mirror {
             .copied()
             .collect();
         removed_refs.sort_unstable();
-        self.listed = refs;
+        // A scoped listing shows part of the screen: the refs outside it
+        // have not left.
+        if options.scope.is_none() {
+            self.listed = refs;
+        } else {
+            removed_refs.clear();
+        }
         Ok(Snapshot {
             revision: self.replica.revision,
             taken_at: now,

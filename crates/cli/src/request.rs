@@ -85,6 +85,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             hints: snapshot.hints,
             interactive: snapshot.interactive && snapshot.grep.is_none(),
             max_depth: snapshot.depth.into(),
+            scope: snapshot.scope.clone(),
             delta: snapshot.delta,
             full: snapshot.full,
         }),

@@ -20,6 +20,9 @@ use crate::wire::code::{self, IO_ERROR};
 use crate::wire::{Failure, Param, Success, arg, needed};
 use crate::worker::{Attached, Outcome};
 
+/// How long a snapshot's scope waits for its element to appear.
+const SCOPE_WAIT: Duration = Duration::from_secs(3);
+
 /// The snapshot options a request asks for.
 pub(super) fn snapshot_options(
     interactive: bool,
@@ -30,6 +33,7 @@ pub(super) fn snapshot_options(
     Ok(SnapshotOptions {
         interactive,
         max_depth,
+        scope: None,
     })
 }
 
@@ -49,10 +53,21 @@ pub(crate) fn element_json(element: &Element) -> Value {
 
 pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapshot) -> Outcome {
     let session = call.session.as_str();
-    let options = snapshot_options(args.interactive, &args.max_depth)?;
+    let mut options = snapshot_options(args.interactive, &args.max_depth)?;
     let started = Instant::now();
     let read_before = target.mirror.timestamps().last_read;
     target.catch_up()?;
+    if let Some(scope) = &args.scope {
+        if args.delta {
+            return Err(Failure::new(
+                code::INVALID_ARGUMENT,
+                "scope lists part of the screen and cannot be combined with delta",
+            ));
+        }
+        let aim = crate::handlers::aim::Aim::parse(scope)?;
+        let (element, _) = crate::handlers::aim::element(target, session, &aim, SCOPE_WAIT)?;
+        options.scope = Some(element.id);
+    }
     if !args.delta {
         let snapshot = target.mirror.snapshot(&options)?;
         // How long the target's worker took to answer, device reads
