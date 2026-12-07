@@ -24,7 +24,7 @@ impl Cadence {
     /// 60 ms; this shorter gap keeps every character and its order in the
     /// SwiftUI fixture's fields.
     pub const NATIVE: Cadence = Cadence {
-        gap: Duration::from_millis(15),
+        gap: Duration::from_millis(5),
     };
 
     /// React Native fields, which take keys through the app's JavaScript
@@ -163,6 +163,6 @@ mod tests {
             ],
         );
         assert_eq!(Cadence::for_read(&read), Cadence::NATIVE);
-        assert_eq!(Cadence::NATIVE.gap, Duration::from_millis(15));
+        assert_eq!(Cadence::NATIVE.gap, Duration::from_millis(5));
     }
 }
