@@ -1,0 +1,176 @@
+//! `--record FILE` writes the actions that succeeded as a batch file with
+//! stable selectors and placeholders for secrets; `batch --file` replays it.
+
+mod support;
+
+use serde_json::Value;
+use support::{APP, TestEnv, ref_of};
+
+fn read(path: &std::path::Path) -> (String, Value) {
+    let text = std::fs::read_to_string(path).unwrap();
+    let json = serde_json::from_str(&text).unwrap();
+    (text, json)
+}
+
+/// Records a login on the fixture's login screen, refs and all.
+fn record_login(env: &TestEnv, file: &str, password_flags: &[&str]) {
+    env.cli(&["--record", file, "open", APP]).ok();
+    let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
+    let user = ref_of(&listing, "login-username");
+    let pass = ref_of(&listing, "login-password");
+    let submit = ref_of(&listing, "login-submit");
+    env.cli(&["--record", file, "fill", &user, "agent"]).ok();
+    let mut fill = vec!["--record", file, "fill", &pass, "hunter2"];
+    fill.extend(password_flags);
+    env.cli(&fill).ok();
+    env.cli(&[
+        "--record",
+        file,
+        "click",
+        &submit,
+        "--expect",
+        "Welcome, agent",
+    ])
+    .ok();
+}
+
+#[test]
+fn a_recording_replays_on_a_fresh_target_with_the_secret_from_the_environment() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("login.json");
+    let path = file.to_str().unwrap();
+    record_login(&env, path, &["--record-as", "PASSWORD"]);
+    let (text, json) = read(&file);
+    assert!(
+        !text.contains("hunter2"),
+        "the secret reached the file: {text}"
+    );
+    assert_eq!(json["secrets"], serde_json::json!(["PASSWORD"]));
+    assert_eq!(
+        json["steps"],
+        serde_json::json!([
+            ["open", APP],
+            ["fill", "#login-username", "agent"],
+            ["fill", "#login-password", "${PASSWORD}"],
+            ["click", "#login-submit", "--expect=Welcome, agent"],
+        ]),
+        "{text}"
+    );
+
+    let fresh = TestEnv::start("android");
+    // Without the secret nothing runs.
+    let missing = fresh.cli(&["batch", "--file", path]).failed();
+    assert!(missing.stderr.contains("PASSWORD"), "{}", missing.stderr);
+    let run = fresh
+        .cli_env(
+            &["--json", "batch", "--file", path],
+            &[("PASSWORD", "hunter2")],
+        )
+        .ok();
+    assert!(!run.stdout.contains("hunter2"), "{}", run.stdout);
+    let human = fresh
+        .cli_env(&["batch", "--file", path], &[("PASSWORD", "hunter2")])
+        .ok();
+    assert!(!human.stdout.contains("hunter2"), "{}", human.stdout);
+    assert!(
+        run.json()
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["success"] == true)
+    );
+    fresh.cli(&["wait", "--text", "Welcome, agent"]).ok();
+}
+
+#[test]
+fn a_masked_field_is_never_recorded_as_text() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("login.json");
+    record_login(&env, file.to_str().unwrap(), &[]);
+    let (text, json) = read(&file);
+    assert!(!text.contains("hunter2"), "{text}");
+    assert_eq!(
+        json["steps"][2],
+        serde_json::json!(["fill", "#login-password", "${SECRET_3}"])
+    );
+    assert_eq!(json["secrets"], serde_json::json!(["SECRET_3"]));
+    assert!(
+        json["warnings"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("masked")
+    );
+}
+
+#[test]
+fn failed_actions_and_reads_are_not_recorded() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("r.json");
+    let path = file.to_str().unwrap();
+    env.cli(&["--record", path, "open", APP]).ok();
+    env.cli(&["--record", path, "snapshot", "-i"]).ok();
+    env.cli(&[
+        "--record",
+        path,
+        "click",
+        "#nothing-here",
+        "--timeout",
+        "200",
+    ])
+    .failed();
+    env.cli(&[
+        "--record",
+        path,
+        "fill",
+        "#login-username",
+        "x",
+        "--expect",
+        "never shown",
+        "--timeout",
+        "200",
+    ])
+    .failed();
+    env.cli(&["--record", path, "press", "Back"]).ok();
+    let (_, json) = read(&file);
+    assert_eq!(
+        json["steps"],
+        serde_json::json!([["open", APP], ["press", "Back"]])
+    );
+}
+
+#[test]
+fn a_click_records_the_text_the_screen_showed_after_it() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("r.json");
+    let path = file.to_str().unwrap();
+    let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
+    let fixture = ref_of(&listing, "launcher-fixture");
+    env.cli_env(
+        &["--record", path, "click", &fixture],
+        &[("MOBIPILOT_NO_DELTA", "0")],
+    )
+    .ok();
+    let (text, json) = read(&file);
+    let step = json["steps"][0].as_array().unwrap();
+    assert_eq!(step[1], "#launcher-fixture", "{text}");
+    assert!(step[2].as_str().unwrap().starts_with("--expect="), "{text}");
+}
+
+#[test]
+fn recording_into_a_file_that_is_no_recording_leaves_it_alone() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("other.json");
+    std::fs::write(&file, "[[\"wait\",\"1\"]]").unwrap();
+    let run = env
+        .cli(&["--record", file.to_str().unwrap(), "open", APP])
+        .ok();
+    assert!(
+        run.stderr.contains("not a mobipilot recording"),
+        "{}",
+        run.stderr
+    );
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "[[\"wait\",\"1\"]]"
+    );
+}

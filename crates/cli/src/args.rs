@@ -34,12 +34,28 @@ pub struct Cli {
     pub command: Command,
 }
 
+/// A placeholder name for `--record-as`: letters, digits and underscores,
+/// not starting with a digit.
+fn placeholder(name: &str) -> Result<String, String> {
+    let ok = !name.is_empty()
+        && !name.starts_with(|c: char| c.is_ascii_digit())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if ok {
+        Ok(name.to_owned())
+    } else {
+        Err("use letters, digits and underscores, not starting with a digit".to_owned())
+    }
+}
+
 /// Flags every command takes.
 #[derive(Args, Debug, Clone, Default)]
 pub struct Global {
     /// Append redacted daemon-request timings and outcomes as JSONL (never inputs or screen contents)
     #[arg(long, global = true, value_name = "PATH")]
     pub trace: Option<PathBuf>,
+    /// Append each succeeded action as a step of a replayable batch file (replay: batch --file PATH); typed text of masked fields and of --record-as is never written
+    #[arg(long, global = true, value_name = "PATH")]
+    pub record: Option<PathBuf>,
     /// Print one JSON object: {success, data, error}, plus code and warning when set
     #[arg(long, global = true, help_heading = "Global Options", env = "MOBIPILOT_JSON", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub json: bool,
@@ -582,6 +598,9 @@ pub struct FillArgs {
     /// The text that replaces the field's content
     #[arg(allow_hyphen_values = true)]
     pub text: String,
+    /// With --record, write ${VAR} instead of the text; replay reads VAR from the environment
+    #[arg(long, value_name = "VAR", value_parser = placeholder)]
+    pub record_as: Option<String>,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
     #[command(flatten)]
@@ -599,6 +618,9 @@ pub struct TypeArgs {
     /// Delay between characters, in milliseconds, for inputs that drop rapid keys
     #[arg(long, value_name = "MS")]
     pub delay: Option<u64>,
+    /// With --record, write ${VAR} instead of the text; replay reads VAR from the environment
+    #[arg(long, value_name = "VAR", value_parser = placeholder)]
+    pub record_as: Option<String>,
     #[arg(long, value_name = "MS", help = SELECTOR_TIMEOUT)]
     pub timeout: Option<u64>,
     #[command(flatten)]

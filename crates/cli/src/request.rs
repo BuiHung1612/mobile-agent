@@ -356,6 +356,7 @@ mod tests {
         Settings {
             auto_session: global.session.is_none(),
             trace: global.trace.clone(),
+            record: global.record.clone(),
             json: global.json,
             session: global
                 .session

@@ -127,34 +127,44 @@ fn parse(argv: &[String], batch: &Settings) -> Result<(Command, Settings), Failu
     if own("trace") {
         settings.trace = cli.global.trace.clone();
     }
+    if own("record") {
+        settings.record = cli.global.record.clone();
+    }
     Ok((cli.command, settings))
 }
 
 /// One command of a batch.
 struct Entry {
     argv: Vec<String>,
+    /// The entry as written, with placeholders, for the output: a replayed
+    /// secret is sent to the daemon and shown nowhere.
+    shown: Vec<String>,
     /// Why the command line could not be split into words.
     problem: Option<String>,
 }
 
 /// The entries to run: the arguments' commands split into words, else a
 /// JSON array of argv arrays read from standard input.
-fn entries(args: &BatchArgs) -> Result<Vec<Entry>, Failure> {
+fn entries(args: &BatchArgs) -> Result<(Vec<Entry>, Vec<(String, String)>), Failure> {
     if !args.commands.is_empty() {
-        return Ok(args
-            .commands
-            .iter()
-            .map(|line| match split(line) {
-                Ok(argv) => Entry {
-                    argv,
-                    problem: None,
-                },
-                Err(problem) => Entry {
-                    argv: vec![line.clone()],
-                    problem: Some(problem),
-                },
-            })
-            .collect());
+        return Ok((
+            args.commands
+                .iter()
+                .map(|line| match split(line) {
+                    Ok(argv) => Entry {
+                        shown: argv.clone(),
+                        argv,
+                        problem: None,
+                    },
+                    Err(problem) => Entry {
+                        argv: vec![line.clone()],
+                        shown: vec![line.clone()],
+                        problem: Some(problem),
+                    },
+                })
+                .collect(),
+            Vec::new(),
+        ));
     }
     let mut input = String::new();
     if let Some(path) = &args.file {
@@ -174,6 +184,13 @@ fn entries(args: &BatchArgs) -> Result<Vec<Entry>, Failure> {
     enum Commands {
         Argv(Vec<Vec<String>>),
         Lines(Vec<String>),
+        /// What `--record` writes: the steps, and the names of the
+        /// placeholders its steps hold in place of secrets.
+        Recording {
+            steps: Vec<Vec<String>>,
+            #[serde(default)]
+            secrets: Vec<String>,
+        },
     }
     let commands: Commands = serde_json::from_str(&input).map_err(|e| {
         Failure::new(
@@ -183,20 +200,49 @@ fn entries(args: &BatchArgs) -> Result<Vec<Entry>, Failure> {
             ),
         )
     })?;
+    let mut secrets = Vec::new();
     let commands = match commands {
         Commands::Argv(commands) => commands,
+        Commands::Recording {
+            steps,
+            secrets: names,
+        } => {
+            for name in names {
+                let value = std::env::var(&name).map_err(|_| {
+                    Failure::new(
+                        INVALID_ARGUMENT,
+                        format!(
+                            "this recording needs {name} in the environment to replay; nothing ran"
+                        ),
+                    )
+                })?;
+                if !value.is_empty() {
+                    secrets.push((format!("${{{name}}}"), value));
+                }
+            }
+            steps
+        }
         Commands::Lines(lines) => lines
             .iter()
             .map(|line| split(line).map_err(|e| Failure::new(INVALID_ARGUMENT, e)))
             .collect::<Result<_, _>>()?,
     };
-    Ok(commands
+    let entries = commands
         .into_iter()
-        .map(|argv| Entry {
-            argv,
+        .map(|shown| Entry {
+            argv: shown
+                .iter()
+                .map(|word| {
+                    secrets.iter().fold(word.clone(), |word, (name, value)| {
+                        word.replace(name, value)
+                    })
+                })
+                .collect(),
+            shown,
             problem: None,
         })
-        .collect())
+        .collect();
+    Ok((entries, secrets))
 }
 
 /// One entry of the JSON array.
@@ -215,17 +261,44 @@ fn result_entry(argv: &[String], reply: &Reply) -> Value {
     Value::Object(entry)
 }
 
+/// `reply` with each replayed secret, which the daemon echoes in a fill's
+/// read-back, shown as its placeholder.
+fn redacted(mut reply: Reply, secrets: &[(String, String)]) -> Reply {
+    if secrets.is_empty() {
+        return reply;
+    }
+    let hide = |text: String| {
+        secrets
+            .iter()
+            .fold(text, |text, (name, value)| text.replace(value, name))
+    };
+    if let Ok(data) = serde_json::from_str(&hide(reply.data.to_string())) {
+        reply.data = data;
+    }
+    reply.error = reply.error.map(hide);
+    reply.warning = reply.warning.map(hide);
+    reply
+}
+
 /// Runs a batch and returns the exit status.
 pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
-    let entries = match entries(args) {
-        Ok(entries) => entries,
+    let (entries, secrets) = match entries(args) {
+        Ok(found) => found,
         Err(failure) => return crate::finish(settings.json, "", &Reply::failed(failure)),
     };
     let mut results = Vec::new();
     let mut failed = false;
     let mut printed = false;
     let last = entries.iter().rposition(|entry| !entry.argv.is_empty());
-    for (index, Entry { argv, problem }) in entries.into_iter().enumerate() {
+    for (
+        index,
+        Entry {
+            argv,
+            shown,
+            problem,
+        },
+    ) in entries.into_iter().enumerate()
+    {
         if argv.is_empty() {
             continue;
         }
@@ -236,22 +309,25 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
             ),
             None => match parse(&argv, settings) {
                 Ok((command, entry_settings)) => {
+                    let probe = crate::record::probe(&command, &entry_settings);
                     let (action, reply) = execute(&command, &entry_settings, cwd);
-                    let reply = crate::follow_up(
+                    let mut reply = crate::follow_up(
                         &command,
                         &action,
                         reply,
                         &entry_settings,
                         Some(index) == last,
                     );
+                    crate::record::step(&command, probe, &mut reply, &entry_settings, cwd);
                     (action, reply)
                 }
                 Err(failure) => (String::new(), Reply::failed(failure)),
             },
         };
+        let reply = redacted(reply, &secrets);
         failed |= !reply.success;
         if settings.json {
-            results.push(result_entry(&argv, &reply));
+            results.push(result_entry(&shown, &reply));
         } else {
             let (out, err) = output::human(&action, &reply);
             if !out.is_empty() {

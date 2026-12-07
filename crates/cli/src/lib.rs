@@ -11,6 +11,7 @@ pub mod config;
 pub mod doctor;
 pub mod output;
 mod privacy;
+mod record;
 pub mod request;
 mod setup;
 mod trace;
@@ -233,6 +234,7 @@ pub struct Settings {
     /// Whether device changes in a batch should derive a new session name.
     pub auto_session: bool,
     pub trace: Option<std::path::PathBuf>,
+    pub record: Option<std::path::PathBuf>,
     pub json: bool,
     pub session: String,
     pub platform: Option<String>,
@@ -345,6 +347,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
     let settings = Settings {
         auto_session,
         trace: global.trace.clone(),
+        record: global.record.clone(),
         json: global.json || config.json.unwrap_or(false),
         session: global
             .session
@@ -393,6 +396,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         }
         _ => None,
     };
+    let probe = record::probe(&cli.command, &settings);
     let (action, mut reply) = execute(&cli.command, &settings, &cwd);
     if let args::Command::Snapshot(snapshot) = &cli.command {
         trim_listing(&mut reply, pattern.as_ref(), snapshot.max_lines);
@@ -401,7 +405,8 @@ pub fn run(args: Vec<OsString>) -> i32 {
         args::Command::Snapshot(snapshot) if snapshot.since.is_some() => "snapshot_since".into(),
         _ => action,
     };
-    let reply = follow_up(&cli.command, &action, reply, &settings, true);
+    let mut reply = follow_up(&cli.command, &action, reply, &settings, true);
+    record::step(&cli.command, probe, &mut reply, &settings, &cwd);
     finish(settings.json, &action, &reply)
 }
 
