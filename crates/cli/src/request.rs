@@ -89,6 +89,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             scope: snapshot.scope.clone(),
             delta: snapshot.delta,
             full: snapshot.full,
+            peek: false,
         }),
         Command::Click(click) => {
             let mut args = wire::Click {

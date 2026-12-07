@@ -80,7 +80,9 @@ pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapsh
         let mut success = listing::reply(&snapshot, &answer);
         let warning = once(&mut target.session(session).warned, success.warning);
         success.warning = context_warning(target, &snapshot, args.hints, warning);
-        remember(target, session, snapshot);
+        if !args.peek {
+            remember(target, session, snapshot);
+        }
         return Ok(success);
     }
     // With `delta`, the listing's delta in place of its text and refs.

@@ -353,6 +353,12 @@ pub struct Snapshot {
     )]
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
     pub full: bool,
+    /// Read without keeping the listing as the session's last snapshot or
+    /// its refs (the CLI's `--record` looks at an element this way). Not in
+    /// the published schema.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "schema", schemars(skip))]
+    pub peek: bool,
 }
 
 /// `diff_snapshot`: the screen compared with the session's last snapshot.

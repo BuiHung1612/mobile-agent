@@ -123,6 +123,7 @@ pub(crate) fn probe(command: &Command, settings: &Settings) -> Option<Probe> {
         wire::Command::Snapshot(wire::Snapshot {
             interactive: true,
             scope: Some(target.to_owned()),
+            peek: true,
             ..wire::Snapshot::default()
         }),
     )

@@ -254,3 +254,21 @@ fn replay_fills_in_only_declared_secrets_once_and_only_in_entered_text() {
     assert!(held.contains("x${TOKEN_B}|${TOKEN_B}"), "{held}");
     assert!(!held.contains("boom"), "{held}");
 }
+
+#[test]
+fn recording_a_ref_leaves_the_sessions_snapshot_baseline_alone() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("r.json");
+    env.cli(&["open", APP]).ok();
+    let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
+    let user = ref_of(&listing, "login-username");
+    env.cli(&["--record", file.to_str().unwrap(), "fill", &user, "agent"])
+        .ok();
+    // The diff is against the whole screen listed before, not the one
+    // element the probe read.
+    env.cli(&["keyboard", "hide"]).ok();
+    env.cli(&["click", "#tab-list"]).ok();
+    let diff = env.cli(&["--json", "diff", "snapshot"]).ok().json();
+    let removed = diff["data"]["removed"].to_string();
+    assert!(removed.contains("login-submit"), "{diff}");
+}
