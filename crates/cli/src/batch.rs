@@ -217,7 +217,7 @@ fn entries(args: &BatchArgs) -> Result<(Vec<Entry>, Vec<(String, String)>), Fail
                     )
                 })?;
                 if !value.is_empty() {
-                    secrets.push((format!("${{{name}}}"), value));
+                    secrets.push((name, value));
                 }
             }
             steps
@@ -230,14 +230,7 @@ fn entries(args: &BatchArgs) -> Result<(Vec<Entry>, Vec<(String, String)>), Fail
     let entries = commands
         .into_iter()
         .map(|shown| Entry {
-            argv: shown
-                .iter()
-                .map(|word| {
-                    secrets.iter().fold(word.clone(), |word, (name, value)| {
-                        word.replace(name, value)
-                    })
-                })
-                .collect(),
+            argv: shown.clone(),
             shown,
             problem: None,
         })
@@ -261,22 +254,95 @@ fn result_entry(argv: &[String], reply: &Reply) -> Value {
     Value::Object(entry)
 }
 
+/// Replaces each `${NAME}` of a declared secret in `text`, once: a value
+/// is copied as it is and never scanned again, and a `${X}` that no secret
+/// declares stays as written.
+fn fill_in(text: &str, secrets: &[(String, String)]) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("${") {
+        out.push_str(&rest[..start]);
+        let tail = &rest[start + 2..];
+        match tail.find('}').and_then(|end| {
+            secrets
+                .iter()
+                .find(|(name, _)| name == &tail[..end])
+                .map(|(_, value)| (end, value))
+        }) {
+            Some((end, value)) => {
+                out.push_str(value);
+                rest = &tail[end + 1..];
+            }
+            None => {
+                out.push_str("${");
+                rest = tail;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Puts the replay's secrets into the text a `fill` or `type` enters, and
+/// nowhere else: not a selector, a link, an `--env` or any other argument.
+fn substitute(command: &mut Command, secrets: &[(String, String)]) {
+    let text = match command {
+        Command::Fill(args) => &mut args.text,
+        Command::Type(args) => match args.args.last_mut() {
+            Some(text) => text,
+            None => return,
+        },
+        _ => return,
+    };
+    *text = fill_in(text, secrets);
+}
+
+/// `text` with each secret's value shown as its placeholder: the value as
+/// it stands and as JSON escapes it (for text that embeds JSON). A value
+/// shorter than 4 characters would corrupt anything it occurs in, so it is
+/// replaced only where it is the whole text or stands quoted.
+fn hide(text: &str, secrets: &[(String, String)]) -> String {
+    let mut text = text.to_owned();
+    for (name, value) in secrets {
+        let placeholder = format!("${{{name}}}");
+        if value.chars().count() < 4 {
+            if text == *value {
+                text = placeholder.clone();
+            }
+            text = text.replace(&format!("{value:?}"), &format!("{placeholder:?}"));
+            continue;
+        }
+        let escaped = serde_json::to_string(value).unwrap_or_default();
+        let escaped = escaped.trim_matches('"');
+        if escaped != value {
+            text = text.replace(escaped, &placeholder);
+        }
+        text = text.replace(value.as_str(), &placeholder);
+    }
+    text
+}
+
+fn hide_in(value: &mut Value, secrets: &[(String, String)]) {
+    match value {
+        Value::String(text) => *text = hide(text, secrets),
+        Value::Array(items) => items.iter_mut().for_each(|v| hide_in(v, secrets)),
+        Value::Object(map) => map.values_mut().for_each(|v| hide_in(v, secrets)),
+        _ => {}
+    }
+}
+
 /// `reply` with each replayed secret, which the daemon echoes in a fill's
-/// read-back, shown as its placeholder.
+/// read-back, shown as its placeholder. The secrets are ordered longest
+/// first so that one value inside another cannot leave a fragment.
 fn redacted(mut reply: Reply, secrets: &[(String, String)]) -> Reply {
     if secrets.is_empty() {
         return reply;
     }
-    let hide = |text: String| {
-        secrets
-            .iter()
-            .fold(text, |text, (name, value)| text.replace(value, name))
-    };
-    if let Ok(data) = serde_json::from_str(&hide(reply.data.to_string())) {
-        reply.data = data;
-    }
-    reply.error = reply.error.map(hide);
-    reply.warning = reply.warning.map(hide);
+    let mut ordered = secrets.to_vec();
+    ordered.sort_by_key(|(_, value)| std::cmp::Reverse(value.len()));
+    hide_in(&mut reply.data, &ordered);
+    reply.error = reply.error.map(|text| hide(&text, &ordered));
+    reply.warning = reply.warning.map(|text| hide(&text, &ordered));
     reply
 }
 
@@ -308,7 +374,8 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
                 Reply::failed(Failure::new(INVALID_ARGUMENT, problem)),
             ),
             None => match parse(&argv, settings) {
-                Ok((command, entry_settings)) => {
+                Ok((mut command, entry_settings)) => {
+                    substitute(&mut command, &secrets);
                     let probe = crate::record::probe(&command, &entry_settings);
                     let (action, reply) = execute(&command, &entry_settings, cwd);
                     let mut reply = crate::follow_up(
@@ -354,7 +421,30 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::split;
+    use super::{fill_in, hide, split};
+
+    #[test]
+    fn secrets_fill_in_once_and_only_where_declared() {
+        let secrets = [
+            ("A".to_owned(), "${B}".to_owned()),
+            ("B".to_owned(), "b".into()),
+        ];
+        assert_eq!(fill_in("x${A}y${B}z${C}", &secrets), "x${B}ybz${C}");
+        assert_eq!(fill_in("${A", &secrets), "${A");
+    }
+
+    #[test]
+    fn hiding_covers_escapes_and_spares_short_values() {
+        let secrets = [("P".to_owned(), "a\"b\\c".to_owned())];
+        let escaped = serde_json::to_string(&serde_json::json!({"t": "a\"b\\c"})).unwrap();
+        assert_eq!(hide(&escaped, &secrets), r#"{"t":"${P}"}"#);
+        let short = [("S".to_owned(), "1".to_owned())];
+        assert_eq!(
+            hide("read back 1 of 10 \"1\"", &short),
+            "read back 1 of 10 \"${S}\""
+        );
+        assert_eq!(hide("1", &short), "${S}");
+    }
 
     #[test]
     fn words_split_as_a_shell_splits_them() {

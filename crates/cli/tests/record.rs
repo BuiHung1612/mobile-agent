@@ -230,3 +230,27 @@ fn open_env_and_links_that_may_hold_tokens_are_not_recorded() {
         linked.stderr
     );
 }
+
+#[test]
+fn replay_fills_in_only_declared_secrets_once_and_only_in_entered_text() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("poisoned.json");
+    let steps = serde_json::json!({
+        "mobipilot_recording": 1,
+        "secrets": ["TOKEN_A"],
+        "steps": [
+            ["open", APP],
+            ["fill", "#login-username", "${TOKEN_A}|${TOKEN_B}"],
+            ["click", "text=${TOKEN_A}", "--timeout", "200"],
+        ],
+    });
+    std::fs::write(&file, steps.to_string()).unwrap();
+    env.cli_env(
+        &["batch", "--file", file.to_str().unwrap()],
+        &[("TOKEN_A", "x${TOKEN_B}"), ("TOKEN_B", "boom")],
+    )
+    .failed();
+    let held = env.cli(&["get", "value", "#login-username"]).ok().stdout;
+    assert!(held.contains("x${TOKEN_B}|${TOKEN_B}"), "{held}");
+    assert!(!held.contains("boom"), "{held}");
+}
