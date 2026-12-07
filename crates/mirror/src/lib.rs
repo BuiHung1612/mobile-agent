@@ -34,7 +34,7 @@ mod view;
 mod visibility;
 mod wait;
 
-pub use delta::{DeltaSnapshot, RefChange, RefEntry, RefField, TreeSplice};
+pub use delta::{DeltaSnapshot, RefChange, RefEntry, RefField, ScreenText, TreeSplice, new_text};
 pub use diff::{Change, Diff, Field};
 pub use error::{MirrorError, ResyncCause, StaleCause, code};
 pub use frame::{DEFAULT_MAX_DIMENSION, DEFAULT_QUALITY, FrameImage, FrameRequest, TreeSkew};

@@ -617,10 +617,11 @@ fn with_delta(mut reply: Reply, settings: &Settings) -> Reply {
         return reply;
     };
     if let Value::Object(data) = &mut reply.data {
-        data.insert(
-            "after".to_owned(),
-            serde_json::json!({"snapshot": delta.data["snapshot"]}),
-        );
+        let mut after = serde_json::json!({"snapshot": delta.data["snapshot"]});
+        if let Some(new_text) = delta.data.get("newText") {
+            after["newText"] = new_text.clone();
+        }
+        data.insert("after".to_owned(), after);
     }
     reply
 }

@@ -89,6 +89,9 @@ pub(super) fn snapshot(target: &mut Attached, call: &Call, args: &::wire::Snapsh
     let (snapshot, delta) = delta_of(target, session, &options, args.full)?;
     let mut data = Map::new();
     data.insert("snapshot".into(), delta);
+    if !snapshot.new_text.is_empty() {
+        data.insert("newText".into(), json!(snapshot.new_text));
+    }
     data.insert("origin".into(), origin(&snapshot).into());
     // How long the target's worker took to answer, device reads included,
     // and whether it read the device at all.
@@ -208,7 +211,13 @@ fn once(warned: &mut Option<String>, warning: Option<String>) -> Option<String> 
 /// saw, and its refs as the session's.
 pub(super) fn remember(target: &mut Attached, session: &str, snapshot: Snapshot) {
     let frames = target.mirror.timestamps().last_frame_change;
+    let texts = if snapshot.options.interactive {
+        target.mirror.screen_texts().into_iter().map(|t| t.name).collect()
+    } else {
+        Vec::new()
+    };
     let entry = target.session(session);
+    entry.texts = texts;
     entry.seen.extend(snapshot.refs());
     entry.frames = frames;
     entry.last = Some(snapshot);
@@ -227,6 +236,13 @@ pub(super) fn diff_snapshot(
     };
     target.catch_up()?;
     let current = target.mirror.snapshot(&options)?;
+    // Plain texts that were not there: an error or a toast has no ref.
+    let new_text = if baseline.is_some() && options.interactive {
+        let now = target.mirror.screen_texts();
+        mirror::new_text(&target.session(session).texts, &now)
+    } else {
+        Vec::new()
+    };
     // Without a snapshot to compare with, every element is new.
     let baseline = baseline.unwrap_or_else(|| Snapshot {
         elements: Vec::new(),
@@ -251,7 +267,7 @@ pub(super) fn diff_snapshot(
             entry
         })
         .collect();
-    let data = json!({
+    let mut data = json!({
         "changed": !diff.is_empty(),
         "diff": diff.text(),
         "additions": diff.added.len(),
@@ -265,6 +281,9 @@ pub(super) fn diff_snapshot(
         "replicaRevision": current.revision,
         "target": target.info.id,
     });
+    if !new_text.is_empty() {
+        data["newText"] = json!(new_text);
+    }
     let warning = context_warning(target, &current, false, None);
     remember(target, session, current);
     Ok(Success::new(data).warn(warning))
@@ -835,14 +854,18 @@ fn change(target: &mut Attached, call: &Call, args: &::wire::Wait) -> Outcome {
         &mut target.session(session).warned,
         verdict_warning(&snapshot.verdict),
     );
+    let new_text = snapshot.new_text.clone();
     remember(target, session, snapshot);
-    Ok(Success::new(json!({
+    let mut data = json!({
         "waited": "change",
         "endedBy": moved.name(),
         "elapsedMs": millis(elapsed),
         "snapshot": delta,
-    }))
-    .warn(warning))
+    });
+    if !new_text.is_empty() {
+        data["newText"] = json!(new_text);
+    }
+    Ok(Success::new(data).warn(warning))
 }
 
 pub(super) fn screenshot(target: &mut Attached, call: &Call, args: &::wire::Screenshot) -> Outcome {

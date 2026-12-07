@@ -66,6 +66,10 @@ pub struct Snapshot {
     /// Refs the previous snapshot listed that this one does not, as
     /// agent-browser's `removedRefs`.
     pub removed_refs: Vec<Ref>,
+    /// From `snapshot_with_delta` of an interactive listing: plain texts
+    /// (errors, toasts) the previous delta listing did not show, in screen
+    /// order, capped; see [`crate::delta::new_text`].
+    pub new_text: Vec<String>,
     /// The listing as agent-browser prints it, one element per line:
     /// `- role "name" [attrs, ref=eN]: value`, nested by indentation, with a
     /// parenthesized line for each scroll hint.

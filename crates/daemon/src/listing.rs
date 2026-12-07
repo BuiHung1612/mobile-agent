@@ -309,6 +309,7 @@ mod tests {
             elements,
             hints: Vec::new(),
             removed_refs: vec![Ref(3), Ref(12), Ref(1)],
+            new_text: Vec::new(),
             text: names.join("\n"),
         };
         let answer = Answer {

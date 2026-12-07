@@ -550,6 +550,19 @@ fn snapshot(data: &Value, out: &mut String) {
             let _ = writeln!(out, "{other}");
         }
     }
+    new_text(data, out);
+}
+
+/// `new text: "Invalid email or password"`: plain texts, with no ref, that
+/// the screen did not show before.
+fn new_text(data: &Value, out: &mut String) {
+    let texts: Vec<String> = data["newText"]
+        .as_array()
+        .map(|t| t.iter().filter_map(Value::as_str).map(|t| format!("{t:?}")).collect())
+        .unwrap_or_default();
+    if !texts.is_empty() {
+        let _ = writeln!(out, "new text: {}", texts.join("; "));
+    }
 }
 
 /// A delta whose kind is `delta` (design D5 of action-verdicts): a header
@@ -797,11 +810,13 @@ fn since(data: &Value, out: &mut String) {
     if data["changed"] == Value::Bool(true) {
         let _ = writeln!(out, "{}", str_of(data, "diff"));
     }
+    new_text(data, out);
 }
 
 fn diff(data: &Value, out: &mut String) {
     if data["changed"] != Value::Bool(true) {
         let _ = writeln!(out, "✓ No changes detected");
+        new_text(data, out);
         return;
     }
     let _ = writeln!(out, "{}", str_of(data, "diff"));
@@ -814,6 +829,7 @@ fn diff(data: &Value, out: &mut String) {
         count("modifications"),
         count("unchanged")
     );
+    new_text(data, out);
 }
 
 #[cfg(test)]

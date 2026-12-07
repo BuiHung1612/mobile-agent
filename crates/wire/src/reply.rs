@@ -352,6 +352,11 @@ pub struct Snapshot {
     /// Without `delta`, the session's refs that left the screen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub removed_refs: Option<Vec<String>>,
+    /// With an interactive `delta`, up to 3 plain texts (no ref: an error,
+    /// a toast) the previous delta listing did not show, in screen order, 80
+    /// characters each; never a field's own text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_text: Option<Vec<String>>,
     /// The app in front, or the system UI that owns the foreground.
     pub origin: String,
     /// The target's worker's time to answer, device reads included.
@@ -477,6 +482,10 @@ pub struct DiffSnapshot {
     pub removed: Vec<Element>,
     /// The changed elements, each with the `fields` that changed.
     pub modified: Vec<Element>,
+    /// Up to 3 plain texts (no ref: an error, a toast) the baseline did not
+    /// show, in screen order, 80 characters each; never a field's own text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_text: Option<Vec<String>>,
     pub base_replica_revision: u64,
     pub replica_revision: u64,
     pub target: String,
@@ -620,6 +629,9 @@ pub struct Wait {
     /// as `snapshot` with `delta` gives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snapshot: Option<DeltaSnapshot>,
+    /// For `change`, the plain texts the delta listing did not show before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_text: Option<Vec<String>>,
     /// For an element or a text, the element; null once it is gone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub element: Option<Element>,

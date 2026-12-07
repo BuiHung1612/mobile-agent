@@ -148,6 +148,9 @@ pub(crate) struct SessionOnTarget {
     /// The last snapshot the session took, the baseline of `diff snapshot`
     /// and of `wait` with `change`.
     pub last: Option<Snapshot>,
+    /// The plain texts that interactive snapshot showed, the baseline of
+    /// `new text` in `diff snapshot`.
+    pub texts: Vec<String>,
     /// The warning that snapshot carried, which the next one does not repeat
     /// when it is a sibling collision it carries again.
     pub warned: Option<String>,

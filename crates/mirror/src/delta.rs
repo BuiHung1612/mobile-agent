@@ -210,6 +210,55 @@ pub(crate) struct DeltaState {
     pub context: DeltaContext,
     pub tree: String,
     pub refs: Vec<RefEntry>,
+    /// Every plain text of the listing's screen, for `new_text`.
+    pub texts: Vec<String>,
+}
+
+/// A plain text node and where it sits.
+pub struct ScreenText {
+    pub name: String,
+    pub top: f64,
+    pub left: f64,
+}
+
+/// The most new texts a reply names, and the longest one in characters.
+pub const NEW_TEXT_MAX: usize = 3;
+pub const NEW_TEXT_CHARS: usize = 80;
+
+/// The texts of `now` that `before` did not show, as an error or a toast
+/// appears: in screen order, without repeats, at most [`NEW_TEXT_MAX`] cut
+/// to [`NEW_TEXT_CHARS`], and without clocks, counters and other texts with
+/// no letter in them.
+pub fn new_text(before: &[String], now: &[ScreenText]) -> Vec<String> {
+    let mut fresh: Vec<&ScreenText> = now
+        .iter()
+        .filter(|t| !before.contains(&t.name) && !noisy(&t.name))
+        .collect();
+    fresh.sort_by(|a, b| (a.top, a.left).partial_cmp(&(b.top, b.left)).unwrap_or(std::cmp::Ordering::Equal));
+    let mut out: Vec<String> = Vec::new();
+    for t in fresh {
+        let name = t.name.trim();
+        let name = if name.chars().count() > NEW_TEXT_CHARS {
+            let cut: String = name.chars().take(NEW_TEXT_CHARS - 1).collect();
+            format!("{cut}…")
+        } else {
+            name.to_owned()
+        };
+        if !out.contains(&name) {
+            out.push(name);
+        }
+        if out.len() == NEW_TEXT_MAX {
+            break;
+        }
+    }
+    out
+}
+
+/// Clocks, counters and prices-less numbers: no letter besides AM/PM.
+fn noisy(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    let rest = lower.replace("am", "").replace("pm", "");
+    !rest.chars().any(char::is_alphabetic)
 }
 
 /// What must stay the same for a delta: the listing options, the replica's
@@ -302,5 +351,40 @@ pub(crate) fn against(
         }
     } else {
         delta
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(name: &str, top: f64) -> ScreenText {
+        ScreenText {
+            name: name.to_owned(),
+            top,
+            left: 0.0,
+        }
+    }
+
+    #[test]
+    fn new_text_is_new_in_screen_order_capped_and_without_noise() {
+        let before = vec!["old".to_owned()];
+        let long = "x".repeat(200);
+        let now = [
+            text("old", 1.0),
+            text("12:30 PM", 2.0),
+            text("85", 3.0),
+            text("second", 20.0),
+            text("first", 10.0),
+            text("first", 11.0),
+            text(&long, 30.0),
+            text("fourth", 40.0),
+        ];
+        let got = new_text(&before, &now);
+        assert_eq!(got.len(), NEW_TEXT_MAX);
+        assert_eq!(&got[..2], ["first", "second"]);
+        assert_eq!(got[2].chars().count(), NEW_TEXT_CHARS);
+        assert!(got[2].ends_with('…'));
+        assert!(new_text(&["a".to_owned()], &[text("a", 0.0)]).is_empty());
     }
 }

@@ -1,6 +1,6 @@
 //! The mirror: one target's replica and the questions it answers.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -12,7 +12,7 @@ use crate::backend::{
     Backend, BackendInfo, EncodeRequest, FrameRegion, Input, NodeHandle, Owner, ReadReason,
     ReadRequest, Release, StreamItem, Timed,
 };
-use crate::delta::{self, DeltaContext, DeltaSnapshot, DeltaState, RefEntry};
+use crate::delta::{self, DeltaContext, DeltaSnapshot, DeltaState, RefEntry, ScreenText};
 use crate::diff::Diff;
 use crate::error::{MirrorError, ResyncCause, StaleCause};
 use crate::frame::{self, FrameImage, FrameRequest, TreeSkew};
@@ -777,6 +777,7 @@ impl Mirror {
             elements,
             hints: found.scroll.into_iter().map(|(_, _, hint)| hint).collect(),
             removed_refs,
+            new_text: Vec::new(),
             text: if text.is_empty() {
                 render::empty(options).to_owned()
             } else {
@@ -1763,7 +1764,9 @@ impl Mirror {
             foreground,
             ..
         } = self.snapshot(options)?;
-        Ok(self.delta(options, text, &elements, &foreground, full))
+        Ok(self
+            .delta(options, text, &elements, &foreground, full, Vec::new())
+            .0)
     }
 
     /// The listing with `options` and its delta snapshot, as
@@ -1775,14 +1778,21 @@ impl Mirror {
         options: &SnapshotOptions,
         full: bool,
     ) -> Result<(Snapshot, DeltaSnapshot), MirrorError> {
-        let snapshot = self.snapshot(options)?;
-        let delta = self.delta(
+        let mut snapshot = self.snapshot(options)?;
+        let texts = if options.interactive {
+            self.screen_texts()
+        } else {
+            Vec::new()
+        };
+        let (delta, new_text) = self.delta(
             options,
             snapshot.text.clone(),
             &snapshot.elements,
             &snapshot.foreground,
             full,
+            texts,
         );
+        snapshot.new_text = new_text;
         Ok((snapshot, delta))
     }
 
@@ -1796,7 +1806,8 @@ impl Mirror {
         elements: &[Element],
         foreground: &Owner,
         full: bool,
-    ) -> DeltaSnapshot {
+        texts: Vec<ScreenText>,
+    ) -> (DeltaSnapshot, Vec<String>) {
         let mut refs: Vec<RefEntry> = elements
             .iter()
             .filter_map(|e| {
@@ -1814,8 +1825,10 @@ impl Mirror {
             foreground: foreground.clone(),
         };
         let revision = self.delta.as_ref().map_or(1, |d| d.revision + 1);
+        let mut new_text = Vec::new();
         let result = match &self.delta {
             Some(previous) if !full && previous.context == context => {
+                new_text = delta::new_text(&previous.texts, &texts);
                 delta::against(previous, revision, &text, &refs)
             }
             _ => DeltaSnapshot::Full {
@@ -1829,8 +1842,45 @@ impl Mirror {
             context,
             tree: text,
             refs,
+            texts: texts.into_iter().map(|t| t.name).collect(),
         });
-        result
+        (result, new_text)
+    }
+
+    /// The plain text nodes of the application windows, as the full listing
+    /// shows them, without touching refs. A text equal to a field's own
+    /// name or value (what the agent typed, a masked value, a label) is left
+    /// out.
+    // ponytail: application windows only; text in system windows is not read.
+    pub fn screen_texts(&self) -> Vec<ScreenText> {
+        let view = View::build(&self.replica);
+        let reach = visibility::listed(&self.replica, &view);
+        let options = SnapshotOptions::full();
+        let found = view::hints(&self.replica, &view, &reach, false);
+        let (mut texts, mut fields) = (Vec::new(), HashSet::new());
+        for line in render::listing(&self.replica, &view, &found, &options, &reach) {
+            let Line::Element { w, i, .. } = line else {
+                continue;
+            };
+            let window = &self.replica.windows[w];
+            if window.kind != WindowType::APPLICATION {
+                continue;
+            }
+            let facts = &view.windows[w][i];
+            match facts.role {
+                Role::Text if !facts.name.is_empty() => texts.push(ScreenText {
+                    name: facts.name.clone(),
+                    top: facts.rect.top,
+                    left: facts.rect.left,
+                }),
+                Role::Textbox | Role::Searchbox | Role::Combobox => {
+                    fields.extend([facts.name.clone()].into_iter().chain(facts.value.clone()));
+                }
+                _ => {}
+            }
+        }
+        texts.retain(|t| !fields.contains(&t.name));
+        texts
     }
 
     /// The latest frame, encoded no larger than the requested long edge,
