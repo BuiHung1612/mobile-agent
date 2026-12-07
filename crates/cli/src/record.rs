@@ -10,6 +10,8 @@
 //! text only when the field was identified, is not secret-looking and the
 //! daemon read it back unmasked; otherwise, and for `--record-as VAR`, it
 //! is written as `${VAR}`; replay reads each name `secrets` lists from the environment.
+//! `open --env` and `link` with a query, fragment or credentials are not
+//! recorded, their values may be secrets; the reply's warning says so.
 //! Reads (snapshot, get, screenshot, wait) are not recorded.
 
 use std::{
@@ -37,6 +39,8 @@ struct Step {
     var: Option<String>,
     masked: bool,
     warnings: Vec<String>,
+    /// Why the step is not recorded at all.
+    skip: Option<String>,
 }
 
 fn is_ref(target: &str) -> bool {
@@ -171,6 +175,7 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
         var: None,
         masked: false,
         warnings: Vec::new(),
+        skip: None,
     };
     let selector = |given: &str, action: &str, step: &mut Step| -> String {
         let derived = probe
@@ -227,7 +232,12 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
         Command::Type(a) => {
             step.var = a.record_as.clone();
             step.argv.push("type".into());
-            step.masked = not_plain(a.args.first().filter(|_| a.args.len() == 2).map(String::as_str));
+            step.masked = not_plain(
+                a.args
+                    .first()
+                    .filter(|_| a.args.len() == 2)
+                    .map(String::as_str),
+            );
             if let [given, _] = a.args.as_slice() {
                 let sel = selector(given, "type", &mut step);
                 step.argv.push(sel);
@@ -273,12 +283,15 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
             if a.relaunch {
                 step.argv.push("--relaunch".into());
             }
-            for env in &a.env {
-                step.argv.extend(["--env".into(), env.clone()]);
+            if !a.env.is_empty() {
+                step.skip = Some("open --env is not recorded, its values may be secrets; add the step to the file by hand".into());
             }
         }
         Command::Link(a) => {
             step.argv.extend(["link".into(), a.url.clone()]);
+            if a.url.contains(['?', '#', '@']) {
+                step.skip = Some("link with a query, fragment or credentials is not recorded, they may hold tokens; add the step to the file by hand".into());
+            }
             if let Some(app) = &a.app {
                 step.argv.extend(["--app".into(), app.clone()]);
             }
@@ -324,10 +337,10 @@ pub(crate) fn step(
     let Some(step) = step_of(command, probe, reply) else {
         return;
     };
-    let warnings = step.warnings.clone();
-    let result = append(&cwd.join(path), step);
-    let mut notes = warnings;
-    if let Err(error) = result {
+    let mut notes = step.warnings.clone();
+    if let Some(why) = &step.skip {
+        notes.push(why.clone());
+    } else if let Err(error) = append(&cwd.join(path), step) {
         notes.push(format!(
             "record append failed: {error}; the command already ran, do not retry it merely to recover the recording"
         ));

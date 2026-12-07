@@ -183,13 +183,50 @@ fn text_into_an_unidentified_field_is_never_recorded_as_text() {
     env.cli(&["open", APP]).ok();
     // The focused field, no target.
     let listing = env.cli(&["snapshot", "-i"]).ok().stdout;
-    env.cli(&["click", &ref_of(&listing, "login-password")]).ok();
+    env.cli(&["click", &ref_of(&listing, "login-password")])
+        .ok();
     env.cli(&["--record", path, "type", "hunter2"]).ok();
     // A selector the name of which does not look secret.
-    env.cli(&["--record", path, "fill", "role=textbox text=Password", "hunter3"])
-        .ok();
+    env.cli(&[
+        "--record",
+        path,
+        "fill",
+        "role=textbox text=Password",
+        "hunter3",
+    ])
+    .ok();
     let (text, json) = read(&file);
     assert!(!text.contains("hunter"), "{text}");
     assert_eq!(json["steps"][0], serde_json::json!(["type", "${SECRET_1}"]));
     assert_eq!(json["secrets"][0], "SECRET_1");
+}
+
+#[test]
+fn open_env_and_links_that_may_hold_tokens_are_not_recorded() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("r.json");
+    let path = file.to_str().unwrap();
+    let opened = env
+        .cli(&["--record", path, "open", APP, "--env", "TOKEN=s3cret"])
+        .ok();
+    assert!(opened.stderr.contains("not recorded"), "{}", opened.stderr);
+    let linked = env.cli(&[
+        "--record",
+        path,
+        "link",
+        "myapp://cb?token=s3cret",
+        "--app",
+        APP,
+    ]);
+    assert!(
+        !std::fs::read_to_string(&file)
+            .unwrap_or_default()
+            .contains("s3cret")
+    );
+    // A link the fixture refuses is no step either; one it takes says why.
+    assert!(
+        !linked.success() || linked.stderr.contains("not recorded"),
+        "{}",
+        linked.stderr
+    );
 }
