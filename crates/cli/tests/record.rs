@@ -272,3 +272,26 @@ fn recording_a_ref_leaves_the_sessions_snapshot_baseline_alone() {
     let removed = diff["data"]["removed"].to_string();
     assert!(removed.contains("login-submit"), "{diff}");
 }
+
+#[test]
+fn a_recording_notes_the_session_and_leaves_no_temporary_file() {
+    let env = TestEnv::start("android");
+    let dir = env.path().join("rec");
+    std::fs::create_dir(&dir).unwrap();
+    let file = dir.join("r.json");
+    env.cli(&[
+        "--session",
+        "mine",
+        "--record",
+        file.to_str().unwrap(),
+        "open",
+        APP,
+    ])
+    .ok();
+    assert_eq!(read(&file).1["session"], "mine");
+    let names: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["r.json"]);
+}

@@ -53,7 +53,7 @@ pub struct Global {
     /// Append redacted daemon-request timings and outcomes as JSONL (never inputs or screen contents)
     #[arg(long, global = true, value_name = "PATH")]
     pub trace: Option<PathBuf>,
-    /// Append each succeeded action as a step of a replayable batch file (replay: batch --file PATH); typed text of masked fields and of --record-as is never written
+    /// Append each succeeded action as a step of a replayable batch file (replay: batch --file PATH); typed text is written only for a field read back unmasked, else as a ${SECRET_N} placeholder; open --env and links with a query are not recorded
     #[arg(long, global = true, value_name = "PATH")]
     pub record: Option<PathBuf>,
     /// Print one JSON object: {success, data, error}, plus code and warning when set

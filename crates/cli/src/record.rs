@@ -12,6 +12,10 @@
 //! is written as `${VAR}`; replay reads each name `secrets` lists from the environment.
 //! `open --env` and `link` with a query, fragment or credentials are not
 //! recorded, their values may be secrets; the reply's warning says so.
+//! A click records the first stable text its delta showed as `--expect`; a
+//! press, swipe or scroll records none, there being nothing stable to name.
+//! `--device` and `--session`, when given, are noted in the file's header.
+//! A fill or type whose read-back differs (`verified=false`) is not recorded.
 //! Reads (snapshot, get, screenshot, wait) are not recorded.
 
 use std::{
@@ -39,8 +43,12 @@ struct Step {
     var: Option<String>,
     masked: bool,
     warnings: Vec<String>,
+    /// The `--device` and `--session` the step ran with, when given.
+    header: Vec<(&'static str, String)>,
     /// Why the step is not recorded at all.
     skip: Option<String>,
+    /// Where in `argv` the positional arguments of a text command stand.
+    positional: Vec<usize>,
 }
 
 fn is_ref(target: &str) -> bool {
@@ -74,68 +82,145 @@ fn looks_secret(word: &str) -> bool {
         .any(|w| word.contains(w))
 }
 
-/// The role, name and id of the first line of a scoped listing:
-/// `- textbox "Email" [id=login-email, ref=e2, ...]`.
-fn parse_line(listing: &str) -> Option<(String, String, Option<String>)> {
-    let line = listing.lines().next()?.trim_start().strip_prefix("- ")?;
-    let (role, rest) = line
+/// A listing line: `- textbox "Email" [id=login-email, ref=e2, ...]`.
+#[derive(Debug, PartialEq)]
+struct Line {
+    role: String,
+    name: String,
+    id: Option<String>,
+    reference: Option<String>,
+}
+
+/// A JSON string at the start of `text`, and what follows it.
+fn quoted(text: &str) -> Option<(String, &str)> {
+    let body = text.strip_prefix('"')?;
+    let mut escaped = false;
+    for (i, c) in body.char_indices() {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '"' => {
+                let value = serde_json::from_str::<String>(&text[..i + 2])
+                    .unwrap_or_else(|_| body[..i].to_owned());
+                return Some((value, &body[i + 1..]));
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The parts of one line of a listing.
+fn parse_line(line: &str) -> Option<Line> {
+    let line = line.trim_start().strip_prefix("- ")?;
+    let (role, mut rest) = line
         .split_once(' ')
         .map_or((line, ""), |(r, rest)| (r, rest));
     let mut name = String::new();
-    let mut rest = rest;
-    if let Some(quoted) = rest.strip_prefix('"') {
-        let mut end = None;
-        let mut escaped = false;
-        for (i, c) in quoted.char_indices() {
-            match c {
-                _ if escaped => escaped = false,
-                '\\' => escaped = true,
-                '"' => {
-                    end = Some(i);
-                    break;
-                }
+    if rest.starts_with('"') {
+        let (value, after) = quoted(rest)?;
+        name = value;
+        rest = after;
+    }
+    let (mut id, mut reference) = (None, None);
+    if let Some(attrs) = rest.trim_start().strip_prefix('[') {
+        let mut attrs = attrs;
+        loop {
+            attrs = attrs.trim_start_matches([',', ' ']);
+            if attrs.is_empty() || attrs.starts_with(']') {
+                break;
+            }
+            let Some(at) = attrs.find(['=', ',', ']']) else {
+                break;
+            };
+            if attrs.as_bytes()[at] != b'=' {
+                // A bare attribute, such as `selected`.
+                attrs = &attrs[at..];
+                continue;
+            }
+            let (key, tail) = (&attrs[..at], &attrs[at + 1..]);
+            let (value, after) = if tail.starts_with('"') {
+                quoted(tail).unwrap_or_default()
+            } else {
+                let end = tail.find([',', ']']).unwrap_or(tail.len());
+                (tail[..end].trim().to_owned(), &tail[end..])
+            };
+            match key {
+                "id" => id = Some(value).filter(|v| !v.is_empty()),
+                "ref" => reference = Some(value),
                 _ => {}
             }
+            attrs = after;
         }
-        let end = end?;
-        name = serde_json::from_str::<String>(&format!("\"{}\"", &quoted[..end]))
-            .unwrap_or_else(|_| quoted[..end].to_owned());
-        rest = &quoted[end + 1..];
     }
-    let id = rest.split_once("id=").map(|(_, tail)| {
-        tail.split([',', ']'])
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .to_owned()
-    });
-    Some((role.to_owned(), name, id.filter(|id| !id.is_empty())))
+    Some(Line {
+        role: role.to_owned(),
+        name,
+        id,
+        reference,
+    })
+}
+
+/// The selector for an element with no id: its role and exact name, with
+/// `nth=` when another element of the screen shares both.
+fn named_selector(screen: &str, line: &Line) -> Option<String> {
+    let base = format!("role={} text=={}", line.role, line.name);
+    let same: Vec<Option<String>> = screen
+        .lines()
+        .filter_map(parse_line)
+        .filter(|l| l.role == line.role && l.name == line.name)
+        .map(|l| l.reference)
+        .collect();
+    match same.len() {
+        0 | 1 => Some(base),
+        _ => {
+            let at = same
+                .iter()
+                .position(|r| r.is_some() && *r == line.reference)?;
+            Some(format!("nth={} {base}", at + 1))
+        }
+    }
 }
 
 /// Reads the element a ref names before the action changes the screen;
-/// `None` without `--record`, for a selector, or for a ref that is gone.
+/// `None` without `--record`, or for a ref that is gone. A fill or a type
+/// names its field by a selector as well, which this identifies too.
 pub(crate) fn probe(command: &Command, settings: &Settings) -> Option<Probe> {
     settings.record.as_ref()?;
     let target = target_of(command)
         .filter(|t| is_ref(t) || matches!(command, Command::Fill(_) | Command::Type(_)))?;
-    let listing = crate::ask(
-        settings,
-        wire::Command::Snapshot(wire::Snapshot {
-            interactive: true,
-            scope: Some(target.to_owned()),
-            peek: true,
-            ..wire::Snapshot::default()
-        }),
-    )
-    .filter(|r| r.success)?;
-    let (role, name, id) = parse_line(listing.data["snapshot"].as_str()?)?;
-    let secret = looks_secret(&name) || id.as_deref().is_some_and(looks_secret);
-    let selector = match (id, name.is_empty()) {
+    let read = |scope: Option<String>| {
+        crate::ask(
+            settings,
+            wire::Command::Snapshot(wire::Snapshot {
+                interactive: true,
+                scope,
+                peek: true,
+                ..wire::Snapshot::default()
+            }),
+        )
+        .filter(|r| r.success)
+        .and_then(|r| r.data["snapshot"].as_str().map(str::to_owned))
+    };
+    let scoped = read(Some(target.to_owned()))?;
+    let line = parse_line(scoped.lines().next()?)?;
+    let secret = looks_secret(&line.name) || line.id.as_deref().is_some_and(looks_secret);
+    let selector = match (&line.id, line.name.is_empty()) {
         (Some(id), _) => Some(format!("#{id}")),
-        (None, false) => Some(format!("role={role} text=={name}")),
+        (None, false) => read(None).and_then(|screen| named_selector(&screen, &line)),
         (None, true) => None,
     };
     Some(Probe { selector, secret })
+}
+
+/// Whether a node is the sort a replay on another day would not find: a
+/// toast, a status line, a clock or a count.
+fn unstable(role: &str, name: &str) -> bool {
+    let digits = |s: &str| s.bytes().filter(u8::is_ascii_digit).count();
+    matches!(role, "toast" | "status" | "alert" | "timer" | "log")
+        || name.contains(" ago")
+        || (name.contains(':') && digits(name) >= 3)
+        || digits(name) * 2 >= name.len()
 }
 
 /// The first named element the action's delta added: its heading, else
@@ -161,7 +246,7 @@ fn expect_of(reply: &Reply) -> Option<String> {
         }
         _ => return None,
     }
-    named.retain(|(_, name)| !name.is_empty());
+    named.retain(|(role, name)| !name.is_empty() && !unstable(role, name));
     let pick = named
         .iter()
         .find(|(role, _)| *role == "heading")
@@ -176,7 +261,16 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
         var: None,
         masked: false,
         warnings: Vec::new(),
+        header: Vec::new(),
         skip: None,
+        positional: Vec::new(),
+    };
+    let unread = |step: &mut Step| {
+        if reply.data["verified"] == false {
+            step.skip = Some(
+                "the field did not show the text entered (verified=false), so the step is not recorded; fix the field and record it again".into(),
+            );
+        }
     };
     let selector = |given: &str, action: &str, step: &mut Step| -> String {
         let derived = probe
@@ -185,7 +279,7 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
             .and_then(|p| p.selector.clone());
         if is_ref(given) && derived.is_none() {
             step.warnings.push(format!(
-                "{action} {given}: no stable selector (no id, no name); recorded with the ref, which will not survive a session"
+                "{action} {given}: no stable selector (no id, no unique name); recorded with the ref, which will not survive a session"
             ));
         }
         derived.unwrap_or_else(|| given.to_owned())
@@ -228,6 +322,8 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
             let sel = selector(&a.target, "fill", &mut step);
             step.argv.extend(["fill".into(), sel, a.text.clone()]);
             step.text_at = Some(2);
+            step.positional = vec![1, 2];
+            unread(&mut step);
             flags = Some(&a.after);
         }
         Command::Type(a) => {
@@ -242,6 +338,7 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
             if let [given, _] = a.args.as_slice() {
                 let sel = selector(given, "type", &mut step);
                 step.argv.push(sel);
+                step.positional.push(1);
             }
             if let Some(ms) = a.delay {
                 step.argv.extend(["--delay".into(), ms.to_string()]);
@@ -251,11 +348,12 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
             }
             step.argv.push(a.args.last()?.clone());
             step.text_at = Some(step.argv.len() - 1);
+            step.positional.push(step.argv.len() - 1);
+            unread(&mut step);
             flags = Some(&a.after);
         }
         Command::Press(a) => {
             step.argv.extend(["press".into(), a.key.clone()]);
-            derive_expect = true;
             flags = Some(&a.after);
         }
         Command::Swipe(a) => {
@@ -264,7 +362,6 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
             if let Some(ms) = a.duration {
                 step.argv.extend(["--duration".into(), ms.to_string()]);
             }
-            derive_expect = true;
             flags = Some(&a.after);
         }
         Command::Scroll(a) => {
@@ -276,7 +373,6 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
                     step.argv.extend([flag.into(), value.clone()]);
                 }
             }
-            derive_expect = true;
             flags = Some(&a.after);
         }
         Command::Open(a) => {
@@ -319,6 +415,25 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
         };
         step.argv.extend(expect);
     }
+    // A text that starts with `-` replays only behind `--`, after every flag.
+    if let Some(at) = step.text_at
+        && step.argv[at].starts_with('-')
+    {
+        let words = std::mem::take(&mut step.argv);
+        step.argv = vec![words[0].clone()];
+        step.argv.extend(
+            words
+                .iter()
+                .enumerate()
+                .skip(1)
+                .filter(|(i, _)| !step.positional.contains(i))
+                .map(|(_, w)| w.clone()),
+        );
+        step.argv.push("--".into());
+        step.argv
+            .extend(step.positional.iter().map(|i| words[*i].clone()));
+        step.text_at = Some(step.argv.len() - 1);
+    }
     Some(step)
 }
 
@@ -335,9 +450,14 @@ pub(crate) fn step(
     if !reply.success {
         return;
     }
-    let Some(step) = step_of(command, probe, reply) else {
+    let Some(mut step) = step_of(command, probe, reply) else {
         return;
     };
+    step.header
+        .extend(settings.device.clone().map(|d| ("device", d)));
+    if !settings.auto_session {
+        step.header.push(("session", settings.session.clone()));
+    }
     let mut notes = step.warnings.clone();
     if let Some(why) = &step.skip {
         notes.push(why.clone());
@@ -375,6 +495,11 @@ fn append(path: &Path, mut step: Step) -> io::Result<()> {
         }
         Err(error) => return Err(error),
     };
+    for (key, value) in &step.header {
+        if file.get(*key).is_none() {
+            file[*key] = value.clone().into();
+        }
+    }
     let number = file["steps"].as_array().map_or(0, Vec::len) + 1;
     if let Some(at) = step.text_at {
         let var = step
@@ -405,19 +530,28 @@ fn append(path: &Path, mut step: Step) -> io::Result<()> {
                 .map(|m| json!({"step": number, "message": m})),
         );
     }
+    // A fresh name, created exclusively: a planted file or link of a fixed
+    // name is never opened.
     let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos());
+    tmp.push(format!(".{}.{nanos}.tmp", std::process::id()));
     let mut options = OpenOptions::new();
-    options.create(true).write(true).truncate(true);
+    options.create_new(true).write(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    options
-        .open(&tmp)?
-        .write_all(format!("{file:#}\n").as_bytes())?;
-    std::fs::rename(&tmp, path)
+    let written = options
+        .open(&tmp)
+        .and_then(|mut out| out.write_all(format!("{file:#}\n").as_bytes()))
+        .and_then(|()| std::fs::rename(&tmp, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
 }
 
 #[cfg(test)]
@@ -426,17 +560,26 @@ mod tests {
 
     #[test]
     fn a_scoped_line_gives_role_name_and_id() {
+        let line = |role: &str, name: &str, id: Option<&str>, reference: Option<&str>| {
+            Some(Line {
+                role: role.into(),
+                name: name.into(),
+                id: id.map(Into::into),
+                reference: reference.map(Into::into),
+            })
+        };
         assert_eq!(
             parse_line("- textbox \"Say \\\"hi\\\"\" [id=login-user, ref=e2]\n  - x"),
-            Some((
-                "textbox".into(),
-                "Say \"hi\"".into(),
-                Some("login-user".into())
-            ))
+            line("textbox", "Say \"hi\"", Some("login-user"), Some("e2"))
         );
         assert_eq!(
             parse_line("- button [ref=e3]"),
-            Some(("button".into(), String::new(), None))
+            line("button", "", None, Some("e3"))
+        );
+        // An id with a comma or a bracket is quoted, and kept whole.
+        assert_eq!(
+            parse_line("- button \"Go\" [id=\"a,b]c\", ref=e4]"),
+            line("button", "Go", Some("a,b]c"), Some("e4"))
         );
         assert!(
             is_ref("@e3")
@@ -445,5 +588,62 @@ mod tests {
                 && !is_ref("#e3")
                 && !is_ref("text=e3")
         );
+    }
+
+    #[test]
+    fn a_name_two_elements_share_gets_an_occurrence_index() {
+        let screen = "- button \"Delete\" [ref=e1]\n- button \"Delete#2\" [ref=e2]\n- button \"Delete\" [ref=e3]\n";
+        let pick = |n: usize| parse_line(screen.lines().nth(n).unwrap()).unwrap();
+        assert_eq!(
+            named_selector(screen, &pick(2)).as_deref(),
+            Some("nth=2 role=button text==Delete")
+        );
+        // A name that ends in #N is a literal exact text, and unique here.
+        assert_eq!(
+            named_selector(screen, &pick(1)).as_deref(),
+            Some("role=button text==Delete#2")
+        );
+    }
+
+    #[test]
+    fn a_dash_text_replays_behind_a_double_dash() {
+        let (fill, reply) = (
+            Command::Fill(crate::args::FillArgs {
+                target: "#note".into(),
+                text: "-5 apples".into(),
+                record_as: None,
+                timeout: None,
+                after: Default::default(),
+            }),
+            Reply {
+                success: true,
+                data: serde_json::json!({"verified": "text"}),
+                error: None,
+                code: None,
+                warning: None,
+            },
+        );
+        let step = step_of(&fill, None, &reply).unwrap();
+        assert_eq!(step.argv, ["fill", "--", "#note", "-5 apples"]);
+        assert_eq!(step.text_at, Some(3));
+    }
+
+    #[test]
+    fn a_field_that_did_not_show_the_text_is_not_recorded() {
+        let fill = Command::Fill(crate::args::FillArgs {
+            target: "#note".into(),
+            text: "x".into(),
+            record_as: None,
+            timeout: None,
+            after: Default::default(),
+        });
+        let reply = Reply {
+            success: true,
+            data: serde_json::json!({"verified": false}),
+            error: None,
+            code: None,
+            warning: None,
+        };
+        assert!(step_of(&fill, None, &reply).unwrap().skip.is_some());
     }
 }
