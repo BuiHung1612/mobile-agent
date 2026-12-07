@@ -2424,6 +2424,31 @@ fn the_keyboard_window_is_listed_as_one_line() {
     );
 }
 
+/// A scope inside the keyboard window lists that part of the keyboard; the
+/// unscoped listing still shows only the `- keyboard` line.
+#[test]
+fn a_scope_inside_the_keyboard_window_lists_its_keys() {
+    let screen = Screen::load("login").patched(json!([{"add_window": {
+        "id": 9, "kind": "input_method", "layer": 2, "package": "com.google.android.inputmethod.latin",
+        "title": "Keyboard", "bounds": [0, 600, 408, 912],
+        "root": {"class": "android.widget.FrameLayout", "bounds": [0, 600, 408, 912], "children": [
+            {"class": "android.widget.Button", "desc": "q", "bounds": [0, 640, 40, 690], "flags": ["clickable"]}
+        ]}
+    }}]));
+    let target = FakeTarget::new(screen.read());
+    let mut mirror = Mirror::new(target.backend(), MirrorConfig::default());
+    // Element ids are the mirror's own counter: probe for the keyboard's root.
+    let scoped = (1..200)
+        .map(|id| {
+            let mut options = full();
+            options.scope = Some(mirror::ElementId(id));
+            mirror.snapshot(&options).unwrap().text
+        })
+        .find(|text| text.contains("\"q\""));
+    let text = scoped.expect("no scope lists the keyboard's key");
+    assert!(!text.contains("- keyboard"), "{text}");
+}
+
 #[test]
 fn every_interactive_line_carries_a_ref() {
     let (_, mut mirror) = mirror_on("grid");

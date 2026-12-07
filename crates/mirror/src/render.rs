@@ -117,6 +117,11 @@ pub(crate) fn listing(
         if window.kind == WindowType::INPUT_METHOD {
             let draws = !Rect::from_pixels(window.bounds, replica.scale).is_empty();
             if options.scope.is_some() {
+                // Only the keyboard line is skipped: a scope inside the
+                // keyboard walks its window.
+                if !window.nodes.is_empty() {
+                    walker.walk(w, 0, 0, &keyboards_above(replica, w));
+                }
                 continue;
             }
             if !options.interactive && draws && !window.nodes.is_empty() {
@@ -193,7 +198,9 @@ impl Walker<'_> {
             && !self.options.interactive
             && self.view.drawn_over_whole(w, i)
             && !crate::view::scrolls(node, facts);
-        if facts.hidden != Hidden::No && !drawn_over {
+        // The keyboard's keys are hidden from every listing but a scope inside it.
+        let in_scope_keyboard = facts.hidden == Hidden::Keyboard && self.base.is_some();
+        if facts.hidden != Hidden::No && !drawn_over && !in_scope_keyboard {
             return;
         }
         let beside = beside(&facts.rect, keyboards);
