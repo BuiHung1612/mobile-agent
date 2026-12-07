@@ -40,12 +40,22 @@ The daemon remains shared to avoid multiplying connections and memory. Device se
 
 ## Waits, alerts and permissions
 
-- `wait --stable --quiet 200` waits for the AX tree alone; animations can continue. `wait --settle` considers frames too. Neither proves backend data is final.
+- `wait --stable --quiet 200` waits for the AX tree alone; animations can continue. `wait --settle` considers frames too, except Android's scrcpy frames, which time the first change only (Frames: on or off). Neither proves backend data is final.
 - Repeat `--text` for OR: `wait --text Success --text Error --timeout 5000`. Multi-text waits support visible/enabled states only. `wait --ms 1500`, `wait 1500`, and `sleep 1500` are equivalent and work inside batch.
 - `click TARGET --expect-transient 'Saved'` observes new text during the dispatch watch, before post-action settling can lose a toast (up to 3 seconds). The text must be absent beforehand. A timeout explicitly says the tap was already dispatched: inspect before replaying it. Toast text absent from AX cannot be detected this way.
 - `alert accept 'Allow While Using App'` / `alert dismiss 'Don’t Allow'` requires the exact explicit button label and a detected system dialog. The verb never guesses consent. Do not tap through a modal.
 - `--device <UDID> permission grant photos com.example.app` and `permission reset photos com.example.app` are iOS Simulator/macOS operations. Reset always requires a bundle ID; it never resets other apps. Supported services are validated against the workflow's allowlist. This host's simctl does not expose camera/notifications here. Privacy changes may terminate the app; relaunch before continuing.
 - Snapshot readiness failures (`no_foreground`, `foreground_changed`, `snapshot_failed`, `busy`) get at most one read retry after 150ms. Inputs, cancellation and permanent `tree_read_failed` errors are never replayed. This does not repair a dead AX process.
+
+## Frames: on or off
+
+A frame stream tells the daemon the screen changed, from pixels instead of the accessibility tree. Check it with `status` (`frames: scrcpy video stream`, `the phone as a camera`, or `none`); a click's reply names `first frame change` only while frames are on.
+
+- **Android** takes frames from scrcpy's server when its jar is installed (`brew install scrcpy`); `MOBIPILOT_ANDROID_FRAMES=off` turns them off, no jar means off. **iPhone** takes them from the camera when macOS has given the terminal the Camera permission, else from polled screenshots: `MOBIPILOT_IOS_FRAMES=auto|camera|screenshots`. Set the variable before the daemon starts, or `shutdown` and run again.
+- **What on gives, measured:** a click reports that the screen changed sooner than the tree does: Android 159 ms against 784 ms (Micelle), 72 against 97 ms (launcher); iPhone SE 48 to 231 ms against 457 to 594 ms. On Android with scrcpy that is all it gives: the quiet window of `wait --settle`, `scroll` and a click's watch counts from the tree alone, because packets keep coming after the content stops moving. It did not make a command or the screen stable sooner, and fewer clicks said "no change" when the screen had changed (0 against 2 of 48; before that fix 2 against 4).
+- **What on costs:** nothing measured on Android once the jar is there (no case ran longer than with frames off, 96 steps). On an iPhone the camera path needs the Camera permission and showed no gain over polled screenshots (54 against 29 pictures a second, 4 clicks per case).
+- **Not measured:** screens whose tree does not change, such as a canvas, a game or a WebView, where frames may be the only signal; a whole task's time; the stream's CPU and battery use. On such a screen do not take a returned `settle` or a missing `no change` as proof: read the screenshot or `wait --text`.
+- **Choose:** leave frames on (the default) when the jar or permission is there. Turn them off to rule out the stream when a screen reads oddly, or when you want the same numbers on a host without it. A result is data; confirm a state change with `snapshot`, `get` or `wait --text`, not with a frame signal.
 
 ## Batches, tracing and secrets
 
