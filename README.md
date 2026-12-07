@@ -75,10 +75,10 @@ Linux is Android-only and has no prebuilt binary in this fork; build it from sou
 
 ## Cutting a release
 
-CI (`.github/workflows/fork-release.yml`) builds on a pushed `v*` tag, or on a manual dispatch naming the tag, and uploads the tarball and its checksum to the release:
+Releases are dispatched, never triggered by a tag, so a commit is built once: CI builds and tests every push to main, and the release workflow (`.github/workflows/fork-release.yml`) refuses a commit CI has not passed on, builds the tarball, creates the tag on that commit and uploads the tarball and its checksum:
 
 ```sh
-git tag v0.1.0-alpha.2 && git push origin v0.1.0-alpha.2
+gh workflow run fork-release.yml -f tag=v0.1.0-alpha.4
 ```
 
 ## Build from source

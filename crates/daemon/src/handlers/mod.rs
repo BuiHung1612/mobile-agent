@@ -129,12 +129,41 @@ fn noting_input(
     let before = target.mirror.timestamps().last_action;
     let outcome = command(target, call);
     let last = target.mirror.timestamps().last_action;
+    let went_in = last != before;
     if let (Some(action), Some(at)) = (input, last)
-        && last != before
+        && went_in
     {
         target.session(&call.session).input = Some(LastInput { action, at });
     }
-    outcome
+    match outcome {
+        Err(failure) if input.is_some() => Err(with_dispatched(failure, went_in)),
+        outcome => outcome,
+    }
+}
+
+/// `failure` with `data.dispatched` saying whether the input went in, so an
+/// agent knows whether replaying is safe: `yes` when the mirror saw input
+/// injected, `no` when it saw none, `unknown` for a failure that can come
+/// after a send nobody saw (I/O, internal, cancel, shutdown). A failure whose
+/// data is not an object is left as it is.
+fn with_dispatched(mut failure: Failure, went_in: bool) -> Failure {
+    let unsure = matches!(
+        failure.code.as_str(),
+        code::IO_ERROR | code::INTERNAL | code::CANCELLED | code::DAEMON_STOPPING
+    );
+    let state = match (went_in, unsure) {
+        (true, _) => "yes",
+        (false, true) => "unknown",
+        (false, false) => "no",
+    };
+    match &mut failure.data {
+        None => failure.data = Some(serde_json::json!({ "dispatched": state })),
+        Some(serde_json::Value::Object(data)) => {
+            data.entry("dispatched").or_insert(state.into());
+        }
+        Some(_) => {}
+    }
+    failure
 }
 
 /// Runs `command` with `args` on the request's target.

@@ -4139,6 +4139,11 @@ mod tests {
             }
             let failure = scroll_with(&mut target, params).expect_err("the keyboard covers it");
             assert_eq!(failure.code, "covered_by_keyboard", "{}", failure.message);
+            assert_eq!(
+                failure.data.as_ref().map(|data| &data["dispatched"]),
+                Some(&json!("no")),
+                "a refusal before any stroke says nothing was dispatched: {failure:?}"
+            );
             assert!(
                 failure.message.contains("#tab-list") && failure.message.contains("press Back"),
                 "the message names what the keyboard covers and how to close it: {}",

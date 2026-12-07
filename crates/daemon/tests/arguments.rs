@@ -13,7 +13,7 @@ use support::{APP, Daemon, raw_request};
 
 /// What a request line should get.
 enum Answer {
-    /// A failure with this code and message, and no data.
+    /// A failure with this code and message, and no data but `dispatched`.
     Refused(&'static str, String),
     /// A failure with this code, whatever its message and data.
     Failed(&'static str),
@@ -55,7 +55,11 @@ fn check(daemon: &Daemon, cases: &[(Value, Answer)]) {
                 assert_eq!(reply["success"], false, "{line}: {reply}");
                 assert_eq!(reply["code"], *code, "{line}: {reply}");
                 assert_eq!(reply["error"], message.as_str(), "{line}: {reply}");
-                assert!(reply["data"].is_null(), "{line}: {reply}");
+                // An input command's refusal says nothing went in.
+                assert!(
+                    reply["data"].is_null() || reply["data"] == json!({"dispatched": "no"}),
+                    "{line}: {reply}"
+                );
             }
             Failed(code) => {
                 assert_eq!(reply["success"], false, "{line}: {reply}");

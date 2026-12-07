@@ -818,6 +818,11 @@ pub struct Shutdown {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Details {
+    /// A failed input command (click, fill, type, press, swipe, scroll):
+    /// whether the input went in, `yes`, `no` or `unknown`. Only `no` makes
+    /// replaying the command safe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dispatched: Option<String>,
     /// `no_target`, `target_not_found` and `ambiguous_target`: the targets
     /// to choose from.
     #[serde(default, skip_serializing_if = "Option::is_none")]

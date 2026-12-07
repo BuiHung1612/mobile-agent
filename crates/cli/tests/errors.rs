@@ -3,7 +3,7 @@
 
 mod support;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use support::{APP, TestEnv, ref_of};
 
 fn is_snake_case(code: &str) -> bool {
@@ -20,7 +20,7 @@ fn a_failed_command_in_json_mode_prints_an_error_object_with_a_code_and_exits_no
     assert_eq!(run.stdout.lines().count(), 1, "{}", run.stdout);
     let reply = run.json();
     assert_eq!(reply["success"], false);
-    assert_eq!(reply["data"], Value::Null);
+    assert_eq!(reply["data"], json!({"dispatched": "no"}));
     assert_eq!(reply["code"], "unknown_ref", "{reply}");
     let message = reply["error"].as_str().expect("an error message");
     assert!(message.contains("e9"), "{message}");

@@ -59,6 +59,6 @@ Paths start from the repository's **Settings** tab; "Rules" and "Actions" sit un
 
 ## Releasing
 
-A release is built by `.github/workflows/fork-release.yml`, for macOS on Apple silicon only: run it from `main` with the tag as input (`gh workflow run fork-release.yml -f tag=v0.1.0-alpha.N`), once `ci.yml` is green on the commit. It creates the tag on that commit if it is missing, builds the tarball, publishes a GitHub pre-release with the tarball and its checksum, and updates the Homebrew tap's formula (the `TAP_DEPLOY_KEY` secret). The version the binaries report is the tag's; `Cargo.toml` keeps its own. Move `CHANGELOG.md`'s Unreleased entries under a heading for the version when you want the file to say so.
+A release is built by `.github/workflows/fork-release.yml`, for macOS on Apple silicon only: dispatch it from `main` with the tag as input (`gh workflow run fork-release.yml -f tag=v0.1.0-alpha.N`). It is not triggered by a tag push, so a commit is not built twice, and its first job fails unless `ci.yml` has passed on the commit. It creates the tag on that commit if it is missing, builds the tarball, publishes a GitHub pre-release with the tarball and its checksum, and updates the Homebrew tap's formula (the `TAP_DEPLOY_KEY` secret). The version the binaries report is the tag's; `Cargo.toml` keeps its own. Move `CHANGELOG.md`'s Unreleased entries under a heading for the version when you want the file to say so.
 
 This fork publishes nothing to crates.io or npm, and its releases carry no attestation.

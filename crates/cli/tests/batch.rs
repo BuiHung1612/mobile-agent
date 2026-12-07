@@ -99,7 +99,7 @@ fn a_bailing_batch_stops_after_the_failing_second_command() {
     assert_eq!(results[1]["success"], false);
     assert_eq!(results[1]["code"], "unknown_ref");
     assert!(results[1]["error"].as_str().unwrap_or("").contains("e99"));
-    assert_eq!(results[1]["result"], Value::Null);
+    assert_eq!(results[1]["result"], json!({"dispatched": "no"}));
 
     assert!(on_launcher(&env), "click @e2 never ran");
 }
