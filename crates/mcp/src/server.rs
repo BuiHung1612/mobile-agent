@@ -49,16 +49,11 @@ const PROGRESS: Duration = Duration::from_secs(5);
 /// call up.
 const GRACE: Duration = Duration::from_secs(5);
 
-/// How long an expectation waits for its text once the screen settled, in
+/// How long an expectation waits for its text after the action, in
 /// ms, as the CLI's `--expect` does, and the most lines of the screen a
 /// failed one names.
 const EXPECT_MS: u64 = 3000;
 const LISTING_LINES: usize = 60;
-
-/// How long the screen is given to settle before a listing, in ms: a screen
-/// that never rests, a carousel or a banner, would otherwise cost the 3 s
-/// a settle gives up after, at every listing.
-const SETTLE_MS: u64 = 1000;
 
 /// How far before the bound a batch starts no further step.
 const BATCH_ROOM: Duration = Duration::from_secs(10);
@@ -209,8 +204,10 @@ impl Server {
     }
 
     /// What `call` asked of the screen once its action went in: the text it
-    /// expected, which a wait polls for and which needs no settle first,
-    /// then the screen settled and its delta. `Err` is the
+    /// expected, which a wait polls for, then the screen's delta. Neither
+    /// waits for the screen to settle: the action's own reply came at its
+    /// first effect, and a screen that never rests, a carousel or a banner,
+    /// would cost the 3 s a settle gives up after at every step. `Err` is the
     /// failure of an expectation, with the screen as it is.
     async fn after(&self, call: &Call) -> Result<Result<Option<Reply>, Reply>, ErrorData> {
         if let Some((text, gone)) = call.after.expectation() {
@@ -237,8 +234,6 @@ impl Server {
             }
         }
         if call.after.snapshot {
-            self.ask(call, "wait", json!({"settle": true, "timeout": SETTLE_MS}))
-                .await?;
             let screen = self.ask(call, "snapshot", json!({})).await?;
             return Ok(Ok(Some(screen).filter(|screen| screen.success)));
         }
@@ -359,8 +354,6 @@ impl Server {
                 capped: Vec::new(),
                 after: Default::default(),
             };
-            self.ask(&screen_call, "wait", json!({"settle": true}))
-                .await?;
             let screen = self.ask(&screen_call, "snapshot", json!({})).await?;
             if screen.success {
                 texts.push(results::text_of(&results::of("snapshot", &screen)));
