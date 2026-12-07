@@ -154,6 +154,9 @@ impl Aim {
             return Ok(Aim::Exact(text.to_owned()));
         }
         if let Some(source) = trimmed.strip_prefix("text~=") {
+            if source.is_empty() {
+                return Err(invalid("a nonempty pattern"));
+            }
             return Ok(Aim::Select(Selector {
                 pattern: Some(pattern(source, text)?),
                 ..Selector::default()
@@ -173,6 +176,9 @@ impl Aim {
             };
             if let Some(text) = text {
                 if let Some(source) = text.strip_prefix("text~=") {
+                    if source.is_empty() {
+                        return Err(invalid("a nonempty pattern"));
+                    }
                     selector.pattern = Some(pattern(source, text)?);
                     return Ok(Aim::Select(selector));
                 }
@@ -550,7 +556,7 @@ fn unambiguous(
     if selector.ordinal.is_some() {
         return Ok(());
     }
-    let by_text = selector.text.is_some() && !selector.exact && selector.identifier.is_none();
+    let by_text = by_text_only(selector) || selector.pattern.is_some();
     if selector.reference.is_some() || !(by_text || selector.identifier.is_some()) {
         return Ok(());
     }
@@ -574,6 +580,9 @@ fn unambiguous(
             .identifier
             .as_deref()
             .is_none_or(|id| e.identifier.as_deref() == Some(id))
+            && selector.pattern.as_ref().is_none_or(|p| {
+                p.is_match(&e.name) || e.value.as_deref().is_some_and(|v| p.is_match(v))
+            })
             && selector.role.is_none_or(|role| e.role == role)
     };
     if !listing.elements.iter().any(|e| e.id == chosen.id) {
@@ -1292,6 +1301,13 @@ mod tests {
         };
         assert_eq!(narrowed.role, Some(Role::Button));
         assert!(Aim::parse("nth=2 text~=a|b").is_ok());
+        for empty in ["text~=", "role=button text~="] {
+            assert_eq!(
+                Aim::parse(empty).unwrap_err().code,
+                code::INVALID_ARGUMENT,
+                "{empty}"
+            );
+        }
     }
 
     #[test]

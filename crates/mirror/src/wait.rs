@@ -19,6 +19,11 @@ impl Pattern {
     pub fn new(source: &str) -> Result<Pattern, regex::Error> {
         regex::Regex::new(source).map(Pattern)
     }
+
+    /// Whether the text holds a match somewhere.
+    pub fn is_match(&self, text: &str) -> bool {
+        self.0.is_match(text)
+    }
 }
 
 impl PartialEq for Pattern {
