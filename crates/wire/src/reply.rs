@@ -886,7 +886,9 @@ pub struct Shutdown {
 pub struct Details {
     /// A failed input command (click, fill, type, press, swipe, scroll):
     /// whether the input went in, `yes`, `no` or `unknown`. Only `no` makes
-    /// replaying the command safe.
+    /// replaying the command safe. `unknown` follows a failure that can come
+    /// after a send began: `disconnected`, `deadline_exceeded`, `io_error`,
+    /// `internal`, `cancelled`, `daemon_stopping`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dispatched: Option<String>,
     /// `no_target`, `target_not_found` and `ambiguous_target`: the targets

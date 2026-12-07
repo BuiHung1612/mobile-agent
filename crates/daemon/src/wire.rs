@@ -57,6 +57,10 @@ pub mod code {
     pub const UNKNOWN_KEY: &str = "unknown_key";
     /// Writing a file, such as a screenshot, failed.
     pub const IO_ERROR: &str = "io_error";
+    /// The target's connection dropped, as a backend reports it.
+    pub const DISCONNECTED: &str = "disconnected";
+    /// A backend's send ran past its deadline.
+    pub const DEADLINE_EXCEEDED: &str = "deadline_exceeded";
     /// The daemon is shutting down and attaches no more targets.
     pub const DAEMON_STOPPING: &str = "daemon_stopping";
     /// `open` launched an app that runs, twice, and another app or system UI

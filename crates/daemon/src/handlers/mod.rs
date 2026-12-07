@@ -150,12 +150,19 @@ fn noting_input(
 /// `failure` with `data.dispatched` saying whether the input went in, so an
 /// agent knows whether replaying is safe: `yes` when the mirror saw input
 /// injected, `no` when it saw none, `unknown` for a failure that can come
-/// after a send nobody saw (I/O, internal, cancel, shutdown). A failure whose
+/// after a send nobody saw: I/O, internal, cancel, shutdown, and the
+/// `disconnected` and `deadline_exceeded` a backend raises when its send
+/// fails part-way. `no` stays for refusals before anything was sent. A failure whose
 /// data is not an object is left as it is.
 fn with_dispatched(mut failure: Failure, went_in: bool) -> Failure {
     let unsure = matches!(
         failure.code.as_str(),
-        code::IO_ERROR | code::INTERNAL | code::CANCELLED | code::DAEMON_STOPPING
+        code::IO_ERROR
+            | code::INTERNAL
+            | code::CANCELLED
+            | code::DAEMON_STOPPING
+            | code::DISCONNECTED
+            | code::DEADLINE_EXCEEDED
     );
     let state = match (went_in, unsure) {
         (true, _) => "yes",

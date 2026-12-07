@@ -6633,6 +6633,53 @@ mod tests {
         );
     }
 
+    /// An input sink that fails with the code in `armed`, once one is set, as
+    /// a backend whose send broke part-way does.
+    struct Failing {
+        inner: Box<dyn InputSink>,
+        armed: Arc<Mutex<Option<&'static str>>>,
+    }
+
+    impl InputSink for Failing {
+        fn perform(&mut self, input: &Input) -> Result<InputAck, BackendError> {
+            match *self.armed.lock().unwrap() {
+                Some(code) => Err(BackendError::new(code, "the send broke")),
+                None => self.inner.perform(input),
+            }
+        }
+    }
+
+    /// `login_on` with a switch that makes every later input fail.
+    fn failing_input() -> (Attached, Arc<Mutex<Option<&'static str>>>) {
+        let driver = FakeDriver::parse("android").unwrap();
+        let info = driver.discover().unwrap().remove(0);
+        let mut attachment = driver.attach(&info, &AttachOptions::default()).unwrap();
+        let armed = Arc::new(Mutex::new(None));
+        attachment.backend.input = Box::new(Failing {
+            inner: attachment.backend.input,
+            armed: Arc::clone(&armed),
+        });
+        let mut target = Attached::new(&info, attachment, &Arc::new(Mutex::default()));
+        let open = json!({"action": "open", "app": FIXTURE}).to_string();
+        super::super::run_on(&mut target, "default", &request(&open)).unwrap();
+        (target, armed)
+    }
+
+    /// A1: a failure from the backend's send, after it began, says the input
+    /// may have gone in; a refusal before any send still says it did not.
+    #[test]
+    fn a_failure_of_the_send_itself_says_dispatched_unknown() {
+        let (mut target, armed) = failing_input();
+        for code in ["disconnected", "deadline_exceeded"] {
+            *armed.lock().unwrap() = Some(code);
+            let failure = click_at(&mut target, 200.0, 84.0).expect_err("the send fails");
+            assert_eq!(failure.code, code);
+            assert_eq!(failure.data.as_ref().unwrap()["dispatched"], "unknown", "{code}");
+        }
+        let failure = click_on(&mut target, "#no-such-element").expect_err("no such element");
+        assert_eq!(failure.data.as_ref().unwrap()["dispatched"], "no", "{failure:?}");
+    }
+
     /// A4: the same click twice with the screen unchanged warns; a click
     /// that changed the screen, another target or another input resets it.
     #[test]
