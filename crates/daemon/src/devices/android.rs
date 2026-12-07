@@ -584,7 +584,14 @@ pub(crate) fn display_size(wm_size: &str, scale: f64) -> Option<Size> {
 /// `dumpsys window displays`, which follows the current rotation, at
 /// `scale` pixels per point.
 pub(crate) fn current_display(dumpsys: &str, scale: f64) -> Option<Size> {
-    let (width, height) = dumpsys
+    // Only the default display's block: a virtual display listed before it,
+    // as scrcpy's capture display is while its server runs, is not the screen.
+    let default = dumpsys
+        .split_once("mDisplayId=0")
+        .map_or(dumpsys, |(_, rest)| {
+            rest.split("mDisplayId=").next().unwrap_or(rest)
+        });
+    let (width, height) = default
         .split_whitespace()
         .find_map(|word| word.strip_prefix("cur="))?
         .split_once('x')?;
@@ -1006,6 +1013,12 @@ mod tests {
         let size = current_display(&landscape, 2.625).unwrap();
         assert!(size.width > size.height, "{size:?}");
         assert!((size.width - 914.285_714).abs() < 1e-3, "{size:?}");
+        // A virtual display listed first (scrcpy's 324x720 capture) is skipped.
+        let with_virtual = format!(
+            "  Display: mDisplayId=25\n    init=324x720 1dpi cur=324x720 app=324x720\n{portrait}"
+        );
+        let size = current_display(&with_virtual, 2.625).unwrap();
+        assert!((size.height - 914.285_714).abs() < 1e-3, "{size:?}");
         assert_eq!(current_display("init=1080x2400 420dpi", 2.625), None);
         assert_eq!(current_display("", 2.625), None);
     }
