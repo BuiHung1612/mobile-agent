@@ -42,6 +42,7 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -70,7 +71,7 @@ use crate::driver::{
     TargetInfo, TargetReport,
 };
 use crate::handlers::millis;
-use crate::wire::code::{APP_NOT_FOUND, INVALID_ARGUMENT, UNKNOWN_KEY};
+use crate::wire::code::{APP_NOT_FOUND, INVALID_ARGUMENT, IO_ERROR, UNKNOWN_KEY};
 
 /// The driver's name, as `status`, `doctor` and `--drivers` give it.
 pub(crate) const NAME: &str = "ios";
@@ -660,6 +661,41 @@ impl AppControl for Apps {
             .map_err(|e| app_error(&e))
     }
 
+    /// Hands `url` to `app`, the app in front when `link` names none, through
+    /// `xcrun devicectl device process launch --payload-url`: CoreDevice
+    /// delivers it to the running instance, or launches the app with it.
+    fn open_url(
+        &mut self,
+        url: &str,
+        app: Option<&str>,
+        deadline: Instant,
+    ) -> Result<(), DriverError> {
+        let app = app.filter(|app| !app.is_empty()).ok_or_else(|| {
+            DriverError::new(
+                INVALID_ARGUMENT,
+                "no app is in front to hand the URL to: name the app that handles it, link URL --app com.example.app",
+            )
+        })?;
+        let seconds = deadline
+            .saturating_duration_since(Instant::now())
+            .as_secs()
+            .max(5);
+        let output = Command::new("xcrun")
+            .args(devicectl_args(&self.shared.udid, url, app, seconds))
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| devicectl_missing(&e))?;
+        if output.status.success() {
+            return Ok(());
+        }
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stderr),
+            String::from_utf8_lossy(&output.stdout)
+        );
+        Err(devicectl_error(&text, app))
+    }
+
     fn terminate(&mut self, app: &str) -> Result<(), DriverError> {
         self.shared
             .driver
@@ -667,6 +703,62 @@ impl AppControl for Apps {
             .map(|_| ())
             .map_err(|e| app_error(&e))
     }
+}
+
+/// The arguments of `xcrun` that deliver `url` to `app` on the iPhone: each
+/// an argv item of its own, never through a shell, and no
+/// `--terminate-existing`, so a running app receives the URL.
+fn devicectl_args(udid: &str, url: &str, app: &str, seconds: u64) -> Vec<String> {
+    [
+        "devicectl",
+        "device",
+        "process",
+        "launch",
+        "--timeout",
+        &seconds.to_string(),
+        "--device",
+        udid,
+        "--payload-url",
+        url,
+        app,
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
+fn devicectl_missing(failure: &std::io::Error) -> DriverError {
+    DriverError::new(
+        IO_ERROR,
+        format!(
+            "cannot run xcrun devicectl, which delivers a URL to an iPhone: install Xcode 15 or later and select it with xcode-select ({failure})"
+        ),
+    )
+}
+
+/// What a failed `devicectl device process launch --payload-url` says, as
+/// `link` reports it.
+fn devicectl_error(text: &str, app: &str) -> DriverError {
+    let lower = text.to_lowercase();
+    let first = text.lines().next().unwrap_or("devicectl failed").trim();
+    if lower.contains("is not installed") || lower.contains("-10814") {
+        return DriverError::new(
+            APP_NOT_FOUND,
+            format!("{app} is not installed on the iPhone"),
+        );
+    }
+    let advice = if lower.contains("locked") || lower.contains("unlock") {
+        "unlock the phone and try again"
+    } else if lower.contains("pair") || lower.contains("trust") {
+        "pair and trust this Mac on the phone (xcrun devicectl list devices)"
+    } else if lower.contains("not found") {
+        "the phone is not known to CoreDevice: connect it, unlocked, and pair it"
+    } else {
+        "inspect the phone, then retry"
+    };
+    DriverError::new(
+        IO_ERROR,
+        format!("devicectl could not deliver the URL: {first}; {advice}"),
+    )
 }
 
 impl Capture for Part {
@@ -1239,6 +1331,30 @@ mod tests {
     use crate::driver::{Platform, TargetClass};
 
     const PHONE: &str = "placeholder-udid-phone";
+
+    #[test]
+    fn the_url_is_one_argv_item_and_no_app_is_terminated() {
+        let url = "myapp://a b; rm -rf /";
+        let args = devicectl_args(PHONE, url, "com.example.app", 7);
+        assert_eq!(args.iter().filter(|a| a.as_str() == url).count(), 1);
+        assert_eq!(args.last().map(String::as_str), Some("com.example.app"));
+        assert!(!args.iter().any(|a| a == "--terminate-existing"));
+        assert!(args.windows(2).any(|w| w == ["--device", PHONE]));
+        assert!(args.windows(2).any(|w| w == ["--payload-url", url]));
+    }
+
+    #[test]
+    fn devicectl_failures_map_to_typed_errors() {
+        let missing = "The requested application x is not installed.\n -10814";
+        assert_eq!(devicectl_error(missing, "x").code, APP_NOT_FOUND);
+        let locked = devicectl_error("ERROR: the device is locked", "x");
+        assert_eq!(locked.code, IO_ERROR);
+        assert!(locked.message.contains("unlock the phone"));
+        let unpaired = devicectl_error("ERROR: not paired", "x");
+        assert!(unpaired.message.contains("pair and trust"));
+        let gone = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(devicectl_missing(&gone).code, IO_ERROR);
+    }
 
     fn device(readiness: Readiness) -> DeviceInfo {
         DeviceInfo {

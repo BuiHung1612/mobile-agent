@@ -124,6 +124,15 @@ pub(super) fn link(target: &mut Attached, call: &Call, args: &::wire::Link) -> O
     let started = Instant::now();
     let ios = target.info.platform == Platform::Ios;
     let before = front_of(target)?;
+    // An iPhone's URL goes to an app by bundle id, so the one in front is
+    // the default; the Simulator and Android ignore or name it themselves.
+    let fronting = if ios && args.app.is_none() {
+        Some(front(target)?)
+            .filter(|(_, is_app)| *is_app)
+            .map(|(app, _)| app)
+    } else {
+        None
+    };
     if let Some(input) = target.input_session.as_mut() {
         let _ = input.start();
     }
@@ -131,7 +140,7 @@ pub(super) fn link(target: &mut Attached, call: &Call, args: &::wire::Link) -> O
     let delivering = Instant::now();
     target.apps.open_url(
         url,
-        args.app.as_deref(),
+        args.app.as_deref().or(fronting.as_deref()),
         started + explicit.unwrap_or(DEFAULT_TIMEOUT),
     )?;
     let mut settle = settle_by(target, delivering, (started, explicit))?;
