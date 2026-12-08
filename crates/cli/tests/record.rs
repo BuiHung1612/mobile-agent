@@ -83,6 +83,30 @@ fn a_recording_replays_on_a_fresh_target_with_the_secret_from_the_environment() 
 }
 
 #[test]
+fn replaying_a_recording_while_recording_keeps_the_secret_out_of_the_new_file() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("login.json");
+    record_login(&env, file.to_str().unwrap(), &["--record-as", "PASSWORD"]);
+
+    let fresh = TestEnv::start("android");
+    let again = fresh.path().join("again.json");
+    fresh
+        .cli_env(
+            &[
+                "--record",
+                again.to_str().unwrap(),
+                "batch",
+                "--file",
+                file.to_str().unwrap(),
+            ],
+            &[("PASSWORD", "hunter2")],
+        )
+        .ok();
+    let (text, _) = read(&again);
+    assert!(!text.contains("hunter2"), "the secret reached the file: {text}");
+}
+
+#[test]
 fn a_masked_field_is_never_recorded_as_text() {
     let env = TestEnv::start("android");
     let file = env.path().join("login.json");
