@@ -424,6 +424,12 @@ impl Mirror {
         self.refresh()
     }
 
+    /// Whether the app says it is working ([`Replica::busy`]): a progress
+    /// indicator, a `busy` control or a loading text on screen.
+    pub fn busy(&self) -> bool {
+        self.replica.busy()
+    }
+
     /// Applies what the target reported so far without reading the tree,
     /// even when a read is due, and says how many items it applied. The
     /// reads the items call for happen at the next `pump`, snapshot, wait

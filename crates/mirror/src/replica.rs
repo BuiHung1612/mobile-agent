@@ -473,6 +473,26 @@ impl Replica {
             .count()
     }
 
+    /// Whether the app says it is working: a progress indicator or spinner,
+    /// a control whose value is `busy` (a submit button waiting for its
+    /// request), or a visible text that says it is loading.
+    pub fn busy(&self) -> bool {
+        let says = |text: &Option<String>| {
+            text.as_deref().is_some_and(|text| {
+                let text = text.to_lowercase();
+                text == "busy" || text.contains("loading") || text.contains("please wait")
+            })
+        };
+        self.progress_count() > 0
+            || self
+                .windows
+                .iter()
+                .flat_map(|window| &window.nodes)
+                .any(|node| {
+                    node.flags.contains(NodeFlags::VISIBLE) && (says(&node.text) || says(&node.desc))
+                })
+    }
+
     /// The focused text field's rectangle as fractions of the screen, the
     /// extent of the replica's windows: where a caret blinks.
     pub fn focused_field_region(&self) -> Option<FrameRegion> {

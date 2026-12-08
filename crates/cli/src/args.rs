@@ -584,6 +584,9 @@ pub struct ClickArgs {
     /// Observe text appearing after dispatch, before it can vanish during settle (up to 3s)
     #[arg(long, value_name = "TEXT")]
     pub expect_transient: Option<String>,
+    /// After the watch, wait up to MS (default 5000, at most 30000) after the tap for the app's response: the screen changed, then rested 500 ms with nothing busy; says `no response within MS ms` otherwise
+    #[arg(long, value_name = "MS", num_args = 0..=1, default_missing_value = "5000")]
+    pub wait_response: Option<u64>,
     /// A ref (@e3, ref=e3, e3), a selector (#id, text=..., text==..., text~=REGEX, role=...) or x and y in device points
     #[arg(required_unless_present_any = ["points", "pixels"], num_args = 1..=2, value_name = "TARGET")]
     pub target: Vec<String>,

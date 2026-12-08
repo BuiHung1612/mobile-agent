@@ -619,6 +619,19 @@ pub struct Click {
     #[serde(default, skip_serializing_if = "Param::is_none")]
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
     pub hold: Param<Option<u64>>,
+    /// After the usual watch, keep waiting for the app's response (a
+    /// network answer, say) up to this many milliseconds after the tap, 5000
+    /// is a fair bound, at most 30000: until the screen has changed and then
+    /// rested, tree and frames, for 500 ms with no progress indicator, busy
+    /// control or loading text showing. The reply says `no response within
+    /// N ms` when it did not come.
+    #[serde(
+        rename = "waitResponse",
+        default,
+        skip_serializing_if = "Param::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub wait_response: Param<Option<u64>>,
     /// The longest wait for a selector's element, in milliseconds; the
     /// session's default without it, else 10000.
     #[serde(default, skip_serializing_if = "Param::is_none")]

@@ -463,6 +463,16 @@ fn click(data: &Value, out: &mut String) {
     {
         parts.push(format!("no change in {watched:.0} ms"));
     }
+    if data["late"] == Value::Bool(true) {
+        let first = ["frameChangeMs", "treeDeltaMs"]
+            .iter()
+            .filter_map(|key| data[*key].as_f64())
+            .fold(f64::MAX, f64::min);
+        parts.push(format!("late change after {first:.0} ms"));
+    }
+    if let Some(response) = span("responseMs") {
+        parts.push(format!("response settled after {response}"));
+    }
     if parts.is_empty() {
         let _ = writeln!(out, "✓ Done");
     } else {

@@ -362,9 +362,11 @@ fn a_settle_after_a_click_that_changes_nothing_says_nothing_changed_within_1_s_o
     assert_eq!(data["settled"], true, "{data}");
     assert_eq!(data["endedBy"], "none", "{data}");
     assert_eq!(data["input"], "click", "{data}");
+    // The click's own watch now runs 900 ms on a change-less tap, so the
+    // settle has little of the second left.
     assert!(
-        ms(&data, "elapsedMs") >= 500.0,
-        "the wait lasted until a second after the click: {data}"
+        ms(&data, "elapsedMs") <= 500.0,
+        "the click's watch already covered the second: {data}"
     );
     let run = env.cli(&["batch", BARE, "wait --settle"]).ok();
     assert!(

@@ -6,7 +6,7 @@ A daemon mirrors each screen; the grammar, refs and JSON follow agent-browser.
 The loop
   1. mobipilot snapshot -i       list actionable elements with their refs
   2. mobipilot click @e3         act on a ref; an action answers with the
-     screen's delta at its first effect, not once it settled, plus `new text: "..."` for a ref-less error or toast; content that comes later: --expect TEXT or wait --text (--no-delta: its line alone)
+     screen's delta at its first effect, not once it settled, plus `new text: "..."` for a ref-less error or toast; content that comes later: --expect TEXT, wait --text, or click --wait-response [MS] after a request (--no-delta: its line alone)
   3. act on a ref from the listing or the delta; snapshot again on a stale_ref
 
 Snapshots

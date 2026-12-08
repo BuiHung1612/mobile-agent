@@ -118,6 +118,7 @@ const REQUESTS: [Expected; 21] = [
             "timeout",
             "pixels",
             "expectTransient",
+            "waitResponse",
         ],
         required: &[],
     },

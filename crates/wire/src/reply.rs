@@ -714,6 +714,15 @@ pub struct Click {
     pub tree_delta_ms: Option<f64>,
     /// How long the effects were watched.
     pub watched_ms: f64,
+    /// True when the first change came after the first watch window: the
+    /// tap was watched on before it said `no change`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub late: Option<bool>,
+    /// With `waitResponse`, to the last change of the response, once the
+    /// screen had rested; absent when no response came in time (the
+    /// `warning` says so).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response_ms: Option<f64>,
     /// The twin a stale ref the request named stood for; absent when the
     /// request named none.
     #[serde(default, skip_serializing_if = "Option::is_none")]

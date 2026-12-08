@@ -126,6 +126,18 @@ const FRESH_WATCH_MAX: Duration = Duration::from_millis(2500);
 /// when the screen had changed.
 const SIMULATOR_FIRST_CHANGE: Duration = Duration::from_millis(200);
 
+/// How much longer a tap that changed nothing in its first window is
+/// watched before the click says `no change`: on a real React Native app a
+/// tap's navigation, or a UIKit push, showed up 0.4 to 1.1 s after it.
+const LATE_CHANGE: Duration = Duration::from_millis(700);
+
+/// With `--wait-response`, how long the screen must have been quiet, in tree
+/// and frames, after it changed, for the response to count as arrived.
+const RESPONSE_QUIET: Duration = Duration::from_millis(500);
+
+/// The most `--wait-response` waits, in ms.
+const RESPONSE_MAX_MS: u64 = 30_000;
+
 /// A tap waits for its element's bounds to stop moving only when the tree
 /// changed within this long before it (roadmap A3), so a quiet screen pays
 /// nothing.
@@ -218,8 +230,25 @@ struct Spans {
     tree_delta: Option<Duration>,
     /// How long the effects were watched.
     watched: Duration,
+    /// True when the first change came after the first window, which a tap
+    /// that changed nothing then is watched past ([`LATE_CHANGE`]).
+    late: bool,
+    /// With `--wait-response`: what the wait for the response found.
+    response: Option<Response>,
     /// Why the watch stopped early: it failed, or a cancel ended it.
     problem: Option<MirrorError>,
+}
+
+/// What `--wait-response` found, from the tap.
+struct Response {
+    /// The screen changed at some point after the tap.
+    changed: bool,
+    /// To the last change, when the screen then rested within the bound.
+    settled: Option<Duration>,
+    /// The app still said it was working when the wait ended.
+    busy: bool,
+    /// The bound.
+    bound: Duration,
 }
 
 /// Watches the effects of a tap dispatched at `start`, when the replica
@@ -238,6 +267,7 @@ fn watch(
     dispatch: Duration,
     fresh: bool,
     transient: Option<&str>,
+    wait_response: Option<Duration>,
 ) -> Spans {
     let (first_wait, mut max) = if fresh {
         (FRESH_FIRST_CHANGE, FRESH_WATCH_MAX)
@@ -249,6 +279,16 @@ fn watch(
     if transient.is_some() {
         max = Duration::from_secs(3);
     }
+    // A tap that changed nothing in the first window is watched on for
+    // LATE_CHANGE; a change that comes then ends the watch as any does, so
+    // taps that change the screen pay nothing. `--wait-response` waits on
+    // anyway.
+    let late_wait = if transient.is_none() && wait_response.is_none() {
+        LATE_CHANGE
+    } else {
+        Duration::ZERO
+    };
+    max = max.max(first_wait + late_wait);
     let first_frame_change =
         |target: &Attached| target.mirror.frame_changes_since(start).first().copied();
     let tree_delta = |target: &Attached| {
@@ -291,7 +331,7 @@ fn watch(
         // a change: the effects are over.
         let quiet_until = match last_change {
             Some(at) => at.max(start) + DEFAULT_QUIET_WINDOW,
-            None => start + first_wait,
+            None => start + first_wait + late_wait,
         };
         let deadline = start + max;
         if (transient.is_none() && now >= quiet_until) || now >= deadline {
@@ -317,14 +357,76 @@ fn watch(
     } else {
         (frame, tree)
     };
+    let response = match wait_response {
+        Some(bound) if problem.is_none() => Some(await_response(target, start, bound, &mut problem)),
+        _ => None,
+    };
+    let (frame, tree) = if response.is_some() {
+        target.mirror.drain();
+        (first_frame_change(target), tree_delta(target))
+    } else {
+        (frame, tree)
+    };
     let span = |at: Option<Instant>| at.map(|at| at.saturating_duration_since(start));
+    let first = span(frame).into_iter().chain(span(tree)).min();
     Spans {
         transient_seen,
         dispatch,
         frame_change: span(frame),
         tree_delta: span(tree),
         watched: start.elapsed(),
+        late: first.is_some_and(|first| first > first_wait),
+        response,
         problem,
+    }
+}
+
+/// After the watch of a tap dispatched at `start`: keeps the replica current
+/// until the screen has changed and then been quiet, in tree and frames, for
+/// [`RESPONSE_QUIET`] with no sign that the app is working
+/// ([`mirror::Mirror::busy`]), or until `bound` after the tap. A screen that
+/// changed and rests with no busy sign is a response; one that has not
+/// changed at all is waited on, since a response over the network may come
+/// seconds after a tap.
+fn await_response(
+    target: &mut Attached,
+    start: Instant,
+    bound: Duration,
+    problem: &mut Option<MirrorError>,
+) -> Response {
+    let deadline = start + bound;
+    loop {
+        target.mirror.drain();
+        if let Err(error) = target.mirror.reread_now() {
+            *problem = Some(error);
+        }
+        let stamps = target.mirror.timestamps();
+        let since_start = |at: Option<Instant>| at.filter(|&at| at >= start);
+        let last = since_start(stamps.last_frame_change).max(since_start(stamps.last_tree_change));
+        let busy = target.mirror.busy();
+        let now = Instant::now();
+        if let Some(last) = last
+            && !busy
+            && now >= last + RESPONSE_QUIET
+        {
+            return Response {
+                changed: true,
+                settled: Some(last.duration_since(start)),
+                busy,
+                bound,
+            };
+        }
+        if now >= deadline || problem.is_some() {
+            return Response {
+                changed: last.is_some(),
+                settled: None,
+                busy,
+                bound,
+            };
+        }
+        if let Err(error) = target.mirror.run_until((now + WATCH_SLICE).min(deadline)) {
+            *problem = Some(error);
+        }
     }
 }
 
@@ -731,6 +833,8 @@ pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) ->
         dispatch,
         fresh,
         args.expect_transient.as_deref(),
+        arg("waitResponse", &args.wait_response)?
+            .map(|ms| Duration::from_millis(ms.clamp(1, RESPONSE_MAX_MS))),
     );
     if args.expect_transient.is_some() && !spans.transient_seen {
         return Err(Failure::new("expectation_failed", "the tap was dispatched, but transient text was not observed within 3000ms; inspect the app before retrying").with_data(json!({"accepted": true})));
@@ -754,6 +858,9 @@ pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) ->
         data.insert("treeDeltaMs".into(), millis(tree).into());
     }
     data.insert("watchedMs".into(), millis(spans.watched).into());
+    if spans.late {
+        data.insert("late".into(), true.into());
+    }
     let mut warnings: Vec<String> = missed.into_iter().collect();
     if let Some(seen) = seen {
         // A cut edge names the axis; otherwise lists scroll up and down.
@@ -776,6 +883,23 @@ pub(super) fn click(target: &mut Attached, call: &Call, args: &::wire::Click) ->
             "the tap went in, but watching its effects failed: {problem}"
         )),
         None => {}
+    }
+    if let Some(response) = &spans.response {
+        match response.settled {
+            Some(at) => {
+                data.insert("responseMs".into(), millis(at).into());
+            }
+            None => {
+                let bound = response.bound.as_millis();
+                warnings.push(if !response.changed {
+                    format!("no response within {bound} ms: the screen did not change")
+                } else if response.busy {
+                    format!("no response within {bound} ms: the app still shows it is working (progress, busy or loading); wait --text or wait --change for it")
+                } else {
+                    format!("no response within {bound} ms: the screen was still changing")
+                });
+            }
+        }
     }
     // The same click twice in a row with the screen unchanged after both:
     // only a click's watch tells a change, so only clicks are counted.
@@ -3836,9 +3960,15 @@ mod tests {
     /// A fake Simulator that shows every change 400 ms after its cause,
     /// with the input notes `notes`, its launcher snapshotted.
     fn slow_ios(notes: Option<Arc<dyn crate::driver::InputNotes>>) -> (Attached, String) {
-        let driver = FakeDriver::parse("ios")
-            .unwrap()
-            .with_latency(Duration::from_millis(400));
+        slow_ios_by(Duration::from_millis(400), notes)
+    }
+
+    /// As [`slow_ios`], showing each change `latency` after its cause.
+    fn slow_ios_by(
+        latency: Duration,
+        notes: Option<Arc<dyn crate::driver::InputNotes>>,
+    ) -> (Attached, String) {
+        let driver = FakeDriver::parse("ios").unwrap().with_latency(latency);
         let info = driver.discover().unwrap().remove(0);
         let mut attachment = driver.attach(&info, &AttachOptions::default()).unwrap();
         attachment.input_notes = notes;
@@ -3859,6 +3989,72 @@ mod tests {
             })
             .expect("the launcher's Fixture button");
         (target, fixture)
+    }
+
+    /// A click on the launcher's Fixture button of a Simulator that shows
+    /// every change `latency` after its cause, with `flags` added.
+    fn click_fixture(latency: u64, flags: &str) -> (Value, Option<String>) {
+        let (mut target, fixture) = slow_ios_by(Duration::from_millis(latency), None);
+        let line = format!(r#"{{"action": "click", "target": "{fixture}"{flags}}}"#);
+        let success = super::super::run_on(&mut target, "default", &request(&line)).unwrap();
+        (success.data, success.warning)
+    }
+
+    /// A tap whose change comes after the first window (400 ms on a
+    /// Simulator) is reported as a late change, not as no change.
+    #[test]
+    fn a_change_after_the_first_window_is_a_late_change() {
+        let (data, _) = click_fixture(800, "");
+        assert_eq!(data["late"], true, "{data}");
+        for span in ["frameChangeMs", "treeDeltaMs"] {
+            assert!(data[span].as_f64().is_some_and(|ms| ms >= 800.0), "{span}: {data}");
+        }
+        // A change within the first window is not late, and costs no more
+        // than it took to arrive.
+        let (data, _) = click_fixture(100, "");
+        assert!(data.get("late").is_none(), "{data}");
+        assert!(data["watchedMs"].as_f64().unwrap() < 600.0, "{data}");
+    }
+
+    /// A tap that changes nothing is watched at most the first window and
+    /// LATE_CHANGE, and says no change.
+    #[test]
+    fn an_inert_click_costs_at_most_the_late_window() {
+        let mut target = login_on("ios", Typing::Whole, Duration::ZERO);
+        let started = Instant::now();
+        let data = click_at(&mut target, 200.0, 84.0).unwrap().data;
+        let cost = started.elapsed();
+        assert!(data.get("treeDeltaMs").is_none() && data.get("late").is_none(), "{data}");
+        let first = DEFAULT_QUIET_WINDOW + SIMULATOR_FIRST_CHANGE;
+        assert!(cost >= first + LATE_CHANGE, "{cost:?}: {data}");
+        assert!(cost < first + LATE_CHANGE + Duration::from_millis(400), "{cost:?}: {data}");
+    }
+
+    /// `waitResponse` keeps waiting past the watch for a change that comes
+    /// seconds after the tap, and answers when it came and rested.
+    #[test]
+    fn wait_response_returns_after_a_delayed_change() {
+        let (data, warning) = click_fixture(1500, r#", "waitResponse": 4000"#);
+        let at = data["responseMs"].as_f64().expect("a response");
+        assert!((1500.0..4000.0).contains(&at), "{data}");
+        assert_eq!(warning, None, "{data}");
+        assert!(data["treeDeltaMs"].as_f64().unwrap() >= 1500.0, "{data}");
+    }
+
+    /// Nothing within the bound: the reply says so, and does not claim a
+    /// response.
+    #[test]
+    fn wait_response_says_so_when_nothing_came() {
+        let mut target = login_on("ios", Typing::Whole, Duration::ZERO);
+        let line = r#"{"action": "click", "x": 200, "y": 84, "waitResponse": 800}"#;
+        let success = super::super::run_on(&mut target, "default", &request(line)).unwrap();
+        assert!(success.data.get("responseMs").is_none(), "{}", success.data);
+        let warning = success.warning.expect("a warning");
+        assert!(
+            warning.contains("no response within 800 ms: the screen did not change"),
+            "{warning}"
+        );
+        assert!(success.data["watchedMs"].as_f64().unwrap() < 1100.0, "{}", success.data);
     }
 
     /// Task 8.11: after a fresh input-transport activation a tap's effects

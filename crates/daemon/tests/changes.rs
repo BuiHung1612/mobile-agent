@@ -109,7 +109,8 @@ fn saw_the_list(reply: &Value, moved: &str) -> Value {
 /// tree's change, with the delta.
 #[test]
 fn a_change_wait_returns_at_the_tree_change_a_tap_s_late_effect_brings() {
-    let daemon = opened("android:R58M123", 400);
+    // Later than the click's watch (200 ms, then 700 ms more for a late change).
+    let daemon = opened("android:R58M123", 1200);
     baseline(&daemon);
     let clicked = daemon.request(json!({"action": "click", "target": "#tab-list"}));
     assert_eq!(clicked["success"], true, "{clicked}");
@@ -220,7 +221,7 @@ fn a_change_inside_the_listing_ends_the_wait_after_one_outside_it() {
         // A Simulator's click watches 400 ms for its first effect, which is
         // the list, so the wait finds the change already made.
         assert!(
-            (spec == "ios" || elapsed > 50.0) && elapsed < 2000.0,
+            elapsed < 2000.0,
             "{spec}: it waited past the status for the list: {reply}"
         );
     }
