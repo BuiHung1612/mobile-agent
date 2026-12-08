@@ -375,6 +375,9 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
             ),
             None => match parse(&argv, settings) {
                 Ok((mut command, entry_settings)) => {
+                    // The recording gets the command as written, with its
+                    // `${NAME}` placeholders, never the secret's value.
+                    let written = parse(&argv, settings).ok().map(|(c, _)| c);
                     substitute(&mut command, &secrets);
                     let probe = crate::record::probe(&command, &entry_settings);
                     let (action, reply) = execute(&command, &entry_settings, cwd);
@@ -388,7 +391,13 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
                         Some(index) == last
                             || matches!(&command, Command::Click(a) if a.wait_response.is_some()),
                     );
-                    crate::record::step(&command, probe, &mut reply, &entry_settings, cwd);
+                    crate::record::step(
+                        written.as_ref().unwrap_or(&command),
+                        probe,
+                        &mut reply,
+                        &entry_settings,
+                        cwd,
+                    );
                     (action, reply)
                 }
                 Err(failure) => (String::new(), Reply::failed(failure)),

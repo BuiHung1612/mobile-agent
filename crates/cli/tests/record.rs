@@ -107,6 +107,32 @@ fn replaying_a_recording_while_recording_keeps_the_secret_out_of_the_new_file() 
 }
 
 #[test]
+fn replaying_into_a_plainly_named_field_while_recording_keeps_the_secret_out() {
+    let env = TestEnv::start("android");
+    let file = env.path().join("in.json");
+    let steps = serde_json::json!({
+        "mobipilot_recording": 1,
+        "secrets": ["LICENSE_A"],
+        "steps": [["open", APP], ["fill", "#login-username", "${LICENSE_A}"]],
+    });
+    std::fs::write(&file, steps.to_string()).unwrap();
+    let again = env.path().join("again.json");
+    env.cli_env(
+        &[
+            "--record",
+            again.to_str().unwrap(),
+            "batch",
+            "--file",
+            file.to_str().unwrap(),
+        ],
+        &[("LICENSE_A", "zq8817")],
+    )
+    .ok();
+    let (text, _) = read(&again);
+    assert!(!text.contains("zq8817"), "the secret reached the file: {text}");
+}
+
+#[test]
 fn a_masked_field_is_never_recorded_as_text() {
     let env = TestEnv::start("android");
     let file = env.path().join("login.json");

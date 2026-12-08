@@ -10,6 +10,7 @@ set -euo pipefail
 
 tag=${1:?usage: scripts/release.sh TAG [--dry-run]}
 dry=${2:-}
+[ -z "$dry" ] || [ "$dry" = --dry-run ] || { echo "usage: scripts/release.sh TAG [--dry-run]" >&2; exit 1; }
 # The tag reaches sed and gh: a plain version, with an optional prerelease part.
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "$tag is not a version tag such as v1.2.3 or v1.2.3-alpha.1" >&2; exit 1; }
 cd "$(dirname "$0")/.."
