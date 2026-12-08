@@ -1121,3 +1121,62 @@ fn what_a_list_holds_whole_names_its_rows_by_what_they_are_across_reads() {
     );
     assert_eq!(looked, relooked);
 }
+
+/// A screen of XCTest's tree with `children` in one window of 402 x 874.
+fn ios_with(children: Value) -> Screen {
+    Screen::from_json(json!({
+        "backend": {"name": "simulator-reader", "fallback": false},
+        "scale": 3.0,
+        "windows": [{
+            "id": 7, "kind": "application", "package": "dev.mobipilot.fixture",
+            "title": "Fixture", "bounds": [0, 0, 402, 874], "flags": ["active", "focused"], "events": false,
+            "root": {"class": "XCUIElementTypeApplication", "desc": "Fixture", "bounds": [0, 0, 402, 874], "children": [
+                {"class": "XCUIElementTypeWindow", "bounds": [0, 0, 402, 874], "children": children}
+            ]}
+        }]
+    }))
+}
+
+/// A label with the control's own text, listed after the control inside its
+/// bounds, or a second control of that name drawn on the first, is the
+/// control's own drawing, as UIKit, SwiftUI and React Native give a button,
+/// and covers nothing.
+#[test]
+fn a_label_with_the_controls_own_name_inside_it_does_not_cover_it() {
+    for label in [
+        json!({"class": "XCUIElementTypeStaticText", "id": "label", "desc": "Next", "bounds": [150, 760, 250, 790]}),
+        json!({"class": "XCUIElementTypeButton", "id": "twin", "desc": "Next", "bounds": [20, 750, 382, 800]}),
+    ] {
+        let screen = ios_with(json!([
+            {"class": "XCUIElementTypeButton", "id": "next", "desc": "Next", "bounds": [20, 750, 382, 800]},
+            label
+        ]));
+        let mut mirror = mirror_showing(&screen);
+        let next = element(&mut mirror, "next");
+        assert_eq!(mirror.covered_by(next), None);
+        let seen = mirror.visibility(next).expect("the control");
+        assert_eq!(seen.fraction, 1.0, "{seen:?}");
+    }
+}
+
+/// A banner of another text over the control still covers it, and so does a
+/// view of the same name that is not inside the control's bounds.
+#[test]
+fn another_text_or_a_same_named_view_reaching_outside_still_covers() {
+    let next = json!({"class": "XCUIElementTypeButton", "id": "next", "desc": "Next", "bounds": [20, 750, 382, 800]});
+    for (cover, noun) in [
+        (
+            json!({"class": "XCUIElementTypeStaticText", "id": "banner", "desc": "Saved", "bounds": [0, 740, 402, 810]}),
+            "text \"Saved\"",
+        ),
+        (
+            json!({"class": "XCUIElementTypeStaticText", "id": "wide", "desc": "Next", "bounds": [0, 740, 402, 810]}),
+            "text \"Next\"",
+        ),
+    ] {
+        let before = ios_with(json!([next.clone()]));
+        let after = ios_with(json!([next.clone(), cover]));
+        let (_, mirror, id) = read_then_covered(&before, &after, 7, "next");
+        assert_eq!(mirror.covered_by(id).as_deref(), Some(noun));
+    }
+}

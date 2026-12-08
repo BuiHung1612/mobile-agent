@@ -944,7 +944,15 @@ fn hide_under(
         if !covered.rect.overlaps(&area) || spare(d, covered) {
             continue;
         }
-        if covered.hidden == Hidden::No {
+        // A view of the control's own name inside its bounds is the
+        // control's label or twin, as UIKit, SwiftUI and React Native draw
+        // a button, and covers neither it nor, by then, what it holds.
+        let own = !facts[s].name.is_empty() && {
+            let (cover, covered) = (&facts[s], &facts[d]);
+            covered.name.contains(&cover.name) && within(&cover.rect, &covered.rect, slack)
+        };
+        let covered = &mut facts[d];
+        if covered.hidden == Hidden::No && !own {
             let whole = within(&covered.rect, &area, slack);
             if whole {
                 covered.hidden = Hidden::Covered;
