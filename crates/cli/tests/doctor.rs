@@ -429,6 +429,24 @@ fn drivers_are_named_and_a_daemon_without_one_warns() {
     assert!(hint.unwrap_or_default().contains("MOBIPILOT_FAKE_TARGETS"));
 }
 
+/// A daemon built without a platform (a cargo feature of the daemon) lists
+/// it in `notBuiltIn`: doctor names it among the drivers and skips its
+/// checks as "not built in", not as left out by `MOBIPILOT_DRIVERS`.
+#[test]
+fn a_driver_compiled_out_of_the_daemon_is_said_to_be_not_built_in() {
+    let mut host = Host::healthy();
+    host.daemon = Ok(json!({"pid": 1, "version": "v", "drivers": ["simulator"],
+        "notBuiltIn": ["android"], "compatibility": {"rows": []}}));
+    let (status, message, _) = host.check("drivers");
+    assert_eq!(status, Status::Ok);
+    assert!(message.contains("not built in: android"), "{message}");
+    for name in ["android-sdk", "adb-server", "emulator-control", "scrcpy"] {
+        let (status, message, _) = host.check(name);
+        assert_eq!(status, Status::Skip, "{name}: {message}");
+        assert!(message.starts_with("not built in"), "{name}: {message}");
+    }
+}
+
 #[test]
 fn the_xcode_compatibility_table_waits_for_the_simulator_driver() {
     let report: Report = run_checks(&Host::healthy());

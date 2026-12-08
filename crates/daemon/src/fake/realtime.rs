@@ -51,10 +51,14 @@ use protocol::message::{Rotation, TextMethod};
 use super::app::{self, Device, Entry};
 use super::tree::{self, Win};
 use super::{FakeRunner, Lists, Timing, Typing};
+use crate::devices::CAPTURE_INTERVAL;
+#[cfg(feature = "ios")]
 use crate::devices::ios::{self as device, Facts};
+#[cfg(feature = "ios")]
+use crate::driver::TargetReport;
 use crate::driver::{
     AppControl, Attachment, DriverError, FixedScreen, InputNotes, InputSession, Launch, Launched,
-    Platform, Report, Size, TargetReport,
+    Platform, Report, Size,
 };
 
 /// How often the event stream looks for items while it waits.
@@ -224,6 +228,9 @@ struct Shared {
     runner: Option<FakeRunner>,
     /// For a fake iPhone, the stalls of its runner a tree read or text
     /// entry met so far.
+    // Read only by the iPhone driver's status report, which a daemon built
+    // without that driver does not have.
+    #[cfg_attr(not(feature = "ios"), allow(dead_code))]
     stalls_met: Mutex<u32>,
     /// When the target was attached.
     attached_at: Instant,
@@ -234,6 +241,9 @@ struct Shared {
 struct Captures {
     from: Instant,
     every: Duration,
+    // Read only by the iPhone driver's status report, which a daemon built
+    // without that driver does not have.
+    #[cfg_attr(not(feature = "ios"), allow(dead_code))]
     subscribed: bool,
 }
 
@@ -364,6 +374,14 @@ impl Shared {
     /// the first stall, its runner started again; from the second on, the
     /// session failed as a runner that died again after its restart, which
     /// the adapter reports as `disconnected`.
+    #[cfg(not(feature = "ios"))]
+    fn stalled(&self) -> Option<BackendError> {
+        // Only a fake iPhone has a runner, and a daemon built without the
+        // iPhone driver has none.
+        None
+    }
+
+    #[cfg(feature = "ios")]
     fn stalled(&self) -> Option<BackendError> {
         let runner = self.runner.as_ref()?;
         let stalls = runner.stalls();
@@ -765,8 +783,10 @@ impl InputNotes for FakeSession {
 /// reports of a phone whose runner, the one `agent-ios` builds, said hello,
 /// its input going through `dtuhidd`, its frames from screenshots at the
 /// device's rate, and its battery at 76%, charging on its cable.
+#[cfg(feature = "ios")]
 struct DeviceReport(Arc<Shared>);
 
+#[cfg(feature = "ios")]
 impl Report for DeviceReport {
     fn report(&self) -> TargetReport {
         let stalls = *lock(&self.0.stalls_met);
@@ -821,6 +841,17 @@ impl Report for DeviceReport {
         };
         device::status_report(&status, &facts)
     }
+}
+
+#[cfg(feature = "ios")]
+fn device_report(subscribed: Option<bool>, shared: &Arc<Shared>) -> Option<Arc<dyn Report>> {
+    subscribed.map(|_| Arc::new(DeviceReport(Arc::clone(shared))) as Arc<dyn Report>)
+}
+
+/// A daemon built without the iPhone driver has no fake iPhones to report.
+#[cfg(not(feature = "ios"))]
+fn device_report(_: Option<bool>, _: &Arc<Shared>) -> Option<Arc<dyn Report>> {
+    None
 }
 
 /// A fake device of `platform`, attached: it shows its launcher. Its frames
@@ -900,7 +931,7 @@ pub(crate) fn attach(
         delivered: AtomicU64::new(0),
         captures: subscribed.map(|subscribed| Captures {
             from: target.clock().now(),
-            every: device::CAPTURE_INTERVAL,
+            every: CAPTURE_INTERVAL,
             subscribed,
         }),
         runner,
@@ -927,11 +958,11 @@ pub(crate) fn attach(
         })),
         // A fake iPhone's frames come as slowly as a physical one's.
         config: MirrorConfig {
-            slow_frames: subscribed.map(|_| SlowFrames::every(device::CAPTURE_INTERVAL)),
+            slow_frames: subscribed.map(|_| SlowFrames::every(CAPTURE_INTERVAL)),
             ..MirrorConfig::default()
         },
         capture: None,
-        report: subscribed.map(|_| Arc::new(DeviceReport(Arc::clone(&shared))) as Arc<dyn Report>),
+        report: device_report(subscribed, &shared),
         input_notes: (!activation.is_zero())
             .then(|| Arc::new(FakeSession(Arc::clone(&shared))) as Arc<dyn InputNotes>),
         input_session: (!activation.is_zero())
@@ -1380,7 +1411,7 @@ mod tests {
         );
         assert_eq!(
             phone.config.slow_frames,
-            Some(SlowFrames::every(device::CAPTURE_INTERVAL))
+            Some(SlowFrames::every(CAPTURE_INTERVAL))
         );
         phone
             .apps
@@ -1388,7 +1419,7 @@ mod tests {
             .unwrap();
         let frames = frames_within(&mut phone, Duration::from_millis(600));
         let elapsed = attached.elapsed();
-        let captures = elapsed.as_nanos() / device::CAPTURE_INTERVAL.as_nanos() + 1;
+        let captures = elapsed.as_nanos() / CAPTURE_INTERVAL.as_nanos() + 1;
         assert!(
             frames.len() >= 2 && frames.len() as u128 <= captures,
             "{} frames in the {captures} captures of {elapsed:?}: {frames:?}",
@@ -1397,7 +1428,7 @@ mod tests {
         let span = frames[frames.len() - 1].at - frames[0].at;
         let intervals = u32::try_from(frames.len() - 2).expect("a few frames");
         assert!(
-            span > device::CAPTURE_INTERVAL * intervals,
+            span > CAPTURE_INTERVAL * intervals,
             "{} frames over {span:?}: {frames:?}",
             frames.len()
         );
@@ -1433,7 +1464,7 @@ mod tests {
         assert!(
             streamed
                 .windows(2)
-                .any(|pair| pair[1].at - pair[0].at < device::CAPTURE_INTERVAL),
+                .any(|pair| pair[1].at - pair[0].at < CAPTURE_INTERVAL),
             "{} frames: {streamed:?}",
             streamed.len()
         );

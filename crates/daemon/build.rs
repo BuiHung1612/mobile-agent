@@ -1,6 +1,7 @@
 //! Builds the Android agent with `agent-android/build.sh` and embeds its jar
 //! in the daemon, with its digest, so an installed daemon deploys the agent
-//! without the source tree or `MOBIPILOT_JAR` (task 8.11).
+//! without the source tree or `MOBIPILOT_JAR` (task 8.11). It does so only
+//! with the `android` feature, which is on by default.
 //!
 //! The script runs on a copy of `agent-android` in `OUT_DIR`, so builds of
 //! other profiles never share its `out/` and `dist/`, and the source tree is
@@ -25,6 +26,13 @@ const INPUTS: [&str; 4] = ["src", "VERSION", "build.sh", "agent.pro"];
 const JAR: &str = "dist/mobipilot-android.jar";
 
 fn main() {
+    // Without the `android` feature the daemon has no Android driver to
+    // embed an agent for: nothing is built, copied or warned about, and the
+    // embedded jar's variables, which only that driver reads, stay unset.
+    println!("cargo:rerun-if-changed=build.rs");
+    if env::var_os("CARGO_FEATURE_ANDROID").is_none() {
+        return;
+    }
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets it"));
     let agent = manifest.join("../../agent-android");
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("cargo sets it"));

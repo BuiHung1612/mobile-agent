@@ -58,6 +58,10 @@ lint-workflows:
     if command -v actionlint >/dev/null 2>&1; then actionlint; else echo "actionlint not present, skipping"; fi
     if command -v zizmor >/dev/null 2>&1; then zizmor --no-progress .github; else echo "zizmor not present, skipping"; fi
 
+# Check the daemon builds with no platform, each one and each pair (its android, ios and simulator features), tests and benchmarks included
+platforms:
+    for features in "" android ios simulator android,ios android,simulator ios,simulator; do echo "mobipilot-daemon --no-default-features --features [$features]"; cargo check -p mobipilot-daemon --all-targets --no-default-features --features "$features"; done
+
 # Check the repository's own scripts, the reports' scrub and the publish scan, in a scratch directory without the network
 scripts-test:
     scripts/test.sh

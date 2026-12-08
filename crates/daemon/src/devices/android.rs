@@ -37,7 +37,7 @@ use serde_json::{Map, Value, json};
 use crate::driver::{
     AppControl, AttachOptions, Attachment, Capture, CaptureRequest, Driver, DriverError,
     EmulatorController, Image, Launch, Launched, Platform, Report, Screen, Size, TargetClass,
-    TargetInfo, TargetReport,
+    TargetInfo, TargetReport, report_controller,
 };
 use crate::wire::code::{APP_NOT_FOUND, IO_ERROR, NO_HANDLER};
 
@@ -291,28 +291,6 @@ fn scrcpy_doctor(choice: &android::scrcpy::Choice) -> Value {
         Choice::Jar(_) => "jar",
     };
     json!({"setting": setting, "jar": choice.jar().map(|jar| jar.display().to_string())})
-}
-
-/// Adds the daemon's emulator controller `setting` to the report of an
-/// emulator, with a line saying where input and frames go when it is off.
-pub(crate) fn report_controller(
-    report: &mut TargetReport,
-    setting: EmulatorController,
-    emulator: bool,
-) {
-    if !emulator {
-        return;
-    }
-    report
-        .data
-        .insert("emulatorController".into(), setting.name().into());
-    if setting == EmulatorController::Off {
-        report.lines.push(
-            "emulator controller: off, so taps, swipes and frames take the agent's path, as on a \
-             device (--emulator-controller or MOBIPILOT_EMULATOR_CONTROLLER)"
-                .to_owned(),
-        );
-    }
 }
 
 /// Starts the session over `attached` with `start`; when it cannot start,

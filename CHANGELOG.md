@@ -4,6 +4,8 @@ The changes to mobile-agent, newest first, by release and, within a release, by 
 
 ## Unreleased
 
+- **platform-features**: `mobipilot-daemon` has the cargo features `android`, `ios` and `simulator`, all on by default, so a developer working on one platform builds only that one (`--no-default-features --features android`: 135 crates, against 258 with all three); a daemon built without a platform says `not built in` in `doctor` and `devices`, refuses `MOBIPILOT_DRIVERS` naming it and answers `--platform` for it with `platform_not_built`. `just platforms` checks each combination. Builds with the default features, releases included, are unchanged.
+
 - **faster-ci**: CI classifies a push to main as it does a pull request, so a change to documentation alone, CODEOWNERS or dependabot.yml builds nothing; the Rust checks are separate steps that show where the time goes; the Android agent's codec check and the fixtures' app builds run only when the diff touches `agent-android/`, `agent-ios/`, `fixtures/`, `scripts/`, the justfile or the workflow; the checks Audit already runs are not repeated in each job; the benchmark harness retries a spawn that fails with `Text file busy`.
 
 - **setup**: `mobipilot setup` registers `mobipilot-mcp` with Claude Code, Codex, Cursor and Claude Desktop in one command, asking for agents and scope in a terminal and taking `--agent`, `--scope user|project`, `--yes`, `--dry-run`, `--remove` and `--read-only` otherwise; it edits only the `mobipilot` entry and leaves a file it cannot parse alone.

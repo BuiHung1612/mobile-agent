@@ -367,6 +367,30 @@ impl EmulatorController {
     }
 }
 
+/// Adds the daemon's emulator controller `setting` to the report of an
+/// emulator, with a line saying where input and frames go when it is off.
+/// Here, not in the Android driver, because fake emulators report it too in
+/// a daemon built without that driver.
+pub(crate) fn report_controller(
+    report: &mut TargetReport,
+    setting: EmulatorController,
+    emulator: bool,
+) {
+    if !emulator {
+        return;
+    }
+    report
+        .data
+        .insert("emulatorController".into(), setting.name().into());
+    if setting == EmulatorController::Off {
+        report.lines.push(
+            "emulator controller: off, so taps, swipes and frames take the agent's path, as on a \
+             device (--emulator-controller or MOBIPILOT_EMULATOR_CONTROLLER)"
+                .to_owned(),
+        );
+    }
+}
+
 /// Which drivers a daemon registers, and where they keep what outlives it.
 #[derive(Clone, Copy, Debug)]
 pub struct Registration<'a> {
@@ -474,15 +498,18 @@ pub fn device_drivers(drivers: Option<&str>, fake: bool) -> Result<Vec<&'static 
     let mut names: Vec<&'static str> = Vec::new();
     for entry in &entries {
         let name = match entry.as_str() {
-            "simulator" => devices::simulator::NAME,
-            "ios" => devices::ios::NAME,
-            "android" => devices::android::NAME,
+            "simulator" => "simulator",
+            "ios" => "ios",
+            "android" => "android",
             other => {
                 return Err(format!(
                     "drivers {list:?}: {other:?} is not a device driver; name simulator, ios (physical iPhones), android, or none"
                 ));
             }
         };
+        if devices::not_built().contains(&name) {
+            return Err(format!("drivers {list:?}: {}", devices::NotBuilt(name)));
+        }
         if !devices::DEFAULT.contains(&name) && !devices::OPT_IN.contains(&name) {
             return Err(format!(
                 "the {name} driver needs macOS, which this host is not"
@@ -561,6 +588,23 @@ mod tests {
         } else {
             let refused = device_drivers(Some("ios"), false).unwrap_err();
             assert!(refused.contains("macOS"), "{refused}");
+        }
+    }
+
+    /// A driver this daemon was built without is refused by name, with how
+    /// to rebuild; with every platform built in, nothing is refused.
+    #[test]
+    fn a_named_driver_that_is_not_built_in_is_refused_with_how_to_rebuild() {
+        for name in devices::not_built() {
+            let refused = device_drivers(Some(name), false).unwrap_err();
+            assert!(
+                refused.contains("not built in") && refused.contains(&format!("--features {name}")),
+                "{refused}"
+            );
+            assert!(devices::driver(name, Path::new("."), EmulatorController::Auto).is_err());
+        }
+        for name in devices::DEFAULT.iter().chain(devices::OPT_IN) {
+            assert!(!devices::not_built().contains(name), "{name}");
         }
     }
 

@@ -44,7 +44,7 @@ use mirror::backend::{
 };
 use mirror::{MirrorConfig, Point};
 use protocol::message::{Rotation, TextMethod as WireMethod};
-use protocol::snapshot::{Node, NodeFlags, Snapshot, WindowType};
+use protocol::snapshot::{NodeFlags, Snapshot, WindowType};
 use serde_json::{Map, Value, json};
 use simulator::{
     Button, Cadence, Compatibility, DeviceInfo, DeviceState, Dispatch, ForegroundTree,
@@ -53,6 +53,7 @@ use simulator::{
     TargetStatus, TextMethod, TransportKind, Tree as _, TreeOptions, Web as _,
 };
 
+use super::tree::{find, has_focused_field, node_center};
 use crate::driver::{
     AppControl, AttachOptions, Attachment, Capture, CaptureRequest, CompatibilityRow, Driver,
     DriverError, FixedScreen, Image, InputNotes, InputSession, Launch, Launched, Platform, Report,
@@ -638,29 +639,6 @@ fn focused_text(snapshot: &Snapshot) -> Option<&str> {
         .filter(|text| !text.is_empty())
 }
 
-/// Whether an application window of `snapshot` has a focused editable node.
-pub(crate) fn has_focused_field(snapshot: &Snapshot) -> bool {
-    let focused = NodeFlags::FOCUSED | NodeFlags::EDITABLE;
-    snapshot
-        .windows
-        .iter()
-        .filter(|window| window.kind != WindowType::INPUT_METHOD)
-        .filter_map(|window| window.root.as_ref())
-        .any(|root| find(root, |node| node.flags.contains(focused)).is_some())
-}
-
-/// The first node under `root`, in pre-order, that `wanted` accepts.
-fn find(root: &Node, wanted: impl Fn(&Node) -> bool) -> Option<&Node> {
-    let mut stack = vec![root];
-    while let Some(node) = stack.pop() {
-        if wanted(node) {
-            return Some(node);
-        }
-        stack.extend(node.children.iter().rev());
-    }
-    None
-}
-
 /// The Simulator's input session, which the driver opens on the first
 /// input or ahead of it (`open_input`) and dtuhidd activates a while later
 /// (9 ms once dtuhidd runs, 270 to 330 ms for the first session of a boot,
@@ -1114,20 +1092,6 @@ pub(crate) fn display_of(tree: &ForegroundTree) -> Option<Size> {
         width: width / tree.scale,
         height: height / tree.scale,
     })
-}
-
-/// The middle of the node `handle` names in `snapshot`, in points.
-pub(crate) fn node_center(snapshot: &Snapshot, scale: f64, handle: NodeHandle) -> Option<Point> {
-    let window = snapshot
-        .windows
-        .iter()
-        .find(|window| window.id == handle.window)?;
-    let node = find(window.root.as_ref()?, |node| node.id == handle.node)?;
-    let bounds = node.bounds;
-    Some(Point::new(
-        f64::from(bounds.left + bounds.right) / 2.0 / scale,
-        f64::from(bounds.top + bounds.bottom) / 2.0 / scale,
-    ))
 }
 
 /// How text goes into a field for a request's method: key events when it

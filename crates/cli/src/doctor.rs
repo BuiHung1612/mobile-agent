@@ -257,7 +257,7 @@ impl Report {
 pub fn run_checks(probe: &dyn Probe) -> Report {
     let daemon = probe.daemon();
     let mut checks = vec![daemon_check(&daemon), drivers_check(&daemon)];
-    let simulator = left_out(probe, &SIMULATOR);
+    let simulator = left_out(probe, &SIMULATOR, &daemon);
     if let Some(reason) = &simulator {
         checks.extend(skipped(&["xcode", "simulator-runtimes"], reason));
     } else {
@@ -266,7 +266,7 @@ pub fn run_checks(probe: &dyn Probe) -> Report {
         checks.push(xcode);
         checks.push(runtimes_check(probe, has_xcode));
     }
-    let iphones = left_out(probe, &IOS_DEVICE);
+    let iphones = left_out(probe, &IOS_DEVICE, &daemon);
     if let Some(reason) = &iphones {
         checks.extend(skipped(
             &["ios-signing", "ios-runner", "ios-devices"],
@@ -277,7 +277,7 @@ pub fn run_checks(probe: &dyn Probe) -> Report {
         checks.push(runner_check(probe, &daemon));
         checks.push(iphones_check(probe));
     }
-    if let Some(reason) = left_out(probe, &ANDROID) {
+    if let Some(reason) = left_out(probe, &ANDROID, &daemon) {
         checks.extend(skipped(
             &["android-sdk", "adb-server", "emulator-control", "scrcpy"],
             &reason,
@@ -320,7 +320,24 @@ pub fn run_checks(probe: &dyn Probe) -> Report {
 /// `MOBIPILOT_DRIVERS` leaves it out. The variable is read as the daemon
 /// reads it, comma-separated names in any case or `none`; unset or blank,
 /// it leaves out only a driver that registers when named.
-fn left_out(probe: &dyn Probe, driver: &DeviceDriver) -> Option<String> {
+fn left_out(
+    probe: &dyn Probe,
+    driver: &DeviceDriver,
+    daemon: &Result<Value, String>,
+) -> Option<String> {
+    // A driver compiled out of the daemon is not switched off by the
+    // variable: the daemon says so, and doctor passes it on.
+    let absent = daemon
+        .as_ref()
+        .ok()
+        .and_then(|data| data["notBuiltIn"].as_array())
+        .is_some_and(|names| names.iter().any(|name| name == driver.names[0]));
+    if absent {
+        return Some(format!(
+            "not built in: the daemon was built without the {} driver (cargo feature {})",
+            driver.title, driver.names[0]
+        ));
+    }
     let Some(list) = probe.env(DRIVERS).filter(|list| !list.trim().is_empty()) else {
         return driver.opt_in.then(|| {
             format!(
@@ -378,15 +395,30 @@ fn drivers_check(daemon: &Result<Value, String>) -> Check {
         .as_array()
         .map(|d| d.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
+    // The drivers compiled out of the daemon, which are not the ones
+    // MOBIPILOT_DRIVERS leaves out.
+    let absent: Vec<&str> = data["notBuiltIn"]
+        .as_array()
+        .map(|d| d.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let absent = if absent.is_empty() {
+        String::new()
+    } else {
+        format!("; not built in: {}", absent.join(", "))
+    };
     if drivers.is_empty() {
         return hinted(
             "drivers",
             Status::Warn,
-            "no device driver is registered in this build",
+            format!("no device driver is registered in this build{absent}"),
             "set MOBIPILOT_FAKE_TARGETS=android to try the commands on a fake target",
         );
     }
-    check("drivers", Status::Ok, drivers.join(", "))
+    check(
+        "drivers",
+        Status::Ok,
+        format!("{}{absent}", drivers.join(", ")),
+    )
 }
 
 const SELECT_XCODE: &str = "install Xcode, then run sudo xcode-select -s /Applications/Xcode.app";

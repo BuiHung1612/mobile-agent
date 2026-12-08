@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
+use crate::devices;
 use crate::driver::{CompatibilityRow, Driver, Platform, Report, TargetInfo};
 use crate::wire::{Failure, code};
 use crate::worker::{Handle, InFlight, Status, Worker};
@@ -19,6 +20,13 @@ const DISCOVERY_TTL: Duration = Duration::from_secs(2);
 /// How long the daemon waits for its workers to detach their targets when
 /// it exits: long enough for the Android agent's `shutdown` and a kill.
 pub(crate) const STOP_WAIT: Duration = Duration::from_secs(5);
+
+/// The failure of a command that asks for a platform this daemon was built
+/// without, when no target answers it.
+fn not_built(selection: &Selection) -> Option<Failure> {
+    let absent = devices::platform_not_built(selection.platform?)?;
+    Some(Failure::new(code::PLATFORM_NOT_BUILT, absent.to_string()))
+}
 
 /// Which target a command asks for: `--device` and `--platform`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -180,10 +188,12 @@ impl Registry {
             targets = self.targets(true);
         }
         if targets.is_empty() {
-            return Err(Failure::new(
-                code::NO_TARGET,
-                "no target is connected; start an emulator or boot a Simulator, then run devices",
-            ));
+            return Err(not_built(selection).unwrap_or_else(|| {
+                Failure::new(
+                    code::NO_TARGET,
+                    "no target is connected; start an emulator or boot a Simulator, then run devices",
+                )
+            }));
         }
         let all: Vec<&TargetInfo> = targets.iter().collect();
         let admitted: Vec<&TargetInfo> = all
@@ -192,6 +202,11 @@ impl Registry {
             .filter(|t| selection.admits(t))
             .collect();
         let named = selection.named(&admitted);
+        if named.is_empty()
+            && let Some(failure) = not_built(selection)
+        {
+            return Err(failure);
+        }
         if selection.device.is_some() && named.is_empty() {
             let (data, lines) = candidates(&all);
             return Err(Failure::new(

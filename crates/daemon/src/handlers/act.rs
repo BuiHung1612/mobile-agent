@@ -1677,9 +1677,19 @@ fn read_back(
 /// pastes any other (`simulator::TextMethod::resolve`); a physical iPhone's
 /// runner sets the text of a field that holds some, and Android sets it.
 fn typed_as_keys(class: TargetClass, text: &str) -> bool {
-    class == TargetClass::Simulator
-        && !text.is_empty()
-        && simulator::TextMethod::Auto.resolve(text) == simulator::TextMethod::Keyboard
+    #[cfg(feature = "simulator")]
+    {
+        class == TargetClass::Simulator
+            && !text.is_empty()
+            && simulator::TextMethod::Auto.resolve(text) == simulator::TextMethod::Keyboard
+    }
+    // The rule is the Simulator driver's (`simulator::TextMethod`): a daemon
+    // built without it types no keys, as for a fake Simulator.
+    #[cfg(not(feature = "simulator"))]
+    {
+        let _ = (class, text);
+        false
+    }
 }
 
 /// Where `field` holds text that keys `fill` types replace, when it holds

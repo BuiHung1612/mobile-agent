@@ -15,6 +15,7 @@ use mirror::{Degradation, Element, Role, Snapshot, SnapshotOptions, Verdict};
 use protocol::snapshot::WindowType;
 use serde_json::{Map, Value, json};
 
+use crate::devices;
 use crate::driver::{AttachOptions, Launch, Platform, TargetInfo, TargetReport};
 use crate::registry::Selection;
 use crate::server::Daemon;
@@ -267,6 +268,9 @@ fn doctor(daemon: &Daemon) -> Outcome {
     data.insert("pid".into(), std::process::id().into());
     data.insert("version".into(), daemon.version.clone().into());
     data.insert("drivers".into(), registry.driver_names().into());
+    // The drivers this daemon was built without, so that doctor says so
+    // rather than leaving them out as if they were switched off.
+    data.insert("notBuiltIn".into(), devices::not_built().into());
     data.insert(
         "emulatorController".into(),
         daemon.emulator_controller.name().into(),
@@ -507,6 +511,29 @@ fn discovery_warning(failures: &[String]) -> Option<String> {
     })
 }
 
+/// What `devices` says of the drivers this daemon was built without, which
+/// list nothing: all of them, or those of `platform` when it narrows the
+/// listing.
+fn not_built_warning(platform: Option<Platform>) -> Option<String> {
+    let absent: Vec<&str> = devices::not_built()
+        .into_iter()
+        .filter(|&name| match (platform, name) {
+            (None, _) => true,
+            (Some(Platform::Android), name) => name == "android",
+            (Some(Platform::Ios), name) => name != "android",
+        })
+        .collect();
+    (!absent.is_empty()).then(|| {
+        format!(
+            "not built in: {}; this daemon was built without {}, so it lists no targets of {}; \
+             rebuild mobipilot-daemon with `--features` naming each",
+            absent.join(", "),
+            if absent.len() == 1 { "that platform" } else { "those platforms" },
+            if absent.len() == 1 { "it" } else { "them" },
+        )
+    })
+}
+
 fn devices(daemon: &Daemon, request: &Request) -> Outcome {
     let selection = selection(request)?;
     let mut registry = daemon.registry();
@@ -525,7 +552,13 @@ fn devices(daemon: &Daemon, request: &Request) -> Outcome {
             Value::Object(entry)
         })
         .collect();
-    Ok(Success::new(json!({"devices": devices})).warn(discovery_warning(registry.failures())))
+    let absent = not_built_warning(selection.platform);
+    let failures = discovery_warning(registry.failures());
+    let warning = match (failures, absent) {
+        (Some(failures), Some(absent)) => Some(format!("{failures}; {absent}")),
+        (one, other) => one.or(other),
+    };
+    Ok(Success::new(json!({"devices": devices})).warn(warning))
 }
 
 fn open(target: &mut Attached, call: &Call, args: &::wire::Open) -> Outcome {

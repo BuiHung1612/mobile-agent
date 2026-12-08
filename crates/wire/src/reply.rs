@@ -184,6 +184,11 @@ pub struct Doctor {
     pub drivers: Vec<String>,
     pub emulator_controller: String,
     pub compatibility: Compatibility,
+    /// The device drivers this daemon was built without, by name (`android`,
+    /// `ios`, `simulator`): the cargo features of `mobipilot-daemon` that
+    /// were left off.
+    #[serde(default)]
+    pub not_built_in: Vec<String>,
     /// The physical iPhone driver's check of its runner bundle, when that
     /// driver is registered (crates/daemon/README.md, The physical iPhone
     /// driver).

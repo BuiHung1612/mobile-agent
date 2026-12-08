@@ -64,7 +64,7 @@ use protocol::message::{Call, Reply, Rotation, SnapshotParams, TextMethod, TextP
 use protocol::snapshot::{Node, NodeFlags, Snapshot};
 use serde_json::{Map, Value, json};
 
-use super::simulator::{has_focused_field, node_center};
+use super::tree::{has_focused_field, node_center};
 use crate::driver::{
     AppControl, AttachOptions, Attachment, Capture, CaptureRequest, CompatibilityRow, Driver,
     DriverError, FixedScreen, Image, Launch, Launched, Platform, Report, Size, TargetClass,
@@ -89,15 +89,7 @@ pub(crate) const INPUT_VAR: &str = "MOBIPILOT_IOS_INPUT";
 /// root.
 pub(crate) const RUNNER_BUNDLE: &str = "agent-ios/dist/MobipilotRunner-Runner.app";
 
-/// The screenshots a second a physical iPhone serves over the two
-/// connections the frames poll: 19.0 and 19.2 on the iPhone SE (3rd
-/// generation) with iOS 26.6.2 in task 3.5, 19.4 at most from four pollers
-/// in spike S11 (design D23).
-pub(crate) const CAPTURES_A_SECOND: u32 = 19;
-
-/// The time between two of those captures: 52.6 ms.
-pub(crate) const CAPTURE_INTERVAL: Duration =
-    Duration::from_nanos(1_000_000_000 / CAPTURES_A_SECOND as u64);
+pub(crate) use super::{CAPTURE_INTERVAL, CAPTURES_A_SECOND};
 
 /// The tree backend's name in snapshots' verdicts.
 const BACKEND: &str = "ios-runner";

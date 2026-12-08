@@ -78,11 +78,27 @@ use std::time::Duration;
 use realtime::{Frames, FromDriver};
 use serde_json::{Map, Value};
 
-use crate::devices::android::report_controller;
+use crate::devices;
 use crate::driver::{
     AttachOptions, Attachment, Driver, DriverError, EmulatorController, Platform, Report,
-    TargetClass, TargetInfo, TargetReport,
+    TargetClass, TargetInfo, TargetReport, report_controller,
 };
+
+/// What a fake physical iPhone borrows from the iPhone driver, its operating
+/// system's text and the state code of a phone that is ready; `None` in a
+/// daemon built without that driver, which has no fake iPhones either.
+#[cfg(feature = "ios")]
+fn phone() -> Option<(String, &'static str)> {
+    Some((
+        format!("iOS {}", ios::VALIDATED_IOS),
+        ios::Readiness::Ready.code(),
+    ))
+}
+
+#[cfg(not(feature = "ios"))]
+fn phone() -> Option<(String, &'static str)> {
+    None
+}
 
 /// How fake targets take their time.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -296,6 +312,9 @@ pub(crate) struct FakeRunner {
     pub pid: u32,
     /// The runners a lost session left on the phone, ended before it
     /// started.
+    // Read only by the iPhone driver's status report, which a daemon built
+    // without that driver does not have.
+    #[cfg_attr(not(feature = "ios"), allow(dead_code))]
     pub leftovers: Vec<u32>,
     /// How long after the attach its connection is lost, its restart
     /// failing, when it is.
@@ -304,6 +323,9 @@ pub(crate) struct FakeRunner {
 
 impl FakeRunner {
     /// The stalls its phone's runner was put through since the attach.
+    // Read only by the iPhone driver's status report, which a daemon built
+    // without that driver does not have.
+    #[cfg_attr(not(feature = "ios"), allow(dead_code))]
     pub fn stalls(&self) -> u32 {
         self.runners
             .state()
@@ -362,6 +384,7 @@ impl FakeDriver {
     /// emulator, any other a device.
     pub fn parse(spec: &str) -> Result<FakeDriver, String> {
         let mut targets: Vec<TargetInfo> = Vec::new();
+        let phone = phone();
         let (mut android, mut ios, mut devices) = (0u32, 0u32, 0u32);
         for entry in spec.split(',').map(str::trim).filter(|e| !e.is_empty()) {
             let (platform, id) = match entry.split_once(':') {
@@ -396,7 +419,10 @@ impl FakeDriver {
             if targets.iter().any(|t| t.id == id) {
                 return Err(format!("fake target {id} is listed twice"));
             }
-            let validated = format!("iOS {}", ios::VALIDATED_IOS);
+            if device && phone.is_none() {
+                return Err(devices::NotBuilt("ios").to_string());
+            }
+            let (validated, ready) = phone.clone().unwrap_or_default();
             let (class, name, os, state) = match platform {
                 Platform::Android if id.starts_with("emulator-") => (
                     TargetClass::AndroidEmulator,
@@ -414,7 +440,7 @@ impl FakeDriver {
                     TargetClass::IosDevice,
                     "Fake physical iPhone",
                     validated.as_str(),
-                    ios::Readiness::Ready.code(),
+                    ready,
                 ),
                 Platform::Ios => (TargetClass::Simulator, "Fake iPhone", "iOS 26.5", "booted"),
             };
@@ -610,7 +636,9 @@ impl FakeDriver {
         for target in &mut self.targets {
             if target.id == id && target.class == TargetClass::IosDevice {
                 target.state = code.to_owned();
-                target.advice = (code != ios::Readiness::Ready.code()).then(|| advice.to_owned());
+                target.advice = phone()
+                    .is_some_and(|(_, ready)| code != ready)
+                    .then(|| advice.to_owned());
             }
         }
         self
@@ -656,7 +684,9 @@ impl Driver for FakeDriver {
     ) -> Result<Attachment, DriverError> {
         // A phone that is not ready refuses a session with its state's
         // code, as the physical iOS driver's attach does.
-        if target.class == TargetClass::IosDevice && target.state != ios::Readiness::Ready.code() {
+        if target.class == TargetClass::IosDevice
+            && phone().is_some_and(|(_, ready)| target.state != ready)
+        {
             let advice = target.advice.as_deref().unwrap_or("it is not ready");
             return Err(DriverError::new(
                 &target.state,
@@ -700,6 +730,7 @@ impl Driver for FakeDriver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "ios")]
     use serde_json::json;
 
     #[test]
@@ -807,6 +838,7 @@ mod tests {
     /// can be listed in a readiness state with its advice, and an attach
     /// to it fails with the state's code, as the driver's commands do.
     #[test]
+    #[cfg(feature = "ios")]
     fn an_unready_fake_iphone_is_listed_in_its_state_and_refuses_an_attach() {
         let advice = ios::Readiness::DeveloperModeOff.message();
         let driver = FakeDriver::parse("ios-device,ios-device")
@@ -830,6 +862,7 @@ mod tests {
     /// frames, screenshots polled at the device's rate, and the runner by its
     /// agent and restarts, as the physical driver's status does.
     #[test]
+    #[cfg(feature = "ios")]
     fn a_fake_iphone_reports_dtuhidd_screenshots_and_its_runner() {
         let driver = FakeDriver::parse("ios-device").unwrap();
         let target = driver.discover().unwrap().remove(0);

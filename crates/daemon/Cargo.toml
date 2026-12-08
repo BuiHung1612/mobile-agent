@@ -25,17 +25,44 @@ workspace = true
 [dependencies]
 base64 = "0.23.1"
 libc = "0.2"
-mobipilot-android = { version = "0.1.0-alpha.1", path = "../android" }
-mobipilot-ios = { version = "0.1.0-alpha.1", path = "../ios" }
-mobipilot-ios-runner = { version = "0.1.0-alpha.1", path = "../../agent-ios" }
+mobipilot-android = { version = "0.1.0-alpha.1", path = "../android", optional = true }
+mobipilot-ios = { version = "0.1.0-alpha.1", path = "../ios", optional = true }
+mobipilot-ios-runner = { version = "0.1.0-alpha.1", path = "../../agent-ios", optional = true }
 mobipilot-mirror = { version = "0.1.0-alpha.1", path = "../mirror" }
 mobipilot-protocol = { version = "0.1.0-alpha.1", path = "../protocol" }
-mobipilot-simulator = { version = "0.1.0-alpha.1", path = "../simulator" }
+mobipilot-simulator = { version = "0.1.0-alpha.1", path = "../simulator", optional = true }
 mobipilot-wire = { version = "0.1.0-alpha.1", path = "../wire" }
 serde_json = "1.0.157"
 
+# One feature per platform, all on by default, so that a developer working on
+# one builds only that one: `--no-default-features --features android`. A
+# daemon built without a platform registers no driver for it and says so
+# (README.md, Features).
+[features]
+default = ["android", "ios", "simulator"]
+# The Android driver, and the agent's jar that build.rs embeds.
+android = ["dep:mobipilot-android"]
+# The physical iPhone driver and the runner whose name the fake iPhones report.
+ios = ["dep:mobipilot-ios", "dep:mobipilot-ios-runner"]
+# The iOS Simulator driver.
+simulator = ["dep:mobipilot-simulator"]
+
 [build-dependencies]
 xxhash-rust = { version = "0.8.18", features = ["xxh3"] }
+
+# The tests that name a platform's crate, or drive a real device or
+# Simulator, need that platform built in.
+[[test]]
+name = "devices"
+required-features = ["android"]
+
+[[test]]
+name = "real_apps"
+required-features = ["android", "simulator"]
+
+[[test]]
+name = "ios_device"
+required-features = ["ios"]
 
 [dev-dependencies]
 criterion = { version = "0.8.2", default-features = false }

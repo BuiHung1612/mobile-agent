@@ -21,6 +21,10 @@ pub mod code {
     pub const UNKNOWN_ACTION: &str = "unknown_action";
     /// No target is connected.
     pub const NO_TARGET: &str = "no_target";
+    /// The command asks for a platform whose driver this daemon was built
+    /// without (a cargo feature of `mobipilot-daemon`), and no target of it
+    /// is served otherwise; the message says how to rebuild.
+    pub const PLATFORM_NOT_BUILT: &str = "platform_not_built";
     /// Several targets are connected and none was chosen.
     pub const AMBIGUOUS_TARGET: &str = "ambiguous_target";
     /// No connected target has the id or name `--device` gave.

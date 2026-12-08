@@ -110,6 +110,54 @@ idle timeout, or when a daemon of the same build already serves the socket;
 it exits 1 when it cannot start, printing why on stderr (the CLI appends
 that to `daemon.log` and reports its end).
 
+## Features
+
+One cargo feature per platform, all on by default, so that a developer
+working on one platform builds only that platform and a plain `cargo build`,
+`cargo test`, `just` recipe or release has all three:
+
+| Feature | Builds | Crates it brings in |
+|---|---|---|
+| `android` | the Android driver and, in `build.rs`, the embedded agent jar | `mobipilot-android` (its `build.rs` compiles the emulator's gRPC proto) |
+| `simulator` | the iOS Simulator driver | `mobipilot-simulator` (its `build.rs` builds the in-guest reader with a nested cargo, on macOS) |
+| `ios` | the physical iPhone driver, and the runner whose name fake iPhones report | `mobipilot-ios` (which uses `mobipilot-simulator` without its reader or libjpeg-turbo) and `mobipilot-ios-runner` |
+
+```sh
+cargo check -p mobipilot-daemon --no-default-features --features android
+cargo build -p mobipilot-daemon --no-default-features --features simulator,ios
+```
+
+Unique crates in the dependency tree (`cargo tree -p mobipilot-daemon
+--no-default-features --features <list> --prefix none -e normal,build | sort
+-u | wc -l`): none 30, `android` 135, `simulator` 67, `ios` 181,
+`android,simulator` 166, `ios,simulator` 188, `android,ios` 252, all three
+(the default) 258.
+
+A daemon built without a platform has no module for its driver, and says so
+instead of leaving it out silently:
+
+- `--drivers` or `MOBIPILOT_DRIVERS` naming its driver (`android`, `ios` or
+  `simulator`) is a start-up error that says the driver is not built in and
+  names the feature to rebuild with; the defaults list only the drivers that
+  are built.
+- A command with `--platform android`, or `--platform ios` when neither `ios`
+  nor `simulator` is built, that no fake target answers fails with
+  `platform_not_built`, with the same message.
+- `doctor` lists the missing drivers in `notBuiltIn`, and the CLI's `doctor`
+  names them in its `drivers` line and skips their checks as `not built in`.
+  `devices` warns `not built in: <drivers>`.
+- Fake targets are part of the library and work in every build, but fake
+  iPhones (`ios-device`) need `ios` and are refused without it. A fake
+  Simulator types no keys without `simulator`, since that rule is the
+  Simulator driver's.
+
+The test suite is written for the default features. Without a platform the
+integration tests that name its crate (`devices`, `real_apps`, `ios_device`)
+are skipped through `required-features`. The unit tests that drive fake
+iPhones or Simulators fail without `ios` and `simulator` (19 of 206 with no
+feature), so a build with fewer features is checked, not tested: `just platforms` runs `cargo check --all-targets` for
+the daemon with no features, each feature and each pair.
+
 ## Socket directory
 
 | File | Content |
@@ -1495,6 +1543,7 @@ source and reports the agent's paths, as a real emulator does.
 | `invalid_argument` | a parameter is missing, of the wrong type or out of range, as a click's point off the screen, whose message gives the screen's size in points and says that a screenshot's pixels are scaled |
 | `unknown_action` | the daemon has no such action |
 | `no_target` | no target (of the platform) is connected |
+| `platform_not_built` | `--platform` names a platform whose driver this daemon was built without (see Features) and no target answers; the message names the cargo feature |
 | `ambiguous_target` | several targets and no choice; `data.candidates` |
 | `target_not_found` | `device` names no connected target; `data.candidates` |
 | `target_claimed` | another session holds the target; `data.holder` |
