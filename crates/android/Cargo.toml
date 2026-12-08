@@ -34,7 +34,7 @@ tonic-prost-build = "0.14.6"
 [dev-dependencies]
 criterion = { version = "0.8.2", default-features = false }
 miniz_oxide = "0.9.1"
-tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "net", "time"] }
+tokio = { version = "1.53.1", features = ["macros", "net"] }
 
 # The microbenchmarks of the emulator frame hash (benches/frames.rs), run by mobipilot-bench micro; criterion's own harness is off.
 [[bench]]
