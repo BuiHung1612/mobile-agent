@@ -103,7 +103,10 @@ fn replaying_a_recording_while_recording_keeps_the_secret_out_of_the_new_file() 
         )
         .ok();
     let (text, _) = read(&again);
-    assert!(!text.contains("hunter2"), "the secret reached the file: {text}");
+    assert!(
+        !text.contains("hunter2"),
+        "the secret reached the file: {text}"
+    );
 }
 
 #[test]
@@ -129,7 +132,10 @@ fn replaying_into_a_plainly_named_field_while_recording_keeps_the_secret_out() {
     )
     .ok();
     let (text, _) = read(&again);
-    assert!(!text.contains("zq8817"), "the secret reached the file: {text}");
+    assert!(
+        !text.contains("zq8817"),
+        "the secret reached the file: {text}"
+    );
 }
 
 #[test]

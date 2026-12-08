@@ -29,11 +29,11 @@
 
 use std::time::{Duration, Instant};
 
+use mirror::Pattern;
 use mirror::{
     Condition, Element, MirrorError, Rect, Ref, Role, Selector, Snapshot, SnapshotOptions,
     SnapshotSummary, Target, WaitOutcome,
 };
-use mirror::Pattern;
 use serde_json::{Value, json};
 
 use crate::wire::code::{self, AMBIGUOUS_MATCH, ELEMENT_CHANGED, ELEMENT_NOT_FOUND};
@@ -1294,7 +1294,10 @@ mod tests {
         let Aim::Select(selector) = Aim::parse("text~=Wi-Fi|Control Center").unwrap() else {
             panic!("not a selector");
         };
-        assert_eq!(selector.pattern, Some(Pattern::new("Wi-Fi|Control Center").unwrap()));
+        assert_eq!(
+            selector.pattern,
+            Some(Pattern::new("Wi-Fi|Control Center").unwrap())
+        );
         assert_eq!(selector.text, None);
         let Aim::Select(narrowed) = Aim::parse("role=button text~=^Al+ow$").unwrap() else {
             panic!("not a selector");
@@ -1358,7 +1361,14 @@ mod tests {
             })
         );
         for bad in [
-            "@x1", "ref=", "#", "role=nothing", "  ", "text==", "text~=(", "role=button text~=[",
+            "@x1",
+            "ref=",
+            "#",
+            "role=nothing",
+            "  ",
+            "text==",
+            "text~=(",
+            "role=button text~=[",
         ] {
             assert_eq!(
                 Aim::parse(bad).unwrap_err().code,

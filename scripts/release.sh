@@ -98,7 +98,7 @@ case "$tag" in *-*) echo "$tag is a prerelease; the tap's main is not updated" >
 if [ -z "$dry" ]; then
   sum=$(cut -d' ' -f1 "dist/$name.tar.gz.sha256")
   tap=$(mktemp -d)
-  if git clone -q --depth 1 git@github.com:BuiHung1612/homebrew-tap.git "$tap"; then
+  if gh repo clone BuiHung1612/homebrew-tap "$tap" -- -q --depth 1; then
     sed -i '' \
       -e "s#^  url .*#  url \"https://github.com/$repo/releases/download/$tag/$name.tar.gz\"#" \
       -e "s#^  version .*#  version \"${tag#v}\"#" \

@@ -131,7 +131,12 @@ fn noting_input(
 ) -> Outcome {
     let before = target.mirror.timestamps().last_action;
     if input.is_some() {
-        let texts = target.mirror.screen_texts().into_iter().map(|t| t.name).collect();
+        let texts = target
+            .mirror
+            .screen_texts()
+            .into_iter()
+            .map(|t| t.name)
+            .collect();
         target.session(&call.session).before_action = Some(texts);
     }
     let outcome = command(target, call);
@@ -528,7 +533,11 @@ fn not_built_warning(platform: Option<Platform>) -> Option<String> {
             "not built in: {}; this daemon was built without {}, so it lists no targets of {}; \
              rebuild mobipilot-daemon with `--features` naming each",
             absent.join(", "),
-            if absent.len() == 1 { "that platform" } else { "those platforms" },
+            if absent.len() == 1 {
+                "that platform"
+            } else {
+                "those platforms"
+            },
             if absent.len() == 1 { "it" } else { "them" },
         )
     })

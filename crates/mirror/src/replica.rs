@@ -489,7 +489,8 @@ impl Replica {
                 .iter()
                 .flat_map(|window| &window.nodes)
                 .any(|node| {
-                    node.flags.contains(NodeFlags::VISIBLE) && (says(&node.text) || says(&node.desc))
+                    node.flags.contains(NodeFlags::VISIBLE)
+                        && (says(&node.text) || says(&node.desc))
                 })
     }
 

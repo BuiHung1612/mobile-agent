@@ -358,7 +358,9 @@ fn watch(
         (frame, tree)
     };
     let response = match wait_response {
-        Some(bound) if problem.is_none() => Some(await_response(target, start, bound, &mut problem)),
+        Some(bound) if problem.is_none() => {
+            Some(await_response(target, start, bound, &mut problem))
+        }
         _ => None,
     };
     let (frame, tree) = if response.is_some() {
@@ -4017,7 +4019,10 @@ mod tests {
         let (data, _) = click_fixture(800, "");
         assert_eq!(data["late"], true, "{data}");
         for span in ["frameChangeMs", "treeDeltaMs"] {
-            assert!(data[span].as_f64().is_some_and(|ms| ms >= 800.0), "{span}: {data}");
+            assert!(
+                data[span].as_f64().is_some_and(|ms| ms >= 800.0),
+                "{span}: {data}"
+            );
         }
         // A change within the first window is not late, and costs no more
         // than it took to arrive.
@@ -4034,10 +4039,16 @@ mod tests {
         let started = Instant::now();
         let data = click_at(&mut target, 200.0, 84.0).unwrap().data;
         let cost = started.elapsed();
-        assert!(data.get("treeDeltaMs").is_none() && data.get("late").is_none(), "{data}");
+        assert!(
+            data.get("treeDeltaMs").is_none() && data.get("late").is_none(),
+            "{data}"
+        );
         let first = DEFAULT_QUIET_WINDOW + SIMULATOR_FIRST_CHANGE;
         assert!(cost >= first + LATE_CHANGE, "{cost:?}: {data}");
-        assert!(cost < first + LATE_CHANGE + Duration::from_millis(400), "{cost:?}: {data}");
+        assert!(
+            cost < first + LATE_CHANGE + Duration::from_millis(400),
+            "{cost:?}: {data}"
+        );
     }
 
     /// `waitResponse` keeps waiting past the watch for a change that comes
@@ -4064,7 +4075,11 @@ mod tests {
             warning.contains("no response within 800 ms: the screen did not change"),
             "{warning}"
         );
-        assert!(success.data["watchedMs"].as_f64().unwrap() < 1100.0, "{}", success.data);
+        assert!(
+            success.data["watchedMs"].as_f64().unwrap() < 1100.0,
+            "{}",
+            success.data
+        );
     }
 
     /// Task 8.11: after a fresh input-transport activation a tap's effects
@@ -6888,10 +6903,18 @@ mod tests {
             *armed.lock().unwrap() = Some(code);
             let failure = click_at(&mut target, 200.0, 84.0).expect_err("the send fails");
             assert_eq!(failure.code, code);
-            assert_eq!(failure.data.as_ref().unwrap()["dispatched"], "unknown", "{code}");
+            assert_eq!(
+                failure.data.as_ref().unwrap()["dispatched"],
+                "unknown",
+                "{code}"
+            );
         }
         let failure = click_on(&mut target, "#no-such-element").expect_err("no such element");
-        assert_eq!(failure.data.as_ref().unwrap()["dispatched"], "no", "{failure:?}");
+        assert_eq!(
+            failure.data.as_ref().unwrap()["dispatched"],
+            "no",
+            "{failure:?}"
+        );
     }
 
     /// A4: the same click twice with the screen unchanged warns; a click
@@ -6902,14 +6925,22 @@ mod tests {
         let quiet = |target: &mut Attached| click_at(target, 200.0, 84.0).unwrap().warning;
         assert!(quiet(&mut target).is_none(), "the first click");
         let second = quiet(&mut target).expect("the second, unchanged");
-        assert!(second.contains("no progress: click on 200 84 twice"), "{second}");
+        assert!(
+            second.contains("no progress: click on 200 84 twice"),
+            "{second}"
+        );
         let scroll = json!({"action": "scroll", "direction": "down"}).to_string();
         let _ = super::super::run_on(&mut target, "default", &request(&scroll));
         assert!(quiet(&mut target).is_none(), "another input reset it");
         click_on(&mut target, "#login-username").unwrap();
         assert!(quiet(&mut target).is_none(), "a different target");
         // An element whose click leaves the tree alone: the same ref twice.
-        assert!(click_on(&mut target, "#login-title").unwrap().warning.is_none());
+        assert!(
+            click_on(&mut target, "#login-title")
+                .unwrap()
+                .warning
+                .is_none()
+        );
         let again = click_on(&mut target, "#login-title").unwrap().warning;
         assert!(again.expect("the same ref twice").contains("no progress"));
     }
@@ -6931,7 +6962,10 @@ mod tests {
             r#"{"action": "close"}"#.to_owned(),
         ];
         for line in resets {
-            assert!(quiet(&mut target).is_some(), "the second, unchanged: {line}");
+            assert!(
+                quiet(&mut target).is_some(),
+                "the second, unchanged: {line}"
+            );
             super::super::run_on(&mut target, "default", &request(&line)).unwrap();
             assert!(quiet(&mut target).is_none(), "reset by {line}");
         }
@@ -8108,11 +8142,20 @@ mod tests {
             let clicked = click_on(&mut target, &row);
             if moves_on {
                 let failure = clicked.expect_err("the glide outlasts the wait");
-                assert_eq!(failure.code, "target_still_moving", "{platform}: {failure:?}");
+                assert_eq!(
+                    failure.code, "target_still_moving",
+                    "{platform}: {failure:?}"
+                );
                 assert!(taps(&sent).is_empty(), "{platform}: nothing was tapped");
             } else {
                 clicked.unwrap();
-                let opened = query(&mut target, "wait", "visible", &format!("#detail-{n}"), 1000);
+                let opened = query(
+                    &mut target,
+                    "wait",
+                    "visible",
+                    &format!("#detail-{n}"),
+                    1000,
+                );
                 assert!(opened.is_ok(), "{platform}: row {n} opened: {opened:?}");
             }
         }

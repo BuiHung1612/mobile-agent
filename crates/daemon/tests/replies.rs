@@ -49,8 +49,7 @@ fn every_action_s_reply_on_a_fake_target_parses_into_its_reply_type() {
     success!(ask(json!({"action": "doctor"})), reply::Doctor);
     let capabilities = success!(ask(json!({"action": "capabilities"})), reply::Capabilities);
     assert_eq!(
-        capabilities["data"]["targets"][0]["capabilities"]["frames"]["supported"],
-        "unknown",
+        capabilities["data"]["targets"][0]["capabilities"]["frames"]["supported"], "unknown",
         "an unattached target's frames are unknown: {capabilities}"
     );
     success!(

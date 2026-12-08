@@ -221,7 +221,12 @@ fn once(warned: &mut Option<String>, warning: Option<String>) -> Option<String> 
 pub(super) fn remember(target: &mut Attached, session: &str, snapshot: Snapshot) {
     let frames = target.mirror.timestamps().last_frame_change;
     let texts = if snapshot.options.interactive {
-        target.mirror.screen_texts().into_iter().map(|t| t.name).collect()
+        target
+            .mirror
+            .screen_texts()
+            .into_iter()
+            .map(|t| t.name)
+            .collect()
     } else {
         Vec::new()
     };
@@ -250,7 +255,10 @@ pub(super) fn diff_snapshot(
     let new_text = if baseline.is_some() && options.interactive {
         let now = target.mirror.screen_texts();
         let entry = target.session(session);
-        let before = entry.before_action.take().unwrap_or_else(|| entry.texts.clone());
+        let before = entry
+            .before_action
+            .take()
+            .unwrap_or_else(|| entry.texts.clone());
         mirror::new_text(&before, &now)
     } else {
         Vec::new()

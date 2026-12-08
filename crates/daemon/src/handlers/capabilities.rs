@@ -46,13 +46,17 @@ pub(super) fn of_class(
         None => cap(
             "unknown",
             None,
-            Some("the frame source is chosen when the target attaches; any command with --device attaches it, then status names it"),
+            Some(
+                "the frame source is chosen when the target attaches; any command with --device attaches it, then status names it",
+            ),
         ),
     };
     let permission = if simulator {
         yes(
             Some("xcrun simctl privacy"),
-            Some("needs --device with the exact Simulator UDID and an app bundle id; the CLI runs it on a macOS host; which services work depends on the host's simctl (camera and notifications may be refused)"),
+            Some(
+                "needs --device with the exact Simulator UDID and an app bundle id; the CLI runs it on a macOS host; which services work depends on the host's simctl (camera and notifications may be refused)",
+            ),
         )
     } else {
         cap(
@@ -66,7 +70,9 @@ pub(super) fn of_class(
     let alert = cap(
         "unknown",
         None,
-        Some("needs a system dialog in the tree (refused with no_system_alert otherwise); not verified per target"),
+        Some(
+            "needs a system dialog in the tree (refused with no_system_alert otherwise); not verified per target",
+        ),
     );
     let keyboard_hide = if class == TargetClass::AndroidEmulator {
         yes(Some("Back"), Some(HIDE_NOTE))
@@ -78,7 +84,9 @@ pub(super) fn of_class(
     let text_entry = if simulator {
         yes(
             Some("paste"),
-            Some("replaces the pasteboard and can show iOS's paste banner; a text of at most 32 US-keyboard characters is typed as keys"),
+            Some(
+                "replaces the pasteboard and can show iOS's paste banner; a text of at most 32 US-keyboard characters is typed as keys",
+            ),
         )
     } else if android {
         yes(
@@ -89,7 +97,9 @@ pub(super) fn of_class(
         cap(
             "unknown",
             None,
-            Some("an iPhone may paste long or non-ASCII text through the clipboard; the method is not settled per device, a reply's `method` says"),
+            Some(
+                "an iPhone may paste long or non-ASCII text through the clipboard; the method is not settled per device, a reply's `method` says",
+            ),
         )
     };
     json!({
@@ -117,7 +127,12 @@ pub(super) fn capabilities(daemon: &Daemon, request: &Request) -> Outcome {
             .targets(false)
             .into_iter()
             .filter(|t| selection.platform.is_none_or(|p| t.platform == p))
-            .filter(|t| selection.device.as_deref().is_none_or(|d| t.id == d || t.name == d))
+            .filter(|t| {
+                selection
+                    .device
+                    .as_deref()
+                    .is_none_or(|d| t.id == d || t.name == d)
+            })
             .collect();
         let rows: Vec<_> = listed
             .into_iter()

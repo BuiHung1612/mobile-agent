@@ -135,7 +135,10 @@ fn scope_lists_only_the_subtree_with_depths_from_it_and_keeps_refs() {
             .map(|l| l[l.find("ref=").unwrap()..].to_owned())
     };
     assert_eq!(row(&scoped), row(&full), "refs stay the same");
-    assert!(!scoped.contains("12:30"), "the status bar is outside: {scoped}");
+    assert!(
+        !scoped.contains("12:30"),
+        "the status bar is outside: {scoped}"
+    );
     env.cli(&["snapshot", "--scope", "#nothing-here"]).failed();
 }
 

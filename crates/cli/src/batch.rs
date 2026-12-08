@@ -143,9 +143,12 @@ struct Entry {
     problem: Option<String>,
 }
 
+/// The `(name, value)` pairs a replay may fill in.
+type Secrets = Vec<(String, String)>;
+
 /// The entries to run: the arguments' commands split into words, else a
 /// JSON array of argv arrays read from standard input.
-fn entries(args: &BatchArgs) -> Result<(Vec<Entry>, Vec<(String, String)>), Failure> {
+fn entries(args: &BatchArgs) -> Result<(Vec<Entry>, Secrets), Failure> {
     if !args.commands.is_empty() {
         return Ok((
             args.commands

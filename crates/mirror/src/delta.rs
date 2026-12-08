@@ -227,8 +227,21 @@ pub const NEW_TEXT_CHARS: usize = 80;
 
 /// Words that make a text look like a message to the agent.
 const MESSAGE_WORDS: [&str; 15] = [
-    "invalid", "error", "failed", "incorrect", "required", "wrong", "try again", "not found",
-    "unable", "expired", "denied", "success", "saved", "cannot", "couldn't",
+    "invalid",
+    "error",
+    "failed",
+    "incorrect",
+    "required",
+    "wrong",
+    "try again",
+    "not found",
+    "unable",
+    "expired",
+    "denied",
+    "success",
+    "saved",
+    "cannot",
+    "couldn't",
 ];
 
 /// The texts of `now` that `before` did not show, as an error or a toast
@@ -242,7 +255,11 @@ pub fn new_text(before: &[String], now: &[ScreenText]) -> Vec<String> {
         .iter()
         .filter(|t| !before.contains(&t.name) && !noisy(&t.name))
         .collect();
-    fresh.sort_by(|a, b| (a.top, a.left).partial_cmp(&(b.top, b.left)).unwrap_or(std::cmp::Ordering::Equal));
+    fresh.sort_by(|a, b| {
+        (a.top, a.left)
+            .partial_cmp(&(b.top, b.left))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     let mut all: Vec<String> = Vec::new();
     for t in fresh {
         let name = t.name.trim();
@@ -266,7 +283,10 @@ pub fn new_text(before: &[String], now: &[ScreenText]) -> Vec<String> {
     };
     let mut keep: Vec<usize> = (0..all.len()).filter(|&i| message(&all[i])).collect();
     keep.truncate(NEW_TEXT_MAX);
-    let rest: Vec<usize> = (0..all.len()).filter(|i| !keep.contains(i)).take(NEW_TEXT_MAX - keep.len()).collect();
+    let rest: Vec<usize> = (0..all.len())
+        .filter(|i| !keep.contains(i))
+        .take(NEW_TEXT_MAX - keep.len())
+        .collect();
     keep.extend(rest);
     keep.sort_unstable();
     let mut out: Vec<String> = keep.into_iter().map(|i| all[i].clone()).collect();
@@ -421,7 +441,12 @@ mod tests {
         let got = new_text(&[], &now);
         assert_eq!(
             got,
-            ["Welcome Back!", "Sign in to your account", "Invalid email or password", "(+2 more)"]
+            [
+                "Welcome Back!",
+                "Sign in to your account",
+                "Invalid email or password",
+                "(+2 more)"
+            ]
         );
     }
 }

@@ -485,7 +485,10 @@ fn devices_and_status_answer_with_the_lines_the_cli_prints() {
     let status = ok(&client.call("status", json!({})));
     assert!(status.starts_with("daemon: running, pid "), "{status}");
     let capabilities = ok(&client.call("capabilities", json!({})));
-    assert!(capabilities.starts_with("emulator-5554 (android, android-emulator, "), "{capabilities}");
+    assert!(
+        capabilities.starts_with("emulator-5554 (android, android-emulator, "),
+        "{capabilities}"
+    );
     assert!(capabilities.contains("  permission: no"), "{capabilities}");
     client.close();
 }

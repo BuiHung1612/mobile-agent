@@ -572,7 +572,13 @@ fn new_text(data: &Value, out: &mut String) {
             t.iter()
                 .filter_map(Value::as_str)
                 // `(+2 more)` counts the texts left out; it is not a text.
-                .map(|t| if t.starts_with("(+") && t.ends_with(" more)") { t.to_owned() } else { format!("{t:?}") })
+                .map(|t| {
+                    if t.starts_with("(+") && t.ends_with(" more)") {
+                        t.to_owned()
+                    } else {
+                        format!("{t:?}")
+                    }
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -708,11 +714,21 @@ fn capabilities(data: &Value, out: &mut String) {
             str_of(t, "id"),
             str_of(t, "platform"),
             str_of(t, "class"),
-            if t["attached"] == Value::Bool(true) { "attached" } else { "not attached" }
+            if t["attached"] == Value::Bool(true) {
+                "attached"
+            } else {
+                "not attached"
+            }
         );
         for (name, c) in t["capabilities"].as_object().into_iter().flatten() {
-            let via = c["via"].as_str().map(|v| format!(" ({v})")).unwrap_or_default();
-            let note = c["note"].as_str().map(|n| format!(" - {n}")).unwrap_or_default();
+            let via = c["via"]
+                .as_str()
+                .map(|v| format!(" ({v})"))
+                .unwrap_or_default();
+            let note = c["note"]
+                .as_str()
+                .map(|n| format!(" - {n}"))
+                .unwrap_or_default();
             let _ = writeln!(out, "  {name}: {}{via}{note}", str_of(c, "supported"));
         }
     }

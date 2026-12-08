@@ -1143,19 +1143,15 @@ fn ios_with(children: Value) -> Screen {
 /// same role and name still hides its twin, so a listing names it once.)
 #[test]
 fn a_label_with_the_controls_own_name_inside_it_does_not_cover_it() {
-    for label in [
-        json!({"class": "XCUIElementTypeStaticText", "id": "label", "desc": "Next", "bounds": [150, 760, 250, 790]}),
-    ] {
-        let screen = ios_with(json!([
-            {"class": "XCUIElementTypeButton", "id": "next", "desc": "Next", "bounds": [20, 750, 382, 800]},
-            label
-        ]));
-        let mut mirror = mirror_showing(&screen);
-        let next = element(&mut mirror, "next");
-        assert_eq!(mirror.covered_by(next), None);
-        let seen = mirror.visibility(next).expect("the control");
-        assert_eq!(seen.fraction, 1.0, "{seen:?}");
-    }
+    let screen = ios_with(json!([
+        {"class": "XCUIElementTypeButton", "id": "next", "desc": "Next", "bounds": [20, 750, 382, 800]},
+        {"class": "XCUIElementTypeStaticText", "id": "label", "desc": "Next", "bounds": [150, 760, 250, 790]}
+    ]));
+    let mut mirror = mirror_showing(&screen);
+    let next = element(&mut mirror, "next");
+    assert_eq!(mirror.covered_by(next), None);
+    let seen = mirror.visibility(next).expect("the control");
+    assert_eq!(seen.fraction, 1.0, "{seen:?}");
 }
 
 /// A banner of another text over the control still covers it, and so does a
