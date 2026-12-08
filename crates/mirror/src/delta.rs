@@ -225,17 +225,25 @@ pub struct ScreenText {
 pub const NEW_TEXT_MAX: usize = 3;
 pub const NEW_TEXT_CHARS: usize = 80;
 
+/// Words that make a text look like a message to the agent.
+const MESSAGE_WORDS: [&str; 15] = [
+    "invalid", "error", "failed", "incorrect", "required", "wrong", "try again", "not found",
+    "unable", "expired", "denied", "success", "saved", "cannot", "couldn't",
+];
+
 /// The texts of `now` that `before` did not show, as an error or a toast
-/// appears: in screen order, without repeats, at most [`NEW_TEXT_MAX`] cut
-/// to [`NEW_TEXT_CHARS`], and without clocks, counters and other texts with
-/// no letter in them.
+/// appears: without repeats, each cut to [`NEW_TEXT_CHARS`], without clocks,
+/// counters and other texts with no letter in them. More than
+/// [`NEW_TEXT_MAX`] keep the ones that read as a message (an error, a
+/// status) first, then the topmost, in screen order, and a last entry
+/// `(+N more)` counts the dropped.
 pub fn new_text(before: &[String], now: &[ScreenText]) -> Vec<String> {
     let mut fresh: Vec<&ScreenText> = now
         .iter()
         .filter(|t| !before.contains(&t.name) && !noisy(&t.name))
         .collect();
     fresh.sort_by(|a, b| (a.top, a.left).partial_cmp(&(b.top, b.left)).unwrap_or(std::cmp::Ordering::Equal));
-    let mut out: Vec<String> = Vec::new();
+    let mut all: Vec<String> = Vec::new();
     for t in fresh {
         let name = t.name.trim();
         let name = if name.chars().count() > NEW_TEXT_CHARS {
@@ -244,13 +252,25 @@ pub fn new_text(before: &[String], now: &[ScreenText]) -> Vec<String> {
         } else {
             name.to_owned()
         };
-        if !out.contains(&name) {
-            out.push(name);
-        }
-        if out.len() == NEW_TEXT_MAX {
-            break;
+        if !all.contains(&name) {
+            all.push(name);
         }
     }
+    let dropped = all.len().saturating_sub(NEW_TEXT_MAX);
+    if dropped == 0 {
+        return all;
+    }
+    let message = |t: &str| {
+        let t = t.to_lowercase();
+        MESSAGE_WORDS.iter().any(|w| t.contains(w))
+    };
+    let mut keep: Vec<usize> = (0..all.len()).filter(|&i| message(&all[i])).collect();
+    keep.truncate(NEW_TEXT_MAX);
+    let rest: Vec<usize> = (0..all.len()).filter(|i| !keep.contains(i)).take(NEW_TEXT_MAX - keep.len()).collect();
+    keep.extend(rest);
+    keep.sort_unstable();
+    let mut out: Vec<String> = keep.into_iter().map(|i| all[i].clone()).collect();
+    out.push(format!("(+{dropped} more)"));
     out
 }
 
@@ -381,10 +401,27 @@ mod tests {
             text("fourth", 40.0),
         ];
         let got = new_text(&before, &now);
-        assert_eq!(got.len(), NEW_TEXT_MAX);
+        assert_eq!(got.len(), NEW_TEXT_MAX + 1);
         assert_eq!(&got[..2], ["first", "second"]);
         assert_eq!(got[2].chars().count(), NEW_TEXT_CHARS);
         assert!(got[2].ends_with('…'));
+        assert_eq!(got[3], "(+1 more)");
         assert!(new_text(&["a".to_owned()], &[text("a", 0.0)]).is_empty());
+    }
+
+    #[test]
+    fn a_message_outranks_screen_position_and_the_dropped_are_counted() {
+        let now = [
+            text("Welcome Back!", 1.0),
+            text("Sign in to your account", 2.0),
+            text("Email", 3.0),
+            text("Password", 4.0),
+            text("Invalid email or password", 50.0),
+        ];
+        let got = new_text(&[], &now);
+        assert_eq!(
+            got,
+            ["Welcome Back!", "Sign in to your account", "Invalid email or password", "(+2 more)"]
+        );
     }
 }

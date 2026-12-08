@@ -129,6 +129,10 @@ fn noting_input(
     command: impl FnOnce(&mut Attached, &Call) -> Outcome,
 ) -> Outcome {
     let before = target.mirror.timestamps().last_action;
+    if input.is_some() {
+        let texts = target.mirror.screen_texts().into_iter().map(|t| t.name).collect();
+        target.session(&call.session).before_action = Some(texts);
+    }
     let outcome = command(target, call);
     let last = target.mirror.timestamps().last_action;
     let went_in = last != before;

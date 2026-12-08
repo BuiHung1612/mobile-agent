@@ -568,7 +568,13 @@ fn snapshot(data: &Value, out: &mut String) {
 fn new_text(data: &Value, out: &mut String) {
     let texts: Vec<String> = data["newText"]
         .as_array()
-        .map(|t| t.iter().filter_map(Value::as_str).map(|t| format!("{t:?}")).collect())
+        .map(|t| {
+            t.iter()
+                .filter_map(Value::as_str)
+                // `(+2 more)` counts the texts left out; it is not a text.
+                .map(|t| if t.starts_with("(+") && t.ends_with(" more)") { t.to_owned() } else { format!("{t:?}") })
+                .collect()
+        })
         .unwrap_or_default();
     if !texts.is_empty() {
         let _ = writeln!(out, "new text: {}", texts.join("; "));

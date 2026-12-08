@@ -186,7 +186,16 @@ fn delta_of(
     full: bool,
 ) -> Result<(Snapshot, Value), Failure> {
     let full = full || target.delta_session.as_deref() != Some(session);
-    let (snapshot, delta) = target.mirror.snapshot_with_delta(options, full)?;
+    let before = target.session(session).before_action.take();
+    let (mut snapshot, delta) = target.mirror.snapshot_with_delta(options, full)?;
+    // New relative to the screen before the session's last input.
+    // Also on a whole listing (the session's first delta): the texts still
+    // compare with the screen before the input.
+    if let Some(before) = before
+        && options.interactive
+    {
+        snapshot.new_text = mirror::new_text(&before, &target.mirror.screen_texts());
+    }
     target.delta_session = Some(session.to_owned());
     let delta = serde_json::from_str(&delta.to_json())
         .map_err(|e| Failure::internal(format!("the delta snapshot is not JSON: {e}")))?;
@@ -218,6 +227,7 @@ pub(super) fn remember(target: &mut Attached, session: &str, snapshot: Snapshot)
     };
     let entry = target.session(session);
     entry.texts = texts;
+    entry.before_action = None;
     entry.seen.extend(snapshot.refs());
     entry.frames = frames;
     entry.last = Some(snapshot);
@@ -239,7 +249,9 @@ pub(super) fn diff_snapshot(
     // Plain texts that were not there: an error or a toast has no ref.
     let new_text = if baseline.is_some() && options.interactive {
         let now = target.mirror.screen_texts();
-        mirror::new_text(&target.session(session).texts, &now)
+        let entry = target.session(session);
+        let before = entry.before_action.take().unwrap_or_else(|| entry.texts.clone());
+        mirror::new_text(&before, &now)
     } else {
         Vec::new()
     };

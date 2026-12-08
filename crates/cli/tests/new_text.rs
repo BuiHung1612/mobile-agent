@@ -49,3 +49,27 @@ fn the_json_reply_carries_new_text_under_after() {
         "{reply}"
     );
 }
+
+#[test]
+fn a_batch_names_what_its_last_step_brought_not_the_screen_it_opened() {
+    let env = TestEnv::start("android");
+    env.cli(&["snapshot", "-i"]).ok();
+    let run = env
+        .cli_env(
+            &[
+                "batch",
+                "click #launcher-fixture",
+                "fill #login-username alice",
+                "fill #login-password wrong",
+                "click #login-submit",
+            ],
+            &[("MOBIPILOT_NO_DELTA", "0")],
+        )
+        .ok();
+    assert_eq!(run.stdout.matches("new text").count(), 1, "{}", run.stdout);
+    assert!(
+        run.stdout.contains("new text: \"Invalid credentials\"\n"),
+        "{}",
+        run.stdout
+    );
+}

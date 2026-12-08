@@ -383,7 +383,10 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
                         &action,
                         reply,
                         &entry_settings,
-                        Some(index) == last,
+                        // A step that waited for a response shows its own
+                        // delta, so its `new text` is its own.
+                        Some(index) == last
+                            || matches!(&command, Command::Click(a) if a.wait_response.is_some()),
                     );
                     crate::record::step(&command, probe, &mut reply, &entry_settings, cwd);
                     (action, reply)

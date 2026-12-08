@@ -151,6 +151,11 @@ pub(crate) struct SessionOnTarget {
     /// The plain texts that interactive snapshot showed, the baseline of
     /// `new text` in `diff snapshot`.
     pub texts: Vec<String>,
+    /// The plain texts the screen showed right before the session's last
+    /// input, the baseline of `new text` in the next interactive delta,
+    /// which takes it: what that input brought, not what the batch it is in
+    /// brought.
+    pub before_action: Option<Vec<String>>,
     /// The warning that snapshot carried, which the next one does not repeat
     /// when it is a sibling collision it carries again.
     pub warned: Option<String>,
