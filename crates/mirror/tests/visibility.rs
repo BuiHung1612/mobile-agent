@@ -1137,15 +1137,14 @@ fn ios_with(children: Value) -> Screen {
     }))
 }
 
-/// A label with the control's own text, listed after the control inside its
-/// bounds, or a second control of that name drawn on the first, is the
-/// control's own drawing, as UIKit, SwiftUI and React Native give a button,
-/// and covers nothing.
+/// A label of another role with the control's own text, listed after the
+/// control inside its bounds, is the control's own drawing, as UIKit, SwiftUI
+/// and React Native give a button, and covers nothing. (A second node of the
+/// same role and name still hides its twin, so a listing names it once.)
 #[test]
 fn a_label_with_the_controls_own_name_inside_it_does_not_cover_it() {
     for label in [
         json!({"class": "XCUIElementTypeStaticText", "id": "label", "desc": "Next", "bounds": [150, 760, 250, 790]}),
-        json!({"class": "XCUIElementTypeButton", "id": "twin", "desc": "Next", "bounds": [20, 750, 382, 800]}),
     ] {
         let screen = ios_with(json!([
             {"class": "XCUIElementTypeButton", "id": "next", "desc": "Next", "bounds": [20, 750, 382, 800]},

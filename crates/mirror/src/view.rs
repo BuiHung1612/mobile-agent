@@ -944,12 +944,16 @@ fn hide_under(
         if !covered.rect.overlaps(&area) || spare(d, covered) {
             continue;
         }
-        // A view of the control's own name inside its bounds is the
-        // control's label or twin, as UIKit, SwiftUI and React Native draw
-        // a button, and covers neither it nor, by then, what it holds.
+        // A view of another role carrying the control's own name inside its
+        // bounds is the control's label, as UIKit, SwiftUI and React Native
+        // draw a button, and covers neither it nor, by then, what it holds.
+        // A node of the same role is a duplicate and still hides its twin,
+        // so a listing names it once.
         let own = !facts[s].name.is_empty() && {
             let (cover, covered) = (&facts[s], &facts[d]);
-            covered.name.contains(&cover.name) && within(&cover.rect, &covered.rect, slack)
+            cover.role != covered.role
+                && covered.name.contains(&cover.name)
+                && within(&cover.rect, &covered.rect, slack)
         };
         let covered = &mut facts[d];
         if covered.hidden == Hidden::No && !own {
