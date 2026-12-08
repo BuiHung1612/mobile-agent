@@ -24,6 +24,12 @@ unsafe_op_in_unsafe_fn = "deny"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -2 }
 correctness = { level = "deny", priority = -1 }
+# Debug builds keep the line tables a backtrace needs and drop the variable
+# debug information nothing here reads: smaller test binaries, faster links
+# and a much smaller `target/`.
+[profile.dev]
+debug = "line-tables-only"
+
 # The Simulator driver downscales, hashes and encodes every frame on the CPU.
 # Unoptimized, a 460x1000 frame took about 230 ms instead of 3, so debug
 # builds, `cargo test` included, would stream at 4 fps using a whole core. The
