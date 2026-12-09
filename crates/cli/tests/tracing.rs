@@ -71,3 +71,23 @@ fn tracing_appends_outcomes_but_never_input_values_or_screen_contents() {
             .all(|r| r["elapsed_ms"].as_f64().is_some_and(|ms| ms >= 0.0))
     );
 }
+
+#[test]
+fn a_trace_record_carries_the_label_and_the_cli_wall_time() {
+    let env = TestEnv::start("android");
+    let path = env.path().join("label.jsonl");
+    env.cli(&[
+        "--trace",
+        path.to_str().unwrap(),
+        "--trace-label",
+        "step-1.status",
+        "status",
+    ])
+    .ok();
+    let text = std::fs::read_to_string(path).unwrap();
+    let record: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+    assert_eq!(record["label"], "step-1.status");
+    assert!(record["process_ms"].as_f64().unwrap() >= record["elapsed_ms"].as_f64().unwrap());
+    // A label that could carry text is refused before anything runs.
+    env.cli(&["--trace-label", "has space", "status"]).failed();
+}

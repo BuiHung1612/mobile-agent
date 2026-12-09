@@ -31,6 +31,7 @@ pub mod process;
 pub mod provenance;
 pub mod ratio;
 pub mod report;
+pub mod scenario;
 pub mod stats;
 pub mod target;
 pub mod trend;
