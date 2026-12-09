@@ -37,6 +37,10 @@ pub(crate) enum Entry {
 /// order ([`Typing::Reorder`]) lands before its last character.
 const REORDER_FROM: usize = 3;
 
+/// The key, counting from 0, that a field which loses keys
+/// ([`Typing::Lossy`]) drops from each batch of keys.
+const LOST_KEY: usize = 4;
+
 /// The character a key of a US keyboard types without Shift for the
 /// character `c`: a letter in lower case, a digit for the symbol above it,
 /// and so on along the rows; any other as it is.
@@ -72,6 +76,9 @@ fn take(value: &mut String, text: &str, entry: Entry, typing: Typing) {
                 } else {
                     key
                 };
+                if typing == Typing::Lossy && index == LOST_KEY {
+                    continue;
+                }
                 let behind = typing == Typing::Reorder && index >= REORDER_FROM;
                 match value.char_indices().last() {
                     Some((last, _)) if behind => value.insert(last, key),
