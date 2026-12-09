@@ -75,6 +75,21 @@ fn a_fill_whose_keys_a_field_takes_out_of_order_pastes_the_text() {
     );
 }
 
+/// A long fill into a field that loses a key of every batch types in chunks,
+/// reads each back and repeats only what is missing: the text lands as typed
+/// keys, not pasted, as a title of 31 characters did not on a React Native
+/// sheet. A fake field proves the logic, not an app's behavior.
+#[test]
+fn a_long_fill_into_a_field_that_loses_keys_types_in_verified_chunks_not_a_paste() {
+    let mut target = login(Typing::Lossy);
+    let text = "QA support error handling check";
+    let success = fill_in(&mut target, "#login-username", text).unwrap();
+    assert_eq!(held(&mut target, "#login-username"), text);
+    assert_eq!(success.data["method"], "keys", "{}", success.data);
+    assert_eq!(success.data["retried"], false, "{}", success.data);
+    assert_eq!(success.data["verified"], "text", "{}", success.data);
+}
+
 /// Physical-ios, task 5.3: on a physical iPhone the text entered again
 /// in one piece is the field's value set through the runner, not a
 /// paste, and fill's warning says so.

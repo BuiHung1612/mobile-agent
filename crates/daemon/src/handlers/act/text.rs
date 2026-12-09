@@ -1357,7 +1357,11 @@ pub(super) fn fill_into(
     }
     let before = (before.0.as_str(), before.1.as_deref());
     let entering = Instant::now();
-    let first = enter(target, keys_into, text, TextMethod::AUTO)?;
+    let first = if typed_as_keys(class, text) && text.chars().count() > TYPE_CHUNK {
+        type_in_chunks(target, &field, keys_into, text, before)?
+    } else {
+        enter(target, keys_into, text, TextMethod::AUTO)?
+    };
     let entered = Instant::now();
     let took = entered - entering;
     if text.is_empty() && platform == Platform::Android {
@@ -1452,6 +1456,210 @@ pub(super) fn fill_into(
             Err(mismatch(given, reference, text, still.as_deref(), &tries))
         }
     }
+}
+
+/// How many characters `fill` types between two read-backs of the field on a
+/// Simulator. A React Native field takes its keys through the app's
+/// JavaScript thread; on a busy host or a slow screen keys are lost, doubled
+/// or land out of order (a title typed "Qupport errrhandling chek"), and
+/// typing all of a long text before looking, then pasting it, lost the
+/// paste's keys as well. Checking every chunk finds the loss where it
+/// happens and repeats only the part that is missing.
+const TYPE_CHUNK: usize = 8;
+
+/// How many times [`type_in_chunks`] clears the field and starts again
+/// with half the chunk after a chunk landed other than its text, before it
+/// leaves the field to `fill`'s read-back and its paste.
+const TYPE_RESTARTS: usize = 2;
+
+/// How many times a chunk that landed as the start of what it should be is
+/// completed with its missing characters.
+const TYPE_COMPLETIONS: usize = 2;
+
+/// Types `text` as keys into `field`, `TYPE_CHUNK` characters at a time,
+/// reading the field back after each: a field that shows the start of what
+/// it should gets the missing characters, one that shows other text is
+/// emptied and typed again in smaller chunks. A field that cannot be read
+/// gets the rest of the text at once, as before. When the retries are used
+/// up the field is left as it is: `fill` reads it back and enters the text
+/// in one piece, its last resort. Returns the method the first keys went in
+/// by.
+fn type_in_chunks(
+    target: &mut Attached,
+    field: &Field,
+    into: Option<Ref>,
+    text: &str,
+    before: (&str, Option<&str>),
+) -> Result<Option<TextMethod>, Failure> {
+    let chars: Vec<char> = text.chars().collect();
+    let slice = |from: usize, to: usize| chars[from..to].iter().collect::<String>();
+    let mut chunk = TYPE_CHUNK;
+    let (mut done, mut restarts) = (0, 0);
+    let mut method = None;
+    let mut first = true;
+    while done < chars.len() {
+        let end = (done + chunk).min(chars.len());
+        let began = Instant::now();
+        let entered = if first {
+            enter(target, into, &slice(done, end), TextMethod::AUTO)?
+        } else {
+            enter(target, None, &slice(done, end), TextMethod::KEYS)?
+        };
+        if first {
+            method = entered;
+            first = false;
+            // A target that took the chunk other than as keys has no keys
+            // to lose: the rest goes in at once.
+            if entered != Some(TextMethod::KEYS) {
+                if end < chars.len() {
+                    enter(target, None, &slice(end, chars.len()), TextMethod::KEYS)?;
+                }
+                return Ok(method);
+            }
+        }
+        let (mut at, mut took, mut entered) = (Instant::now(), began.elapsed(), entered);
+        let (want, mut completions) = (slice(0, end), 0);
+        loop {
+            match read_back(
+                target,
+                field,
+                &want,
+                (at, took, entered, Placed::Over),
+                before,
+            )? {
+                ReadBack::Shown { .. } => {
+                    done = end;
+                    break;
+                }
+                ReadBack::Other {
+                    held: Some(held), ..
+                } if want.starts_with(&held) && completions < TYPE_COMPLETIONS => {
+                    // Only the end is missing: type it.
+                    completions += 1;
+                    let began = Instant::now();
+                    entered = enter(target, None, &want[held.len()..], TextMethod::KEYS)?;
+                    (at, took) = (Instant::now(), began.elapsed());
+                }
+                ReadBack::Other {
+                    held: Some(held), ..
+                } if !held.eq_ignore_ascii_case(&want) && restarts < TYPE_RESTARTS => {
+                    // A key lost or moved: empty the field, type it again smaller.
+                    restarts += 1;
+                    enter(target, None, "", TextMethod::AUTO)?;
+                    emptied(
+                        target,
+                        field,
+                        (Instant::now(), Source::Value),
+                        (before.0, text),
+                    )?;
+                    chunk = (chunk / 2).max(2);
+                    done = 0;
+                    break;
+                }
+                ReadBack::Unreadable { .. } | ReadBack::Gone => {
+                    if end < chars.len() {
+                        enter(target, None, &slice(end, chars.len()), TextMethod::KEYS)?;
+                    }
+                    return Ok(method);
+                }
+                // Out of retries, or the field rewrote the text (a capital, a
+                // correction): `fill` reads it back and decides.
+                ReadBack::Other { .. } => return Ok(method),
+            }
+        }
+    }
+    Ok(method)
+}
+
+/// How long `keyboard hide` waits for the keyboard to go after each way it
+/// tries.
+const HIDE_WAIT: Duration = Duration::from_millis(800);
+
+/// What `keyboard hide` tries on iOS once Escape has left the keyboard up,
+/// each time checking it went, and never Return, which could submit a form:
+/// a tap on empty space, which dismisses it where the screen's scroll view
+/// does, then a short drag down, which a sheet or a scroll view that
+/// dismisses on drag takes. Each attempt is added to `tried`; returns the
+/// last one when it hid the keyboard. Android's Back needs no other way.
+pub(in crate::handlers) fn hide_keyboard_otherwise(
+    target: &mut Attached,
+    tried: &mut Vec<String>,
+) -> Result<Option<String>, Failure> {
+    if target.info.platform != Platform::Ios {
+        return Ok(None);
+    }
+    let area = {
+        let screen = screen(target)?;
+        target.mirror.uncovered(screen, None).area
+    };
+    let mut strokes = Vec::new();
+    if let Some(point) = neutral_point(target, area) {
+        strokes.push((
+            format!("a tap on empty space at {point}"),
+            Action::Tap {
+                target: Target::Point(point),
+                hold: None,
+            },
+        ));
+    }
+    // Whether a drag hides the keyboard depends on what lies under it (a
+    // sheet's content takes it, a field or a button does not), so it is
+    // tried at three heights.
+    for row in [0.55, 0.4, 0.7] {
+        let (from, to) = stroke(area, Direction::Down, 80.0);
+        let dy = area.top + area.height() * row - from.y;
+        let (from, to) = (Point::new(from.x, from.y + dy), Point::new(to.x, to.y + dy));
+        strokes.push((
+            format!("a short swipe down from {from}"),
+            Action::Swipe {
+                from,
+                to,
+                duration: Duration::from_millis(300),
+                release: Release::Moving,
+            },
+        ));
+    }
+    for (name, action) in strokes {
+        let outcome = target.mirror.act(&action)?;
+        tried.push(name.clone());
+        if !outcome.accepted {
+            continue;
+        }
+        // A sheet or a scroll view hides the keyboard as it settles, up to
+        // a second after the stroke.
+        let deadline = Instant::now() + HIDE_WAIT;
+        while Instant::now() < deadline {
+            target
+                .mirror
+                .run_until(Instant::now() + Duration::from_millis(100))?;
+            target.mirror.reread_now()?;
+            // The keyboard's window sends no change events and its going
+            // may change no frame the replica sees: read it again.
+            target.mirror.poll_every(READ_BACK_POLL)?;
+            target.catch_up()?;
+            if !keyboard_up(target)? {
+                return Ok(Some(name));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// A point of `area`, which lies above the keyboard, where a tap touches
+/// nothing a finger can act on: no element that is actionable or takes text
+/// lies under it, found on a grid below the status bar.
+fn neutral_point(target: &mut Attached, area: Rect) -> Option<Point> {
+    let (width, height) = (area.width(), area.height());
+    [0.45, 0.3, 0.6, 0.15, 0.75]
+        .into_iter()
+        .flat_map(|row| [0.5, 0.2, 0.8].map(|column| (column, row)))
+        .map(|(column, row)| Point::new(area.left + width * column, area.top + height * row))
+        .filter(|point| point.y >= area.top + 60.0)
+        .find(|&point| {
+            target.mirror.hit(point).is_none_or(|hit| {
+                !hit.actionable && !matches!(hit.role, Role::Textbox | Role::Searchbox)
+            })
+        })
 }
 
 /// Why `type` did not read its text back, as its reply's `reason` says: no

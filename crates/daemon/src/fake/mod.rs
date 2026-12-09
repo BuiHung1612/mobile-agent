@@ -203,6 +203,10 @@ pub enum Typing {
     /// site's recording run read "mobipilot.de" back after `type
     /// mobipilot.dev` on a loaded host (pass-4-fixes, design D3).
     Late,
+    /// As [`Typing::Keys`], the fifth key of each batch of keys lost, as a
+    /// React Native field loses keys on a busy host: a text typed in one
+    /// go lacks its fifth character, one typed four at a time lands whole.
+    Lossy,
 }
 
 impl Typing {
@@ -215,13 +219,14 @@ impl Typing {
             "reorder" => Ok(Typing::Reorder),
             "unshifted" => Ok(Typing::Unshifted),
             "late" => Ok(Typing::Late),
+            "lossy" => Ok(Typing::Lossy),
             _ => text
                 .strip_prefix("max:")
                 .and_then(|n| n.parse().ok())
                 .map(Typing::Max)
                 .ok_or_else(|| {
                     format!(
-                        "fake typing {text:?}: use whole, keys, reorder, unshifted, late or max:<characters>"
+                        "fake typing {text:?}: use whole, keys, reorder, unshifted, late, lossy or max:<characters>"
                     )
                 }),
         }
@@ -232,7 +237,7 @@ impl Typing {
     pub fn types_keys(self) -> bool {
         matches!(
             self,
-            Typing::Keys | Typing::Reorder | Typing::Unshifted | Typing::Late
+            Typing::Keys | Typing::Reorder | Typing::Unshifted | Typing::Late | Typing::Lossy
         )
     }
 }
