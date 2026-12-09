@@ -92,16 +92,6 @@ impl Fixture {
         let read = screen.read();
         Fixture { name, screen, read }
     }
-
-    /// Whether a window of the fixture sends no change events, which a
-    /// settle without frames re-reads every minimum re-read interval.
-    fn rereads_without_frames(&self) -> bool {
-        self.read
-            .snapshot
-            .windows
-            .iter()
-            .any(|window| window.emits_events == Some(false))
-    }
 }
 
 /// Elements and refs in a fixture's listing right after its first read.
@@ -774,7 +764,6 @@ fn settles(group: &mut Group<'_>, fixtures: [&Fixture; 2]) {
     for f in fixtures {
         for frames in [true, false] {
             let kind = if frames { "frames" } else { "no-frames" };
-            let rereads = usize::from(!frames && f.rereads_without_frames());
             reused(
                 group,
                 "settle",
@@ -793,7 +782,8 @@ fn settles(group: &mut Group<'_>, fixtures: [&Fixture; 2]) {
                     assert!(settle.settled, "{settle:?}");
                     assert_eq!(settle.elapsed, DEFAULT_QUIET_WINDOW);
                     assert_eq!((settle.tree_changes, settle.frame_changes), (1, 0));
-                    assert_eq!(target.reads().len(), *reads + rereads);
+                    // A settle reads the window dirtied by the tree event, with or without frames.
+                    assert_eq!(target.reads().len(), *reads + 1);
                     *reads = target.reads().len();
                     assert!(real < REAL_TIME_BOUND, "{real:?} of real time");
                 },

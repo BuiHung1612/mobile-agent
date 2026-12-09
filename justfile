@@ -107,3 +107,8 @@ openspec-validate:
 
 # Run build, lint, fmt-check, check-public, lint-workflows, deny, test, scripts-test,, agent-build, agent-ios-build, codec-test, fixtures-test, fixtures-build and openspec-validate, stopping at the first failure
 validate: build lint fmt-check check-public lint-workflows deny test scripts-test agent-build agent-ios-build codec-test fixtures-test fixtures-build openspec-validate
+
+# Device-free C2 tasks and microbenchmarks against the committed host baseline
+bench-check:
+    cargo build -p mobipilot -p mobipilot-daemon -p mobipilot-bench -j2
+    target/debug/mobipilot-bench --compare crates/bench/baseline.json

@@ -60,14 +60,17 @@ Per task: `passed`, `steps_run`, `steps_failed`, wall time. Per suite: success r
 
 ## Reusing crates/bench
 
-Smallest path, already taken: keep the runner inside the bench crate's tests so it reuses `FakeDevices` and the built `mobipilot`. To turn it into a command (`mobipilot-bench tasks <dir>`):
+The C2 host baseline now lives in `crates/bench/src/tasks.rs`, with the fake
+daemon environment shared by tests and the binary. Run `mobipilot-bench` with no
+subcommand to execute the three tasks and the existing host microbenchmarks;
+`--output FILE` writes its JSON and `--compare crates/bench/baseline.json` gates
+against the committed baseline. See `docs/maintaining.md` for build instructions,
+tolerance and timing limits. `just bench-check` is the local gate; the benchmark
+workflow runs only on schedule or manual dispatch, so no PR job was added.
 
-1. Move `FakeDevices` env handling out of `tests/common` into the library (about 60 lines), so the binary can start a fake daemon for `--fake`.
-2. Load tasks from JSON (the shape above), replacing the Rust `const` list; use `process::run` for the deadline instead of `Command::output`.
-3. Add an `init`/`check` executor that accepts `adb shell ...` and `sqlite3 ...` lines with a per-task timeout; refuse a check source on a platform that lacks it.
-4. Emit rows through `report`/`trend` so a nightly run is compared with the previous one; add a `tasks` section to the benchmark-harness spec.
-
-Roughly 300 to 500 lines, and the fixtures' notes screen is the larger item. Not built: an LLM-driven mode, task generation, parallel devices, and a result schema shared with the latency report.
+Still out of scope: loading arbitrary task JSON, real-emulator tasks, adb/sqlite
+check executors, persisted fixture state, an LLM-driven mode, task generation,
+parallel devices and a result schema shared with the device latency report.
 
 ## Honest limits of the runner as built
 

@@ -35,12 +35,28 @@ use clap::{Args, Parser, Subcommand};
 #[derive(Parser)]
 #[command(
     name = "mobipilot-bench",
+    args_conflicts_with_subcommands = true,
     version,
-    about = "Benchmark harness for mobipilot: measures primitives, writes report.json and report.md, and judges latency gates"
+    about = "Device-free task and microbenchmark baseline by default; subcommands run the device and host benchmark harnesses"
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
+    #[command(flatten)]
+    check: CheckArgs,
+}
+
+#[derive(Args)]
+struct CheckArgs {
+    /// Compare the device-free task and microbenchmark run with this JSON baseline
+    #[arg(long)]
+    compare: Option<PathBuf>,
+    /// Maximum metric increase in percent
+    #[arg(long, default_value_t = 25.0, value_parser = positive)]
+    tolerance: f64,
+    /// Write the device-free JSON report here (also printed to stdout)
+    #[arg(long)]
+    output: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -219,20 +235,22 @@ struct GatesArgs {
 }
 
 fn main() -> ExitCode {
-    let result = match Cli::parse().command {
-        Command::Run(args) => run(&args),
-        Command::Gates(args) => judge(&args),
-        Command::DefaultGates => {
+    let cli = Cli::parse();
+    let result = match cli.command {
+        Some(Command::Run(args)) => run(&args),
+        Some(Command::Gates(args)) => judge(&args),
+        Some(Command::DefaultGates) => {
             println!("{}", GateSet::defaults().to_json());
             Ok(ExitCode::SUCCESS)
         }
-        Command::Baselines => {
+        Some(Command::Baselines) => {
             list_baselines();
             Ok(ExitCode::SUCCESS)
         }
-        Command::Micro(args) => run_micro(&args),
-        Command::Trend(args) => compare_trend(&args),
-        Command::WdaSession(args) => wda_session(&args),
+        Some(Command::Micro(args)) => run_micro(&args),
+        Some(Command::Trend(args)) => compare_trend(&args),
+        Some(Command::WdaSession(args)) => wda_session(&args),
+        None => run_check(&cli.check),
     };
     result.unwrap_or_else(|message| {
         eprintln!("mobipilot-bench: {message}");
@@ -553,4 +571,47 @@ fn judge(args: &GatesArgs) -> Result<ExitCode, String> {
     let verdict = load_gates(args.gates.as_deref())?.evaluate(&report);
     print!("{}", verdict.table());
     Ok(ExitCode::from(verdict.exit_code()))
+}
+
+fn run_check(args: &CheckArgs) -> Result<ExitCode, String> {
+    let baseline = args
+        .compare
+        .as_deref()
+        .map(|p| serde_json::from_str::<bench::check::Report>(&read(p)?).map_err(|e| e.to_string()))
+        .transpose()?;
+    if let Some(baseline) = &baseline {
+        baseline.compare(baseline, args.tolerance)?;
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let out = root.join("target/bench/check");
+    let program = std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .with_file_name("mobipilot");
+    for binary in [&program, &program.with_file_name("mobipilot-daemon")] {
+        if !binary.is_file() {
+            return Err(format!(
+                "build the CLI and daemon beside the harness first: missing {}",
+                binary.display()
+            ));
+        }
+    }
+    let report = bench::check::run(&root, &program, &out)?;
+    let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())? + "\n";
+    fs::write(
+        args.output.as_deref().unwrap_or(&out.join("report.json")),
+        &json,
+    )
+    .map_err(|e| e.to_string())?;
+    print!("{json}");
+    let failures = baseline
+        .as_ref()
+        .map(|b| report.compare(b, args.tolerance))
+        .transpose()?
+        .unwrap_or_default();
+    for failure in &failures {
+        eprintln!("regression: {failure}");
+    }
+    Ok(ExitCode::from(u8::from(
+        !failures.is_empty() || report.tasks.iter().any(|t| !t.passed),
+    )))
 }
