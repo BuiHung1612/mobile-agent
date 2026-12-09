@@ -20,7 +20,11 @@ No wrapper is needed; wrappers were only local scaffolding.
 
 ## Device and session scope
 
-Run `devices` first; choose an already running device and consistently pass its exact UDID/serial. With an explicit device, the default session is `device:<ID>`: refs, claims and cancel scope are isolated. Explicit `--session NAME` (including `default`) overrides this, also in a batch. Device aliases are not canonicalized to IDs; use the exact ID to avoid creating separate names for one device.
+Run `devices` first; choose an already running device and consistently pass its exact UDID/serial. In a git worktree the default session is `worktree:<absolute-root>:device:<ID>` with an explicit device, else `worktree:<absolute-root>:default`; outside git it is `device:<ID>` or `default`. Refs, claims and cancel scope are isolated by worktree and device. Explicit `--session NAME` (including `default`) overrides this, also in a batch. Device aliases are not canonicalized to IDs; use the exact ID to avoid creating separate names for one device.
+
+`device release` releases your session's claims without stopping apps; `device release --stale` releases claims idle for at least five minutes (or with no session record), excluding commands in flight. Pass an exact `--device ID` to narrow it. A dead client's session is reclaimed after the idle threshold; CLI processes are short-lived, so process exit alone does not mean a session is dead. `open APP --wait --timeout MS` requires the app's foreground tree or fails with `not_in_front`.
+
+Simulator attach verifies Reduce Motion on and password AutoFill off before the first tree read. `MOBIPILOT_SIMULATOR_PREFS=0` on the daemon leaves these settings untouched. `doctor` reports each attempted target and `status` reports the attached target's result. The stored preferences persist after detach; they do not prove that every app honors Reduce Motion or that a running app has refreshed its cached AutoFill setting.
 
 The daemon remains shared to avoid multiplying connections and memory. Device sessions do not isolate process crashes. For process isolation, set a private `MOBIPILOT_SOCKET_DIR` and keep it consistent. Only `shutdown` a daemon you own. Never run two agents against the same account/device concurrently.
 

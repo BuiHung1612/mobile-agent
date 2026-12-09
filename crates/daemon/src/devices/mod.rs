@@ -28,6 +28,8 @@ pub(crate) mod android;
 pub(crate) mod ios;
 #[cfg(feature = "simulator")]
 pub(crate) mod simulator;
+#[cfg(feature = "simulator")]
+mod simulator_settings;
 #[cfg(any(feature = "ios", feature = "simulator"))]
 mod tree;
 

@@ -257,6 +257,36 @@ impl Report {
 pub fn run_checks(probe: &dyn Probe) -> Report {
     let daemon = probe.daemon();
     let mut checks = vec![daemon_check(&daemon), drivers_check(&daemon)];
+    if let Ok(data) = &daemon
+        && let Some(preferences) = data.get("simulatorPreferences")
+    {
+        let targets = preferences["targets"].as_object();
+        let failed = targets.is_some_and(|targets| {
+            targets.values().any(|value| {
+                value
+                    .as_str()
+                    .is_some_and(|value| value.starts_with("failed:"))
+            })
+        });
+        let applied = targets.is_some_and(|targets| {
+            targets.values().any(|value| {
+                value
+                    .as_str()
+                    .is_some_and(|value| value.starts_with("applied:"))
+            })
+        });
+        checks.push(check(
+            "simulator-preferences",
+            if failed {
+                Status::Fail
+            } else if applied {
+                Status::Ok
+            } else {
+                Status::Skip
+            },
+            preferences.to_string(),
+        ));
+    }
     let simulator = left_out(probe, &SIMULATOR, &daemon);
     if let Some(reason) = &simulator {
         checks.extend(skipped(&["xcode", "simulator-runtimes"], reason));

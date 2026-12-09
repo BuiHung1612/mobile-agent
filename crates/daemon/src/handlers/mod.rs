@@ -44,9 +44,17 @@ pub(crate) struct Call {
 type OnTarget<A> = fn(&mut Attached, &Call, &A) -> Outcome;
 
 pub(crate) fn handle(daemon: &Daemon, request: &Request) -> Outcome {
-    match &request.command {
+    let outcome = match &request.command {
         Command::Status(_) => status(daemon),
         Command::Devices(_) => devices(daemon, request),
+        Command::DeviceRelease(args) => {
+            let selection = selection(request)?;
+            let released =
+                daemon
+                    .registry()
+                    .release_claims(&request.session, &selection, args.stale);
+            Ok(Success::new(json!({"released": released})))
+        }
         Command::Close(args) => close(daemon, request, args.keep),
         Command::Cancel(_) => cancel(daemon, request),
         Command::SetTimeout(args) => set_timeout(daemon, &request.session, args),
@@ -70,7 +78,9 @@ pub(crate) fn handle(daemon: &Daemon, request: &Request) -> Outcome {
             code::UNKNOWN_ACTION,
             "unknown action \"shutdown\"; run mobipilot --help for the commands",
         )),
-    }
+    };
+    daemon.registry().touch(&request.session);
+    outcome
 }
 
 /// Runs the command of `request`, one that runs on a target, on `target` in
@@ -595,6 +605,11 @@ fn open(target: &mut Attached, call: &Call, args: &::wire::Open) -> Outcome {
     let explicit = arg("timeout", &args.timeout)?
         .map(|ms| bounded("timeout", ms))
         .transpose()?;
+    let explicit = if args.wait {
+        Some(explicit.unwrap_or(timeout(&args.timeout, call)?))
+    } else {
+        explicit
+    };
     let started = Instant::now();
     let first_wait = match explicit {
         Some(total) => total,
@@ -664,6 +679,19 @@ fn open(target: &mut Attached, call: &Call, args: &::wire::Open) -> Outcome {
         None => started + SESSION_WAIT,
     };
     input_active(target, session_deadline)?;
+    if args.wait
+        && (!matches!(first, FirstTree::Shown(_))
+            || target.mirror.system_dialog().is_some()
+            || front_of(target)? != app)
+    {
+        return Err(Failure::new(
+            code::NOT_IN_FRONT,
+            format!(
+                "{app} did not become foreground within {} ms; take a snapshot before acting",
+                first_wait.as_millis()
+            ),
+        ));
+    }
     // The dialog in front of the app: the one the wait for its screen met,
     // or one that came in front while the screen settled, as a permission
     // alert does once the app asks.

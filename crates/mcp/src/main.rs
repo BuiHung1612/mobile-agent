@@ -148,8 +148,14 @@ fn main() {
         structured: args.structured,
     };
     let endpoint = endpoint();
-    let session = format!("mcp-{}", std::process::id());
     let cwd = std::env::current_dir().unwrap_or_default();
+    let scope = cli::default_session_at(None, &cwd);
+    let own = format!("mcp-{}", std::process::id());
+    let session = if scope == "default" {
+        own
+    } else {
+        format!("{scope}:{own}")
+    };
     eprintln!(
         "{NAME} {}: session {session}, the daemon's socket {}, calls bounded at {} s, {} tools{}",
         env!("CARGO_PKG_VERSION"),

@@ -59,6 +59,10 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             })
         }
         Command::Devices => wire::Command::Devices(wire::Devices {}),
+        Command::Device(device) => {
+            let crate::args::DeviceWhat::Release { stale } = device.what;
+            wire::Command::DeviceRelease(wire::DeviceRelease { stale })
+        }
         Command::Close(close) => wire::Command::Close(wire::Close { keep: close.keep }),
         Command::Cancel => wire::Command::Cancel(wire::Cancel {}),
         Command::Status => wire::Command::Status(wire::Status {}),
@@ -67,6 +71,7 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
         Command::Open(open) => wire::Command::Open(wire::Open {
             app: open.app.clone(),
             relaunch: open.relaunch,
+            wait: open.wait,
             env: open.env.clone().into(),
             timeout: open.timeout.into(),
         }),

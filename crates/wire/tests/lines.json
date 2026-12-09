@@ -1,4 +1,7 @@
 [
+  {"argv": ["device", "release"], "line": {"action": "device_release", "id": "r123456", "session": "default"}},
+  {"argv": ["device", "release", "--stale"], "line": {"action": "device_release", "id": "r123456", "session": "default", "stale": true}},
+  {"argv": ["open", "com.example.app", "--wait", "--timeout", "1000"], "line": {"action": "open", "app": "com.example.app", "id": "r123456", "session": "default", "wait": true, "timeout": 1000}},
   {"argv": ["devices"], "line": {"action": "devices", "id": "r123456", "session": "default"}},
   {"argv": ["--platform", "IOS", "devices"], "line": {"action": "devices", "id": "r123456", "platform": "ios", "session": "default"}},
   {"argv": ["status"], "line": {"action": "status", "id": "r123456", "session": "default"}},

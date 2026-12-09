@@ -60,7 +60,7 @@ pub struct Global {
     #[arg(long, global = true, help_heading = "Global Options", env = "MOBIPILOT_JSON", action = ArgAction::SetTrue, value_parser = BoolishValueParser::new())]
     pub json: bool,
 
-    /// Session for claims and refs [default: device:<ID> with --device, else default]
+    /// Session for claims and refs [default: scoped to git worktree and device]
     #[arg(
         long,
         global = true,
@@ -169,6 +169,9 @@ Examples:
   mobipilot open com.example.app --env FIXTURE_INITIAL_TAB=list
   mobipilot --device emulator-5554 open com.example.app")]
     Open(OpenArgs),
+
+    /// Release this session's target, or idle claims with --stale; leave apps running
+    Device(DeviceArgs),
 
     /// Open a URL, a deep link, in the target and list the screen it leads to
     #[command(after_help = "\
@@ -515,12 +518,30 @@ pub struct OpenArgs {
     /// Restart the app if it is running
     #[arg(long)]
     pub relaunch: bool,
+    /// Fail unless the app is foreground within --timeout (or the session timeout)
+    #[arg(long)]
+    pub wait: bool,
     /// A launch environment variable, repeatable; an intent string extra on Android
     #[arg(long = "env", value_name = "KEY=VALUE")]
     pub env: Vec<String>,
     /// Longest wait for the app's launch and first tree, then its settling, in ms [default: the session's timeout for the launch and the tree, then 3000 to settle]
     #[arg(long, value_name = "MS")]
     pub timeout: Option<u64>,
+}
+
+#[derive(Args, Debug)]
+pub struct DeviceArgs {
+    #[command(subcommand)]
+    pub what: DeviceWhat,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum DeviceWhat {
+    /// Release claims without stopping apps; stale means idle for at least 5 minutes
+    Release {
+        #[arg(long)]
+        stale: bool,
+    },
 }
 
 #[derive(Args, Debug)]

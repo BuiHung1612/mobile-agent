@@ -15,11 +15,12 @@ use serde_json::{Value, json};
 use support::{APP, Client, ERAS, Raw, TestEnv, ends_with_ref, is_error, ok, ref_of, text};
 
 /// The tools, sorted by name.
-const TOOLS: [&str; 20] = [
+const TOOLS: [&str; 21] = [
     "batch",
     "capabilities",
     "click",
     "close",
+    "device_release",
     "devices",
     "diff_snapshot",
     "doctor",
@@ -62,6 +63,7 @@ fn actions() -> Vec<(&'static str, Arc<JsonObject>)> {
         ("capabilities", schema::<wire::Capabilities>()),
         ("click", schema::<wire::Click>()),
         ("close", schema::<wire::Close>()),
+        ("device_release", schema::<wire::DeviceRelease>()),
         ("devices", schema::<wire::Devices>()),
         ("diff_snapshot", schema::<wire::DiffSnapshot>()),
         ("doctor", schema::<wire::Doctor>()),

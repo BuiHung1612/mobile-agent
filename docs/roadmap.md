@@ -25,9 +25,9 @@ Ideas taken from a survey of similar projects (agent-device, mobile-mcp, Maestro
 
 ## D. Many agents on one host
 
-- [ ] D1 Default session scoped to the git worktree, `device release --stale`, `open --wait`. (agent-device)
+- [x] D1 Default session scoped to the git worktree and device (explicit sessions override it), `device release --stale` for missing session records or five minutes idle, and strict foreground `open --wait` bounded by `--timeout`. Dead clients are reclaimed by idle time, not process-exit detection: a CLI session survives its individual processes. CLI, MCP and fake-driver tests. (agent-device)
 - [ ] D2 Shared work queue over per-device sessions, dynamic ports, in-use detection, self-cleaning Simulator creation. (maestro-runner)
-- [ ] D3 Simulator determinism: Reduce Motion on, AutoFill off. (maestro-runner)
+- [x] D3 Simulator attach sets and reads back Reduce Motion on and password AutoFill off, writes only changed values, and reports applied/skipped/failed attempts in `doctor` and the attached result in `status`; `MOBIPILOT_SIMULATOR_PREFS=0` skips it. Fake defaults tests cover idempotence, skip and failure. Live Simulator behavior, including running apps' cached preferences, has not been verified. (maestro-runner)
 
 ## E. Later, low priority
 

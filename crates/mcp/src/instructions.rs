@@ -42,6 +42,8 @@ const TABLE: &str = "The guide below is the mobipilot CLI's; through this server
   scroll down --until '#row-150'   scroll {direction: \"down\", until: \"#row-150\"}
   swipe up | swipe X1 Y1 X2 Y2     swipe {direction: \"up\"} | swipe {from: [X1, Y1], to: [X2, Y2]}
   open com.example.app             open {app: \"com.example.app\"}; --force is {force: true}
+  open com.example.app --wait      open {app: \"com.example.app\", wait: true}; fail unless foreground within timeout
+  device release --stale           device_release {stale: true}; release claims idle for 5 minutes, never in-flight commands
   link myapp://orders            link {url: \"myapp://orders\"}; --app is {app: \"ID\"}, --no-confirm is {noConfirm: true}
   close | close --keep             close | close {keep: true}
   wait --change [--frames]         wait {change: true}, with {frames: true} for --frames

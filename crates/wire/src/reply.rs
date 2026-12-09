@@ -115,6 +115,14 @@ pub struct Devices {
     pub devices: Vec<Device>,
 }
 
+/// `device_release`: the claims released, with their apps left running.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(deny_unknown_fields)]
+pub struct DeviceRelease {
+    pub released: Vec<String>,
+}
+
 /// A target, as `devices` lists it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
@@ -199,6 +207,9 @@ pub struct Doctor {
     /// found, null when none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub android_scrcpy: Option<Value>,
+    /// The Simulator attach preference policy and each attempted target's result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simulator_preferences: Option<Value>,
 }
 
 /// `capabilities`: what each connected target supports, from what its

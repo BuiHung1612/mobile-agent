@@ -77,7 +77,7 @@ struct Running {
 }
 
 /// Ends the command's span in flight when dropped, however it ended.
-struct Begun<'a>(&'a InFlight);
+pub(crate) struct Begun<'a>(&'a InFlight);
 
 impl Drop for Begun<'_> {
     fn drop(&mut self) {
@@ -86,9 +86,17 @@ impl Drop for Begun<'_> {
 }
 
 impl InFlight {
+    #[cfg(test)]
+    pub(crate) fn begin_for_test(&self) -> Begun<'_> {
+        self.begin(Label::default())
+    }
     /// The flag the mirror's waits look at.
     pub fn flag(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.flag)
+    }
+
+    pub fn busy(&self) -> bool {
+        lock(&self.running).command.is_some()
     }
 
     /// Records `label`'s command as running until the returned guard drops.

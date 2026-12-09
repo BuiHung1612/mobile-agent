@@ -784,6 +784,27 @@ fn doctor_checks_the_scrcpy_server_jar_the_daemon_found() {
 }
 
 #[test]
+fn doctor_reports_simulator_preferences_as_applied_skipped_or_failed() {
+    for (value, expected) in [
+        ("applied: preferences verified", Status::Ok),
+        ("skipped (MOBIPILOT_SIMULATOR_PREFS=0)", Status::Skip),
+        ("failed: defaults refused the write", Status::Fail),
+    ] {
+        let mut host = Host::healthy();
+        host.daemon.as_mut().unwrap()["simulatorPreferences"] = json!({
+            "policy": "Reduce Motion on, password AutoFill off",
+            "targets": {"TEST-UDID": value},
+        });
+        let (status, message, _) = host.check("simulator-preferences");
+        assert_eq!(status, expected, "{message}");
+        assert!(message.contains(value), "{message}");
+    }
+    let mut pending = Host::healthy();
+    pending.daemon.as_mut().unwrap()["simulatorPreferences"] = json!({"targets": {}});
+    assert_eq!(pending.check("simulator-preferences").0, Status::Skip);
+}
+
+#[test]
 fn doctor_lists_every_check_with_a_status_in_both_outputs() {
     let env = TestEnv::start("android");
     let human = env.cli(&["doctor"]);
