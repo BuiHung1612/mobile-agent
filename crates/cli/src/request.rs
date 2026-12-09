@@ -79,6 +79,8 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             url: link.url.clone(),
             app: link.app.clone(),
             no_confirm: link.no_confirm,
+            expect_noop: link.expect_noop,
+            tree_only: link.tree_only,
             timeout: link.timeout.into(),
         }),
         Command::Snapshot(snapshot) if snapshot.since.is_some() => {

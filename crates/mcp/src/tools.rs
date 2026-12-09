@@ -258,7 +258,7 @@ pub const TOOLS: [Tool; 21] = [
     Tool {
         name: "link",
         action: "link",
-        description: "Open a URL, a deep link such as `myapp://orders` or an `https` link, in the target: an iOS Simulator's `Open in` alert is confirmed unless `noConfirm`, the screen settles, and the reply is the interactive listing with the app in front; `no_handler` when no app handles the URL.",
+        description: "Open a URL, a deep link such as `myapp://orders` or an `https` link, in the target: an iOS Simulator's `Open in` alert is confirmed unless `noConfirm`, the screen settles, and the reply is the interactive listing with the app in front; `no_handler` when no app handles the URL or it changes nothing (`expectNoop: true` makes no change the success, a change `unexpected_change`).",
         effect: Effect::Acts,
         parameters: schema::<wire::Link>,
         reply: Some(reply_schema::<wire::reply::Link>),

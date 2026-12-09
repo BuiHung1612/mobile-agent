@@ -77,7 +77,14 @@ const REQUESTS: [Expected; 22] = [
     Expected {
         action: "link",
         schema: of::<wire::Link>,
-        parameters: &["url", "app", "noConfirm", "timeout"],
+        parameters: &[
+            "url",
+            "app",
+            "noConfirm",
+            "expectNoop",
+            "treeOnly",
+            "timeout",
+        ],
         required: &["url"],
     },
     Expected {

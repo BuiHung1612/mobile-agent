@@ -256,6 +256,9 @@ fn linked(data: &Value, out: &mut String) {
     if data["confirmed"] == Value::Bool(true) {
         notes.push("confirmed the Open in alert".to_owned());
     }
+    if data["noop"] == Value::Bool(true) {
+        notes.push("changed nothing, as expected".to_owned());
+    }
     if let Some(ms) = data["elapsedMs"].as_f64() {
         let verb = if data["settled"] == Value::Bool(true) {
             "settled in"

@@ -289,6 +289,14 @@ impl Registry {
         }
     }
 
+    /// Whether the daemon holds `target` attached, so that a session's state
+    /// (its app) can exist on it.
+    pub fn is_attached(&self, target: &str) -> bool {
+        self.workers
+            .get(target)
+            .is_some_and(|worker| worker.status().attached)
+    }
+
     /// Gives `target` to `session`, unless another session holds it and
     /// `force` is unset.
     pub fn claim(

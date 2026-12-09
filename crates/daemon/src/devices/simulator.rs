@@ -162,11 +162,14 @@ impl Driver for SimulatorDevices {
         target: &TargetInfo,
         _options: &AttachOptions,
     ) -> Result<Attachment, DriverError> {
-        let preferences = super::simulator_settings::apply(
-            std::env::var("MOBIPILOT_SIMULATOR_PREFS").is_ok_and(|value| value == "0"),
-            |args| {
+        // The checks run while the attach subscribes to frames, and are
+        // joined before the first tree read: each is a `simctl spawn`.
+        let udid = target.id.clone();
+        let skipped = std::env::var("MOBIPILOT_SIMULATOR_PREFS").is_ok_and(|value| value == "0");
+        let checking = std::thread::spawn(move || {
+            super::simulator_settings::apply(skipped, |args| {
                 let output = Command::new("xcrun")
-                    .args(["simctl", "spawn", &target.id, "defaults"])
+                    .args(["simctl", "spawn", &udid, "defaults"])
                     .args(args)
                     .output()
                     .map_err(|error| {
@@ -179,15 +182,23 @@ impl Driver for SimulatorDevices {
                     ));
                 }
                 Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-            },
-        );
-        let report = match &preferences {
-            Ok(message) => (*message).to_owned(),
-            Err(error) => format!("failed: {}", error.message),
+            })
+        });
+        let verified = || {
+            let preferences = checking.join().unwrap_or_else(|_| {
+                Err(DriverError::new(
+                    "simulator_preferences",
+                    "the preference check panicked",
+                ))
+            });
+            let report = match &preferences {
+                Ok(message) => (*message).to_owned(),
+                Err(error) => format!("failed: {}", error.message),
+            };
+            lock(&self.preferences).insert(target.id.clone(), report.clone());
+            preferences.map(|_| report)
         };
-        lock(&self.preferences).insert(target.id.clone(), report.clone());
-        preferences?;
-        attach(self.driver()?, &target.id, report)
+        attach(self.driver()?, &target.id, verified)
     }
 
     fn doctor(&self) -> Map<String, Value> {
@@ -275,7 +286,7 @@ impl Drop for Detach {
 fn attach(
     driver: Arc<SimulatorDriver>,
     udid: &str,
-    preferences: String,
+    verified: impl FnOnce() -> Result<String, DriverError>,
 ) -> Result<Attachment, DriverError> {
     let udid = udid.to_owned();
     // Created first, so a failure below stops what the attach started.
@@ -283,21 +294,20 @@ fn attach(
         driver: Arc::clone(&driver),
         udid: udid.clone(),
     };
-    let shared = Arc::new(Shared {
-        preferences,
-        ..Shared::default()
-    });
     let options = FrameOptions {
         encode: false,
         ..FrameOptions::default()
     };
-    let stream = match driver.frames(&udid, &options) {
-        Ok(stream) => Some(stream),
-        Err(failure) => {
-            *lock(&shared.frame_error) = Some(failure.to_string());
-            None
-        }
+    let (stream, frame_error) = match driver.frames(&udid, &options) {
+        Ok(stream) => (Some(stream), None),
+        Err(failure) => (None, Some(failure.to_string())),
     };
+    // Reads of the tree come after the preferences are verified.
+    let shared = Arc::new(Shared {
+        preferences: verified()?,
+        frame_error: Mutex::new(frame_error),
+        ..Shared::default()
+    });
     // The first read spawns the reader and gives the screen's size.
     let first = read(&driver, &udid)?;
     let display = display_of(&first).ok_or_else(|| {
