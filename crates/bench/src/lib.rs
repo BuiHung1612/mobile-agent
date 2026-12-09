@@ -34,3 +34,7 @@ pub mod report;
 pub mod stats;
 pub mod target;
 pub mod trend;
+
+pub mod check;
+pub mod fake_devices;
+pub mod tasks;

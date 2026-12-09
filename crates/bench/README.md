@@ -2,6 +2,8 @@
 
 The benchmark harness of design decision D10 and the `benchmark-harness` spec. It measures the spec's primitives through adapters, one per tool, writes a JSON report and a markdown summary from the same data, judges the latency gates, and runs the same flows through Maestro, maestro-runner and agent-device, and on a physical iPhone through WebDriverAgent with Appium's XCUITest driver, for comparison.
 
+With no subcommand, the binary runs the C2 device-free baseline: three state-checked tasks on a private fake daemon and the existing host microbenchmarks. `mobipilot-bench --compare crates/bench/baseline.json` fails on task regressions or metric increases above 25%; `--tolerance PERCENT` changes the limit, and `--output FILE` saves the JSON. Build the CLI and daemon beside it first, or use `just bench-check`. See [maintaining](../../docs/maintaining.md#device-free-c2-baseline) for the schema, timing limits and baseline refresh.
+
 The binary is `mobipilot-bench`; `just bench <arguments>` runs it in release mode. Its `run` measures `mobipilot` through the CLI adapter on the targets `--target` names, or, with `--fake`, the scripted fake adapter described below, by the full plan of a measured host or the reduced plan of a CI runner (see "The CI plan and the ratios"). Its `micro`, which `just micro <arguments>` runs, times the host-side paths without a device and compares them with a committed baseline, or, with `--ab <ref>`, which `just bench-ab <ref>` runs, with another ref built and run on the same host (see "Microbenchmarks"). Its `trend` sets a report beside the previous scheduled run's in CI (see "Against the previous scheduled run").
 
 ```sh
