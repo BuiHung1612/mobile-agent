@@ -16,10 +16,24 @@ pub const TEAM_VARIABLE: &str = "MOBIPILOT_IOS_TEAM";
 pub enum Connection {
     Usb,
     /// Wi-Fi sync: usbmuxd lists a phone with it on a second time, on the
-    /// network. This driver uses USB only (design D18).
+    /// network, and on its own when the cable is out. Discovery, lockdown,
+    /// the tunnel and its services work over it; the runner does not (its
+    /// socket is the device's loopback, which usbmuxd's `Connect` reaches
+    /// over USB only).
     Network,
     /// A connection type this driver does not know, as usbmuxd named it.
     Other(String),
+}
+
+impl Connection {
+    /// The name `devices` shows: `usb`, `wifi`, or usbmuxd's own word.
+    pub fn transport(&self) -> &str {
+        match self {
+            Connection::Usb => "usb",
+            Connection::Network => "wifi",
+            Connection::Other(name) => name,
+        }
+    }
 }
 
 /// One entry of usbmuxd's device listing.
@@ -92,12 +106,14 @@ impl Probe {
     }
 }
 
-/// One iOS device attached over USB.
+/// One iOS device attached over USB or Wi-Fi.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeviceInfo {
     /// The device identifier, which every command takes; names are not
     /// unique, so the driver never addresses a device by name.
     pub udid: String,
+    /// How usbmuxd reaches it: its USB entry when it lists both.
+    pub connection: Connection,
     /// Lockdown's `DeviceName`, as the owner named the phone.
     pub name: Option<String>,
     /// Lockdown's `ProductType`, such as `iPhone14,6`.

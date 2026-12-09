@@ -18,7 +18,7 @@ pub enum Error {
     PlatformUnsupported,
     /// usbmuxd could not be asked for its devices.
     Usbmuxd { reason: String },
-    /// No device attached over USB has this identifier. Devices are
+    /// No device attached over USB or Wi-Fi has this identifier. Devices are
     /// addressed by identifier only, since names are not unique.
     NotFound { target: String },
     /// Something stands between the device and the operation; the code is
@@ -79,6 +79,10 @@ pub enum Error {
     /// The test manager's session did not bring the runner to its hello;
     /// why.
     RunnerStart { target: String, reason: String },
+    /// The device is listed over Wi-Fi only: the runner's socket is reached
+    /// through usbmuxd's `Connect` to the device's loopback, which works over
+    /// USB only.
+    RunnerNeedsUsb { target: String },
     /// The runner died again after its restart, or its restart failed.
     RunnerDied { target: String, cause: String },
     /// The runner stalled on a call, its connection alive (design D26 of
@@ -128,6 +132,7 @@ impl Error {
             Error::RunnerNotInstalled { .. } => "runner_not_installed",
             Error::RunnerVersion { .. } => "runner_version_mismatch",
             Error::RunnerStart { .. } => "runner_start_failed",
+            Error::RunnerNeedsUsb { .. } => "runner_needs_usb",
             Error::RunnerDied { .. } => "runner_died",
             Error::RunnerStalled { .. } => "runner_stalled",
             Error::NotAttached { .. } => "not_attached",
@@ -165,7 +170,7 @@ impl fmt::Display for Error {
             Error::Usbmuxd { reason } => write!(f, "usbmuxd could not list devices: {reason}"),
             Error::NotFound { target } => write!(
                 f,
-                "no iOS device attached over USB has the identifier {target:?}; devices are addressed by identifier, which devices lists"
+                "no iOS device attached over USB or Wi-Fi has the identifier {target:?}; devices are addressed by identifier, which devices lists"
             ),
             Error::NotReady { target, readiness } => {
                 write!(
@@ -254,6 +259,13 @@ impl fmt::Display for Error {
             Error::RunnerStart { target, reason } => write!(
                 f,
                 "the test manager did not start the runner on iOS device {target}: {reason}"
+            ),
+            Error::RunnerNeedsUsb { target } => write!(
+                f,
+                "iOS device {target} is reachable over Wi-Fi only, and the runner is reached \
+                 through usbmuxd's loopback Connect, which only works over USB; Wi-Fi supports \
+                 discovery, lockdown, the tunnel and its services but not the runner yet; \
+                 connect the cable"
             ),
             Error::RunnerDied { target, cause } => write!(
                 f,

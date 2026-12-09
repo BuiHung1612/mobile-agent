@@ -19,10 +19,10 @@ use crate::model::{
 };
 use crate::readiness::Need;
 
-/// Lists the devices attached over USB and what stands between each and a
+/// Lists the devices attached over USB or Wi-Fi and what stands between each and a
 /// session (spec `ios-device-driver`, "Device discovery and readiness").
 pub trait Devices {
-    /// Every iOS device attached over USB, with its identifier, name, model,
+    /// Every iOS device attached over USB or Wi-Fi (its USB entry when it has both), with its identifier, name, model,
     /// iOS version and readiness. A device that is not ready is listed too,
     /// in the first state it has not passed.
     fn devices(&self) -> Result<Vec<DeviceInfo>>;

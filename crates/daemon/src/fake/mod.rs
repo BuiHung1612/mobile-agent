@@ -458,6 +458,7 @@ impl FakeDriver {
                 os: Some(os.to_owned()),
                 state: state.to_owned(),
                 advice: None,
+                transport: None,
                 driver: "fake".to_owned(),
             });
         }

@@ -445,7 +445,7 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
-    use crate::discovery::usb_entries;
+    use crate::discovery::device_entries;
     use crate::model::Connection;
 
     /// usbmuxd's reply to `ListDevices` as its socket carries it: the
@@ -470,7 +470,8 @@ mod tests {
     }
 
     #[test]
-    fn the_recorded_listing_goes_through_usbmuxds_parser_to_the_phones_usb_entry() {
+    fn the_recorded_listing_goes_through_usbmuxds_parser_to_the_phones_usb_entry_and_the_wifi_only_one()
+     {
         let entries = runtime().block_on(async {
             let (client, mut server) = tokio::io::duplex(1 << 16);
             let usbmuxd = tokio::spawn(async move {
@@ -519,12 +520,19 @@ mod tests {
             ]
         );
         assert_eq!(
-            usb_entries(entries),
-            vec![MuxEntry {
-                udid: "placeholder-udid-phone".into(),
-                device_id: 22197,
-                connection: Connection::Usb,
-            }]
+            device_entries(entries),
+            vec![
+                MuxEntry {
+                    udid: "placeholder-udid-phone".into(),
+                    device_id: 22197,
+                    connection: Connection::Usb,
+                },
+                MuxEntry {
+                    udid: "placeholder-udid-wifi-only".into(),
+                    device_id: 22199,
+                    connection: Connection::Network,
+                },
+            ]
         );
     }
 

@@ -1125,7 +1125,7 @@ and `unavailable {call, failure, host}`.
 
 `devices/ios.rs` puts the driver of `crates/ios` (design D18 to D25) behind
 the contract, as that crate's README maps its traits. It opens the driver
-on first use and lists every iPhone attached over USB, in the `ios-device`
+on first use and lists every iPhone attached over USB or Wi-Fi (its `transport`, `usb` or `wifi`), in the `ios-device`
 class, its state the readiness code: `ready`, or the first state it has not
 passed (`not_trusted`, `developer_mode_off`, `disk_image_unmounted`,
 `device_locked`, `no_signing_identity`, `unsupported_ios`), the state's
@@ -1576,7 +1576,8 @@ names (`unsupported_xcode`, `target_unavailable`, `no_foreground`,
 too (`crates/ios/src/error.rs`): a readiness state's code for a phone that
 is not ready (`device_locked`, `developer_mode_off`, `disk_image_unmounted`,
 `not_trusted`, `no_signing_identity`, `unsupported_ios`,
-`automation_not_enabled`), `disconnected` with the cause, `runner_start_failed`,
+`automation_not_enabled`), `disconnected` with the cause, `runner_needs_usb` (the
+phone is listed over Wi-Fi only and the runner needs the cable), `runner_start_failed`,
 `runner_version_mismatch`, `invalid_bundle` and the rest, an app that is
 not installed being `app_not_found` and a runner that died and could not be
 started again (the driver's `runner_died`) `disconnected`, its message

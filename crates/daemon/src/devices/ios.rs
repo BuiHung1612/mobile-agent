@@ -3,7 +3,7 @@
 //! `crates/ios/README.md`'s Driver contract maps them. The driver registers
 //! only when `MOBIPILOT_DRIVERS` names `ios` ([`super::OPT_IN`]).
 //!
-//! - Discovery lists every iPhone attached over USB, ready or in the first
+//! - Discovery lists every iPhone attached over USB or Wi-Fi, ready or in the first
 //!   readiness state it has not passed (`device_locked`,
 //!   `developer_mode_off`...), the state's message from `crates/ios` its
 //!   advice. The driver opens on first use and keeps the host's signing
@@ -120,7 +120,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The iPhones attached over USB.
+/// The iPhones attached over USB or Wi-Fi.
 pub(crate) struct IosDevices {
     /// The driver, opened on first use.
     driver: Mutex<Option<Arc<IosDriver>>>,
@@ -810,6 +810,7 @@ pub(crate) fn target_info(device: DeviceInfo) -> TargetInfo {
         os: device.ios_version.map(|version| format!("iOS {version}")),
         state: device.readiness.code().to_owned(),
         advice,
+        transport: Some(device.connection.transport().to_owned()),
         driver: NAME.to_owned(),
         id: device.udid,
     }
@@ -1351,6 +1352,7 @@ mod tests {
     fn device(readiness: Readiness) -> DeviceInfo {
         DeviceInfo {
             udid: PHONE.into(),
+            connection: ios::Connection::Usb,
             name: Some("placeholder-iphone".into()),
             model: Some("iPhone14,6".into()),
             ios_version: Some("26.6.2".into()),

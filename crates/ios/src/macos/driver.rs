@@ -24,15 +24,15 @@ use tokio::time::timeout;
 
 use crate::bundle;
 use crate::compat;
-use crate::discovery::{self, usb_entries};
+use crate::discovery::{self, device_entries};
 use crate::driver::{Devices, Frames, Input, Lifecycle, Session};
 use crate::error::{Error, Result};
 use crate::frames::FrameStream;
 use crate::identity::IdentityCheck;
 use crate::model::{
-    AttachOptions, Attached, Button, Capture, Connected, DeviceInfo, Disconnect, DiskImage,
-    Dispatch, FrameOptions, FramePathStatus, InputChoice, InputPath, Installed, Key, LaunchOptions,
-    Launched, MountReport, MuxEntry, Point, Release, Released, Screen, Screenshot,
+    AttachOptions, Attached, Button, Capture, Connected, Connection, DeviceInfo, Disconnect,
+    DiskImage, Dispatch, FrameOptions, FramePathStatus, InputChoice, InputPath, Installed, Key,
+    LaunchOptions, Launched, MountReport, MuxEntry, Point, Release, Released, Screen, Screenshot,
     ScreenshotOptions, Swipe, TargetStatus, Terminated, Trust,
 };
 use crate::readiness::{self, Need, Readiness};
@@ -660,13 +660,14 @@ impl<H: Host> Core<H> {
 
     pub(crate) fn devices(&self) -> Result<Vec<DeviceInfo>> {
         self.runtime.block_on(async {
-            let entries = usb_entries(self.host.list().await?);
+            let entries = device_entries(self.host.list().await?);
             let identity = self.identity();
             let mut devices = Vec::with_capacity(entries.len());
             for entry in &entries {
                 let (values, probe) = self.host.probe(entry).await;
                 devices.push(discovery::device_info(
                     &entry.udid,
+                    &entry.connection,
                     &values,
                     probe,
                     &identity,
@@ -681,7 +682,7 @@ impl<H: Host> Core<H> {
             let entry = self.entry(target).await?;
             let (values, probe) = self.host.probe(&entry).await;
             let identity = self.identity();
-            let info = discovery::device_info(target, &values, probe, &identity);
+            let info = discovery::device_info(target, &entry.connection, &values, probe, &identity);
             readiness::assess(info.ios_version.as_deref(), &info.probe, &identity, need).map_err(
                 |readiness| Error::NotReady {
                     target: target.to_owned(),
@@ -721,7 +722,8 @@ impl<H: Host> Core<H> {
             readiness,
         };
         let (values, probe) = self.host.probe(&entry).await;
-        let mut device = discovery::device_info(target, &values, probe, &identity);
+        let mut device =
+            discovery::device_info(target, &entry.connection, &values, probe, &identity);
         let assess = |device: &DeviceInfo| {
             readiness::assess(
                 device.ios_version.as_deref(),
@@ -749,7 +751,8 @@ impl<H: Host> Core<H> {
                         offline: failure.offline,
                     })?;
                 let (values, probe) = self.host.probe(&entry).await;
-                device = discovery::device_info(target, &values, probe, &identity);
+                device =
+                    discovery::device_info(target, &entry.connection, &values, probe, &identity);
                 assess(&device).map_err(not_ready)?;
                 report
             }
@@ -916,6 +919,16 @@ impl<H: Host> Core<H> {
     pub(crate) fn attach(&self, target: &str, options: &AttachOptions) -> Result<Attached> {
         self.contained(target, async {
             let started = Instant::now();
+            // The runner's socket is the device's loopback, which usbmuxd's
+            // `Connect` reaches over USB only: a device listed on the
+            // network alone fails here, before the tunnel and the image.
+            if let Ok(entry) = self.entry(target).await
+                && entry.connection != Connection::Usb
+            {
+                return Err(Error::RunnerNeedsUsb {
+                    target: target.to_owned(),
+                });
+            }
             let (slot, connected) = self.connect_target(target).await?;
             let identity = self.identity();
             let device = &connected.device;
@@ -1297,9 +1310,10 @@ impl<H: Host> Core<H> {
         Arc::clone(slot)
     }
 
-    /// The USB entry of the device whose identifier is `target`.
+    /// The entry, USB or else Wi-Fi, of the device whose identifier is
+    /// `target`.
     async fn entry(&self, target: &str) -> Result<MuxEntry> {
-        usb_entries(self.host.list().await?)
+        device_entries(self.host.list().await?)
             .into_iter()
             .find(|entry| entry.udid == target)
             .ok_or_else(|| Error::NotFound {
@@ -1322,7 +1336,7 @@ pub(crate) mod tests {
     use crate::macos::dvt::{IS_RUNNING_PID, LAUNCH, PROCESS_CONTROL, SEND_SIGNAL};
     use crate::macos::fake::{Arg, FakeDevice, FakeLink, FakeMounter, FakeOpener};
     use crate::macos::fake_runner::FakeTestManager;
-    use crate::model::{Connection, DiskImage, MountPath, Probe, Trust};
+    use crate::model::{DiskImage, MountPath, Probe, Trust};
     use crate::readiness::Readiness;
     use crate::services;
 
@@ -1407,6 +1421,19 @@ pub(crate) mod tests {
                 probed: Mutex::new(Vec::new()),
                 others: Vec::new(),
             }
+        }
+
+        /// The recorded phone, ready, listed on the network only, as with
+        /// the cable out and Wi-Fi sync on.
+        pub(crate) fn wifi_only() -> FakeHost {
+            let mut host = FakeHost::ready();
+            // The fake device serves the number it was plugged in under.
+            host.listing = Ok(vec![MuxEntry {
+                udid: PHONE.into(),
+                device_id: host.device.usb_id(),
+                connection: Connection::Network,
+            }]);
+            host
         }
 
         /// The device of `udid`: the phone's or another's.
@@ -1601,6 +1628,51 @@ pub(crate) mod tests {
             "through its USB entry"
         );
         assert_eq!(probed[0].device_id, 1);
+        assert_eq!(phone.connection, Connection::Usb);
+    }
+
+    #[test]
+    fn a_phone_listed_on_the_network_only_is_listed_probed_and_connected_over_wifi() {
+        let core = core(FakeHost::wifi_only());
+        let devices = core.devices().expect("devices");
+        assert_eq!(devices.len(), 1, "{devices:?}");
+        assert_eq!(devices[0].connection, Connection::Network);
+        assert_eq!(devices[0].connection.transport(), "wifi");
+        assert_eq!(devices[0].readiness, Readiness::Ready);
+        let probed = core.host.probed.lock().expect("probed").clone();
+        assert_eq!(probed[0].connection, Connection::Network);
+        // Lockdown, the tunnel and the services need no runner.
+        core.require(PHONE, Need::Session).expect("ready");
+        let connected = core.connect(PHONE).expect("the tunnel opens over Wi-Fi");
+        assert_eq!(connected.device.connection, Connection::Network);
+    }
+
+    #[test]
+    fn an_attach_over_wifi_fails_runner_needs_usb_at_once_and_one_over_usb_still_attaches() {
+        let options = AttachOptions {
+            runner: crate::model::RunnerSpec::new("0.1.0"),
+            target_app: None,
+            timeout: Duration::from_secs(30),
+            input: InputChoice::Auto,
+        };
+        let wifi = core(FakeHost::wifi_only());
+        let started = Instant::now();
+        let error = wifi
+            .attach(PHONE, &options)
+            .expect_err("no runner over Wi-Fi");
+        assert_eq!(error.code(), "runner_needs_usb", "{error}");
+        assert!(!error.retryable());
+        let message = error.to_string();
+        assert!(message.contains("only works over USB"), "{message}");
+        assert!(message.contains("connect the cable"), "{message}");
+        assert!(started.elapsed() < Duration::from_secs(5), "failed fast");
+        // Nothing was connected for it.
+        assert_eq!(wifi.host.device.opens(), 0);
+        // With both entries listed the USB one serves, as before.
+        let host = FakeHost::ready();
+        host.device.install_runner("0.1.0");
+        let usb = core(host);
+        usb.attach(PHONE, &options).expect("attaches over USB");
     }
 
     /// Each unready phone, with the code a command on it fails with.
@@ -1742,7 +1814,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn an_identifier_no_usb_device_has_is_not_found_and_names_are_not_identifiers() {
+    fn an_identifier_no_device_has_is_not_found_and_names_are_not_identifiers() {
         let core = core(FakeHost::ready());
         for target in ["placeholder-udid-other", "placeholder-iphone", ""] {
             let error = core.require(target, Need::Trust).expect_err(target);

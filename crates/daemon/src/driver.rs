@@ -121,6 +121,9 @@ pub struct TargetInfo {
     /// What makes the target usable when its state keeps it from being
     /// automated, such as accepting the USB debugging prompt.
     pub advice: Option<String>,
+    /// How the host reaches it, where that varies: `usb` or `wifi` for a
+    /// physical iPhone, `None` for the other targets.
+    pub transport: Option<String>,
     /// The driver that found it.
     pub driver: String,
 }

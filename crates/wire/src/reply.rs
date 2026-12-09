@@ -141,6 +141,10 @@ pub struct Device {
     /// automated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advice: Option<String>,
+    /// How the host reaches a physical iPhone, `usb` or `wifi`; absent for
+    /// the other targets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport: Option<String>,
     pub claimed_by: Option<String>,
 }
 
