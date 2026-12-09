@@ -321,7 +321,7 @@ pub fn step_stats(samples: &[Sample], side: Side, step: &str) -> StepStats {
         sorted.sort_unstable();
         // True median; the nearest-rank p50 would pick the lower middle.
         let mid = sorted.len() / 2;
-        let median = if sorted.len() % 2 == 0 {
+        let median = if sorted.len().is_multiple_of(2) {
             (sorted[mid - 1] + sorted[mid]) as f64 / 2.0
         } else {
             sorted[mid] as f64
