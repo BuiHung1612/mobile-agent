@@ -45,6 +45,9 @@ pub(in crate::handlers) fn click(
             "--expect-transient needs nonempty text absent before the tap; nothing was tapped",
         ));
     }
+    // The selector a tap is aimed by, to find the element again when the
+    // replica was rebuilt between finding it and tapping it.
+    let mut reselect: Option<(Aim, Duration)> = None;
     let (mut aimed, reference, clicked, found, resolved) = match (
         arg("x", &args.x)?,
         arg("y", &args.y)?,
@@ -87,8 +90,12 @@ pub(in crate::handlers) fn click(
             } else {
                 Aim::parse(given)?
             };
+            let wait = timeout(&args.timeout, call)?;
             let (aimed, reference, found, resolved) =
-                aim::action_target(target, session, &aim, timeout(&args.timeout, call)?)?;
+                aim::action_target(target, session, &aim, wait)?;
+            if !matches!(aim, Aim::Ref(_)) {
+                reselect = Some((aim, wait));
+            }
             (aimed, reference, given.to_owned(), found, resolved)
         }
     };
@@ -108,6 +115,7 @@ pub(in crate::handlers) fn click(
     };
     let (element, hold) = match control {
         Some(control) => {
+            reselect = None;
             aimed = control
                 .reference
                 .map_or(Target::Point(control.bounds.center()), Target::Ref);
@@ -121,10 +129,24 @@ pub(in crate::handlers) fn click(
     };
     let revision = target.mirror.revision();
     let started = Instant::now();
-    let outcome = target.mirror.act(&Action::Tap {
-        target: aimed,
+    let outcome = match target.mirror.act(&Action::Tap {
+        target: aimed.clone(),
         hold,
-    })?;
+    }) {
+        // A selector names what is on the screen now, not an element: a ref
+        // the find issued went stale when a toast or a transition rebuilt
+        // the replica before the tap, which never went in, so find it again
+        // (ambiguity still fails, as the first find does).
+        Err(MirrorError::StaleRef { .. }) if reselect.is_some() => {
+            let (aim, wait) = reselect.take().unwrap_or_else(|| unreachable!());
+            let (again, ..) = aim::action_target(target, session, &aim, wait)?;
+            target.mirror.act(&Action::Tap {
+                target: again,
+                hold,
+            })?
+        }
+        other => other?,
+    };
     let dispatch = started.elapsed();
     if !outcome.accepted {
         return Err(rejected("tap"));

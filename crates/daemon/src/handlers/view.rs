@@ -145,19 +145,24 @@ fn context_warning(
     if confirmed {
         notes.push("secure_surface: the screen is uniformly black while the tree answers, as a secure window (login, CAPTCHA, payment; FLAG_SECURE) draws; needs_human: ask a human to take over this step rather than retry, an agent can neither see nor reliably drive it".into());
     }
+    // Controls without an accessibility name (stars, pickers, close and
+    // heart icons) cannot be told apart by text. `hints` gives each one's
+    // reachable center; without it a single line says they are there and how
+    // to see them, since a line per control in every snapshot would drown the
+    // listing the agent reads.
+    let unnamed: Vec<_> = snapshot
+        .elements
+        .iter()
+        .filter(|e| e.name.trim().is_empty() && (e.actionable || e.role.is_interactive()))
+        .filter_map(|e| {
+            target
+                .mirror
+                .visibility(e.id)
+                .and_then(|v| v.reachable)
+                .map(|bounds| (e, bounds.center()))
+        })
+        .collect();
     if hints {
-        let unnamed: Vec<_> = snapshot
-            .elements
-            .iter()
-            .filter(|e| e.name.trim().is_empty() && (e.actionable || e.role.is_interactive()))
-            .filter_map(|e| {
-                target
-                    .mirror
-                    .visibility(e.id)
-                    .and_then(|v| v.reachable)
-                    .map(|bounds| (e, bounds.center()))
-            })
-            .collect();
         for (e, point) in unnamed.iter().take(10) {
             let reference = e
                 .reference
@@ -171,6 +176,12 @@ fn context_warning(
                 unnamed.len() - 10
             ));
         }
+    } else if !unnamed.is_empty() {
+        notes.push(format!(
+            "{} unnamed control{} (no accessibility name); snapshot --hints gives their reachable centers",
+            unnamed.len(),
+            if unnamed.len() == 1 { "" } else { "s" }
+        ));
     }
     (!notes.is_empty()).then(|| notes.join("; "))
 }
@@ -1014,7 +1025,7 @@ mod tests {
     const SIBLINGS: &str = "degraded snapshot (sibling_collision): e12, e13 are identical siblings";
 
     #[test]
-    fn unnamed_actionable_nodes_get_point_hints_only_when_requested() {
+    fn unnamed_actionable_nodes_get_a_note_by_default_and_point_hints_when_requested() {
         use crate::{
             driver::{AttachOptions, Driver},
             fake::FakeDriver,
@@ -1035,7 +1046,13 @@ mod tests {
             .find(|e| e.role == mirror::Role::Button)
             .unwrap();
         button.name.clear();
-        assert!(super::context_warning(&mut target, &snapshot, false, None).is_none());
+        let note = super::context_warning(&mut target, &snapshot, false, None).unwrap();
+        assert!(
+            note.contains("unnamed control")
+                && note.contains("--hints")
+                && !note.contains("points"),
+            "{note}"
+        );
         let warning = super::context_warning(&mut target, &snapshot, true, None).unwrap();
         assert!(
             warning.contains("unnamed button") && warning.contains("points"),

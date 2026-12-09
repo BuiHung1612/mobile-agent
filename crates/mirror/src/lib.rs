@@ -36,7 +36,7 @@ mod wait;
 
 pub use delta::{DeltaSnapshot, RefChange, RefEntry, RefField, ScreenText, TreeSplice, new_text};
 pub use diff::{Change, Diff, Field};
-pub use error::{MirrorError, ResyncCause, StaleCause, code};
+pub use error::{MirrorError, ResyncCause, StaleCause, code, dev_overlay_advice};
 pub use frame::{DEFAULT_MAX_DIMENSION, DEFAULT_QUALITY, FrameImage, FrameRequest, TreeSkew};
 pub use geometry::{Point, Rect};
 pub use mirror::{

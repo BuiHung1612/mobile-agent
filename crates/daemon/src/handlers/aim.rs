@@ -728,14 +728,40 @@ fn levenshtein(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-/// How alike two texts are, case aside, from 0 to 1.
+/// How alike two texts are, case aside, from 0 to 1: the whole of them, or,
+/// for a query of 4 characters or more that a longer label nearly contains
+/// ("Sign in" against "Sign in to continue"), how closely the best part of
+/// the label matches it, held to 0.8 so that a whole match still ranks first.
 fn similarity(a: &str, b: &str) -> f64 {
     let (a, b) = (a.to_lowercase(), b.to_lowercase());
-    let longest = a.chars().count().max(b.chars().count());
+    let (short, long) = (a.chars().count(), b.chars().count());
+    let longest = short.max(long);
     if longest == 0 {
         return 0.0;
     }
-    1.0 - levenshtein(&a, &b) as f64 / longest as f64
+    let whole = 1.0 - levenshtein(&a, &b) as f64 / longest as f64;
+    if short < 4 || long <= short {
+        return whole;
+    }
+    whole.max(0.8 * (1.0 - nearest_part(&a, &b) as f64 / short as f64))
+}
+
+/// The least edit distance of `needle` to any part of `haystack`.
+fn nearest_part(needle: &str, haystack: &str) -> usize {
+    let h: Vec<char> = haystack.chars().collect();
+    let mut row: Vec<usize> = vec![0; h.len() + 1];
+    for (i, x) in needle.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, y) in h.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = (diagonal + usize::from(x != *y))
+                .min(above + 1)
+                .min(row[j] + 1);
+            diagonal = above;
+        }
+    }
+    row.into_iter().min().unwrap_or(needle.chars().count())
 }
 
 /// `failure` with the labels and identifiers on the screen now that
@@ -805,13 +831,24 @@ pub(crate) fn wait(
         Ok(outcome) => Ok(outcome),
         Err(MirrorError::WaitTimeout { waited, .. }) => {
             let summary = summary(target, session)?;
-            Err(Failure::new(
-                mirror::code::WAIT_TIMEOUT,
-                format!(
-                    "waited {} ms for {selector} to {}; the screen now shows {summary}",
-                    waited.as_millis(),
-                    condition.name()
+            // A wait for something to go away has no label to get wrong.
+            let query = matches!(
+                condition,
+                Condition::Appear | Condition::Enabled | Condition::Attached
+            )
+            .then(|| selector.identifier.as_deref().or(selector.text.as_deref()))
+            .flatten();
+            Err(suggesting(
+                target,
+                Failure::new(
+                    mirror::code::WAIT_TIMEOUT,
+                    format!(
+                        "waited {} ms for {selector} to {}; the screen now shows {summary}",
+                        waited.as_millis(),
+                        condition.name()
+                    ),
                 ),
+                query,
             ))
         }
         Err(error) => Err(error.into()),
@@ -1170,14 +1207,18 @@ pub(crate) fn wait_exact(
         let now = Instant::now();
         if now >= deadline {
             let summary = summary(target, session)?;
-            return Err(Failure::new(
+            let failure = Failure::new(
                 mirror::code::WAIT_TIMEOUT,
                 format!(
                     "waited {} ms for exact text {text:?} to {}; the screen now shows {summary}",
                     now.duration_since(started).as_millis(),
                     condition.name()
                 ),
-            ));
+            );
+            return Err(match condition {
+                Condition::Disappear | Condition::Detached => failure,
+                _ => suggesting(target, failure, Some(text)),
+            });
         }
         target.mirror.run_until((now + EXACT_SLICE).min(deadline))?;
     }
@@ -1267,6 +1308,15 @@ pub(crate) fn on_screen(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_label_that_nearly_contains_the_query_is_alike_but_less_than_the_whole() {
+        assert!(similarity("Sign in", "Sign in to continue") >= SUGGEST_FROM);
+        assert!(similarity("Sign in", "Sign in to continue") < similarity("Sign in", "Sign in"));
+        assert!(similarity("Singn in", "Sign in to continue") >= SUGGEST_FROM);
+        assert!(similarity("Checkout", "Order history and settings") < SUGGEST_FROM);
+        assert_eq!(nearest_part("abc", "xxabcxx"), 0);
+    }
 
     #[test]
     fn text_double_equals_is_an_exact_text_selector() {

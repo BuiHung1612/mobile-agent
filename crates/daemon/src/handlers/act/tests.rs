@@ -4076,6 +4076,51 @@ fn a_selector_that_matches_nothing_suggests_the_closest_labels_and_identifiers()
     }
 }
 
+/// A `wait --text` that times out names the labels on the screen closest to
+/// what it waited for, as a selector that matches nothing does, and says
+/// nothing for a text like nothing there.
+#[test]
+fn a_text_wait_that_times_out_suggests_the_closest_visible_texts() {
+    for platform in ["ios", "android"] {
+        let driver = FakeDriver::parse(platform).unwrap();
+        let (mut target, _) = recorded(&driver, FIXTURE, &[]);
+        let wait = |target: &mut Attached, args: serde_json::Value| {
+            super::super::run_on(target, "default", &request(&args.to_string())).unwrap_err()
+        };
+        for (args, suggested) in [
+            (
+                json!({"action": "wait", "text": "Usrname", "timeout": 100}),
+                "text=Username",
+            ),
+            (
+                json!({"action": "wait", "target": "text==Usernam", "timeout": 100}),
+                "text=Username",
+            ),
+        ] {
+            let failure = wait(&mut target, args.clone());
+            assert_eq!(failure.code, "wait_timeout", "{platform}: {args}");
+            assert!(
+                failure
+                    .message
+                    .contains(&format!("did you mean {suggested}")),
+                "{platform}: {args}: {}",
+                failure.message
+            );
+            assert_eq!(failure.data.unwrap()["didYouMean"][0], suggested);
+        }
+        let failure = wait(
+            &mut target,
+            json!({"action": "wait", "text": "qqqqqqqqqqqq", "timeout": 100}),
+        );
+        assert_eq!(failure.code, "wait_timeout", "{platform}");
+        assert!(
+            !failure.message.contains("did you mean"),
+            "{}",
+            failure.message
+        );
+    }
+}
+
 /// Item 4c: the replies of a sample flow on a fake target (an interactive
 /// snapshot, a click, a fill and a wait), as the wire prints them, stay
 /// within the size they had when the budget was set, plus 5 percent, so
