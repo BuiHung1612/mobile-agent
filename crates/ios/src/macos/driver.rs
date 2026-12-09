@@ -182,6 +182,9 @@ impl Lifecycle for IosDriver {
 /// What the driver keeps for one device.
 pub(crate) struct Target<H: Host> {
     pub(crate) target: String,
+    /// How usbmuxd lists the device this target was made for: a runner on a
+    /// network-only phone is reached through the tunnel, not usbmuxd.
+    connection: Connection,
     pub(crate) tunnel: Tunnel<H::Opener>,
     pub(crate) link: H::Link,
     pub(crate) test_manager: H::TestManager,
@@ -205,6 +208,43 @@ pub(crate) struct Target<H: Host> {
 }
 
 impl<H: Host> Target<H> {
+    /// Whether the runner is reached through the tunnel: the device is
+    /// listed on the network only, so usbmuxd's `Connect` would go to its
+    /// network address, where the loopback listener is not.
+    fn runner_over_tunnel(&self) -> bool {
+        self.connection == Connection::Network
+    }
+
+    /// The runner's launch environment: empty over USB, which leaves the
+    /// runner on the loopback as ever, and over the tunnel the tunnel's
+    /// device-side address to listen on, and the host's, the only peer it
+    /// serves, unless `MOBIPILOT_RUNNER_PEER_CHECK=off`.
+    pub(crate) fn runner_env(&self) -> Result<Vec<(&'static str, String)>> {
+        if !self.runner_over_tunnel() {
+            return Ok(Vec::new());
+        }
+        let ends = self.tunnel.ends().ok_or_else(|| Error::Device {
+            call: "the tunnel's addresses".into(),
+            reason: "no tunnel is open".into(),
+        })?;
+        let peer_check = std::env::var(crate::runner::PEER_CHECK_ENV).as_deref() != Ok("off");
+        Ok(ends.launch_env(peer_check))
+    }
+
+    /// A connection to the runner's `port`: through usbmuxd's `Connect` to
+    /// the device's loopback over USB, through the tunnel to the device's
+    /// tunnel address over Wi-Fi.
+    pub(crate) async fn runner_stream(
+        &mut self,
+        port: u16,
+    ) -> std::result::Result<Box<dyn idevice::ReadWrite>, String> {
+        if self.runner_over_tunnel() {
+            self.tunnel.connect_port(port).await
+        } else {
+            self.link.connect(port).await
+        }
+    }
+
     /// The phone's name, as its owner gave it, if the last connect read it.
     pub(crate) fn device_name(&self) -> Option<String> {
         self.device.as_ref().and_then(|device| device.name.clone())
@@ -919,16 +959,6 @@ impl<H: Host> Core<H> {
     pub(crate) fn attach(&self, target: &str, options: &AttachOptions) -> Result<Attached> {
         self.contained(target, async {
             let started = Instant::now();
-            // The runner's socket is the device's loopback, which usbmuxd's
-            // `Connect` reaches over USB only: a device listed on the
-            // network alone fails here, before the tunnel and the image.
-            if let Ok(entry) = self.entry(target).await
-                && entry.connection != Connection::Usb
-            {
-                return Err(Error::RunnerNeedsUsb {
-                    target: target.to_owned(),
-                });
-            }
             let (slot, connected) = self.connect_target(target).await?;
             let identity = self.identity();
             let device = &connected.device;
@@ -1290,6 +1320,7 @@ impl<H: Host> Core<H> {
             Arc::new(Slot {
                 state: tokio::sync::Mutex::new(Target {
                     target: entry.udid.clone(),
+                    connection: entry.connection.clone(),
                     tunnel: Tunnel::new(&entry.udid, self.host.opener(entry), self.limits),
                     link: self.host.link(entry),
                     test_manager: self.host.test_manager(entry),
@@ -1645,34 +1676,6 @@ pub(crate) mod tests {
         core.require(PHONE, Need::Session).expect("ready");
         let connected = core.connect(PHONE).expect("the tunnel opens over Wi-Fi");
         assert_eq!(connected.device.connection, Connection::Network);
-    }
-
-    #[test]
-    fn an_attach_over_wifi_fails_runner_needs_usb_at_once_and_one_over_usb_still_attaches() {
-        let options = AttachOptions {
-            runner: crate::model::RunnerSpec::new("0.1.0"),
-            target_app: None,
-            timeout: Duration::from_secs(30),
-            input: InputChoice::Auto,
-        };
-        let wifi = core(FakeHost::wifi_only());
-        let started = Instant::now();
-        let error = wifi
-            .attach(PHONE, &options)
-            .expect_err("no runner over Wi-Fi");
-        assert_eq!(error.code(), "runner_needs_usb", "{error}");
-        assert!(!error.retryable());
-        let message = error.to_string();
-        assert!(message.contains("only works over USB"), "{message}");
-        assert!(message.contains("connect the cable"), "{message}");
-        assert!(started.elapsed() < Duration::from_secs(5), "failed fast");
-        // Nothing was connected for it.
-        assert_eq!(wifi.host.device.opens(), 0);
-        // With both entries listed the USB one serves, as before.
-        let host = FakeHost::ready();
-        host.device.install_runner("0.1.0");
-        let usb = core(host);
-        usb.attach(PHONE, &options).expect("attaches over USB");
     }
 
     /// Each unready phone, with the code a command on it fails with.

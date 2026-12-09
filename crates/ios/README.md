@@ -1,8 +1,8 @@
 # mobipilot-ios
 
-Drives a physical iPhone over USB from the host (design D18 to D25, spec
-`ios-device-driver`); a phone reached over Wi-Fi is discovered, probed and
-given its tunnel and services, but not its runner (Readiness, last
+Drives a physical iPhone over USB, or over Wi-Fi through the CoreDevice
+tunnel (design D18 to D25, spec `ios-device-driver`; the Wi-Fi runner is
+written and tested against fakes only, not run on a phone: Readiness, last
 paragraph): discovery and readiness over usbmuxd and lockdown,
 the CoreDevice tunnel and the developer services over it, the developer
 disk image mounted when it is missing, app lifecycle through DVT and the
@@ -149,12 +149,32 @@ its cable in behaves as it always did. A device listed only on the network
 (cable out, Finder's "Show this iPhone when on Wi-Fi" on) keeps its network
 entry, and `DeviceInfo::connection` says which entry is used (`usb` or
 `wifi` in the daemon's `devices` and `status`). Over Wi-Fi the probe, lockdown,
-the tunnel, RSD and its services work (`docs/research/ios-wifi.md`), but the
-runner does not: its socket is the device's loopback, which usbmuxd's
-`Connect` reaches over USB only, so an attach on such a device fails at once
-with `runner_needs_usb`, before the tunnel or the image, naming the cable.
-The runner over Wi-Fi is an open design question, not a stage of this
-driver yet.
+the tunnel, RSD and its services work (measured, `docs/research/ios-wifi.md`).
+The runner's socket is the device's loopback, which usbmuxd's `Connect` is
+not expected to reach over a network entry, so for such a device the driver
+starts the runner with the tunnel's device-side address in its launch
+environment (`MOBIPILOT_RUNNER_BIND`, and the host's end as
+`MOBIPILOT_RUNNER_PEER`, which `ios::TunnelEnds::launch_env` builds), and
+reaches it through the tunnel it opened (`Tunnel::connect_port`) instead of
+`Link::connect`. A phone with a cable behaves as before, byte for byte: no
+variable, usbmuxd's `Connect`. Everything else of the attach (installing the
+runner through the installation proxy and AFC over the Network entry's
+usbmuxd provider, the test manager, DVT, `dtuhidd`, screenshots) goes the
+route it goes over USB. The runner listens on the tunnel's address only, and
+serves only the tunnel's host-side address, because its protocol can inject
+input; `agent-ios/README.md`, Over Wi-Fi, says why nothing wider was chosen.
+A runner older than 0.3.0 ignores the variable, so the driver reads the
+installed version from the installation proxy before a Wi-Fi start and
+replaces it with the bundle given, or fails `runner_version_mismatch`
+naming both versions. `runner_needs_usb`, which stage 1 added for a
+Wi-Fi attach, is gone: there is no case left where the cable is the only
+way. **Not verified on a phone**: that the runner process receives the
+variable, that it may bind the tunnel's address, that a connection through
+the host's software tunnel reaches it, that the installation proxy and AFC
+work over the Network provider, and the latency and stability of all of it
+(`docs/research/ios-wifi-device-test.md`). `MOBIPILOT_RUNNER_PEER_CHECK=off`
+on the daemon leaves the peer variable out, to rule the peer check out when
+a Wi-Fi attach times out at the runner's hello.
 
 | State | Code | When | The step its message names |
 |---|---|---|---|
@@ -690,17 +710,17 @@ The driver supports iOS 17.4 up to but not including 27 and refuses other
 versions with `unsupported_ios`, naming the version: lockdown's
 `CoreDeviceProxy` carries the tunnel from iOS 17.4, and iOS 27 drops
 `dtuhidd`'s reports unless a display stream runs, a path gated for later.
-Host input is gated further to iOS 18 and later. The runner needs the cable:
-over Wi-Fi only discovery, lockdown, the tunnel and the services were
-measured (iOS 18.5, iPhone SE 2020, 2026-12-09), and an attach fails
-`runner_needs_usb`. Only iOS 26.6.2 on an
+Host input is gated further to iOS 18 and later. Over Wi-Fi only discovery,
+lockdown, the tunnel and RSD were measured (iOS 18.5, iPhone SE 2020,
+2026-12-09); the runner over Wi-Fi is built and tested against fakes only.
+Only iOS 26.6.2 on an
 iPhone SE (3rd generation) under Xcode 27.0 (27A266a) and macOS 26.6.2 was
 exercised, with `idevice` 0.1.68. `ios::render_compatibility()` prints the
 range and the table below, which `ios::call_sites()` returns for `doctor`:
 
 | Call | Service | Validated on | Note |
 |---|---|---|---|
-| `ListDevices`, `ReadPairRecord`, `Connect` | usbmuxd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | the USB entry of a twice-listed phone, else the network entry (iOS 18.5 over Wi-Fi: listing, lockdown, tunnel and RSD, `docs/research/ios-wifi.md`; the runner's `Connect` not); the pairing record from usbmuxd, not `/var/db/lockdown` |
+| `ListDevices`, `ReadPairRecord`, `Connect` | usbmuxd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | the USB entry of a twice-listed phone, else the network entry (iOS 18.5 over Wi-Fi: listing, lockdown, tunnel and RSD, `docs/research/ios-wifi.md`; `Connect` to the runner's loopback port over a network entry not tried: over Wi-Fi the runner is reached through the tunnel instead, not run on a phone); the pairing record from usbmuxd, not `/var/db/lockdown` |
 | `GetValue` `DeviceName`, `ProductType`, `ProductVersion`, `BuildVersion` without a session; `StartSession` | lockdownd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | |
 | `GetValue` `DeveloperModeStatus` in `com.apple.security.mac.amfi` | lockdownd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | |
 | `GetValue` `PasswordProtected` | lockdownd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | read before every launch and every input; CoreDevice's `getlockstate` is listed but answers that it is not implemented on iOS 26.6.2 (S9), so it is never asked |

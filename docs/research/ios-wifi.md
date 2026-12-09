@@ -1,6 +1,6 @@
 # Physical iPhones over Wi-Fi: state of the note
 
-Research note for stage 1 of Wi-Fi support in `crates/ios`. It records what was measured on 2026-12-09 about reaching a physical iPhone without its cable, which routes exist, which one stage 1 takes, and the question stage 1 leaves open: how the runner is reached. Format follows `ios-device.md`; every claim is marked **[measured]** (observed on this host on the day), **[source]** (read in a source file, not run) or **[inferred]** (reasoned, not observed). Nothing in this note names a device, an address or an account: they appear as `<udid>`, `<ipv6 link-local>` and so on.
+Research note for stages 1 and 2 of Wi-Fi support in `crates/ios`. It records what was measured on 2026-12-09 about reaching a physical iPhone without its cable, which routes exist, which one stage 1 takes, the question stage 1 left open (how the runner is reached) and stage 2's answer, design A, **implemented against fakes and not run on a phone** (see "Stage 2" below, and `ios-wifi-device-test.md` for the one session that runs it). Format follows `ios-device.md`; every claim is marked **[measured]** (observed on this host on the day), **[source]** (read in a source file, not run) or **[inferred]** (reasoned, not observed). Nothing in this note names a device, an address or an account: they appear as `<udid>`, `<ipv6 link-local>` and so on.
 
 Reference host: macOS with Xcode, `idevice` =0.1.68 with this repo's features. Device: an iPhone SE (2020), iOS 18.5, cable unplugged, Finder's "Show this iPhone when on Wi-Fi" on, the phone on the same Wi-Fi as the Mac.
 
@@ -8,8 +8,8 @@ Reference host: macOS with Xcode, `idevice` =0.1.68 with this repo's features. D
 
 - **Take usbmuxd's Network entries.** With the cable out, usbmuxd lists the phone once, with `ConnectionType` `Network`. The driver already speaks usbmuxd, so discovery, `devices`, `doctor` and the readiness probe work with no new dependency, no pairing step and no daemon of another kind. [measured]
 - **Everything below the runner works through that entry.** Lockdown's `StartSession`, `CoreDeviceProxy` with the software tunnel and the RSD handshake all completed. [measured]
-- **The runner is not reached.** Its listener binds the device's loopback and the host reaches it with usbmuxd's `Connect`; that was not tried over Wi-Fi and is expected to fail. Stage 1 therefore fails an attach on a Wi-Fi-only device at once with `runner_needs_usb` rather than waiting for a refused connection. [inferred]
-- **The runner is left unchanged.** Exposing it beyond loopback is a security decision that is not made; the candidates are at the end.
+- **The runner was not reached in stage 1.** Its listener binds the device's loopback and the host reaches it with usbmuxd's `Connect`; that was not tried over Wi-Fi and is expected to fail. Stage 1 therefore failed an attach on a Wi-Fi-only device at once with `runner_needs_usb` rather than waiting for a refused connection. [inferred] Stage 2 removes that gate (below).
+- **The runner was left unchanged in stage 1.** Exposing it beyond loopback is a security decision; stage 2 takes the one candidate that exposes nothing beyond the tunnel.
 
 ## What was measured
 
@@ -55,18 +55,60 @@ What the code does tell us, for the designs below:
 
 Candidate designs:
 
-- **A. The runner listens on the tunnel's device-side address only, passed at launch.** The host puts the address in `runner_env`; the shim reads it and `agent_ios_start` binds it (and `Link::connect` goes through the tunnel's adapter instead of usbmuxd). No LAN exposure: the tunnel interface exists only for the host that opened it. Needs a shim and `agent-ios` change, a host change that connects through the tunnel's adapter (jktcp waits for each segment's acknowledgement, which `ios-device.md` measured as slow for bulk data; the runner's CBOR frames are small), and a measurement that an XCTest runner may bind on the tunnel interface and that the tunnel address is stable for the session. [inferred; nothing run]
+- **A. (implemented in stage 2, not verified on a phone: see "Stage 2")** **The runner listens on the tunnel's device-side address only, passed at launch.** The host puts the address in `runner_env`; the shim reads it and `agent_ios_start` binds it (and `Link::connect` goes through the tunnel's adapter instead of usbmuxd). No LAN exposure: the tunnel interface exists only for the host that opened it. Needs a shim and `agent-ios` change, a host change that connects through the tunnel's adapter (jktcp waits for each segment's acknowledgement, which `ios-device.md` measured as slow for bulk data; the runner's CBOR frames are small), and a measurement that an XCTest runner may bind on the tunnel interface and that the tunnel address is stable for the session. [inferred; nothing run]
 - **B. Loopback listener plus a host-side forward over a DVT or RSD service, if one exists.** Keeps the runner untouched. It needs a service that forwards a device port to the host; the 80 services listed were not examined for one, and `idevice` implements none that does. [not verified]
-- **C. Bind beyond loopback with a per-launch secret token.** The simplest change (bind `0.0.0.0` or `::`, send the token in the hello and refuse a connection without it). The listener is then reachable from the LAN for the session's life, and the protection is the token alone, which crosses the network unencrypted on that path. That is the security decision that is not made. [inferred]
+- **C. Bind beyond loopback with a per-launch secret token.** The simplest change (bind `0.0.0.0` or `::`, send the token in the hello and refuse a connection without it). The listener is then reachable from the LAN for the session's life, and the protection is the token alone, which crosses the network unencrypted on that path. **Deliberately not chosen**: the runner's protocol injects taps, swipes, keys and text into the foreground app and reads its screen, so a listener beyond the tunnel is a remote-control vulnerability for every host on the network, and a token over cleartext TCP does not close it. [inferred]
 
-Recommended order if the question is taken up: measure design A's two unknowns (a bind on the tunnel address by the runner process, and a connect from the host through the adapter) before anything else; it is the only design that adds no listener outside the tunnel. The decision is not part of stage 1.
+Recommended order was to measure design A's two unknowns (a bind on the tunnel address by the runner process, and a connect from the host through the adapter) before anything else; stage 2 built it so that the user measures them in one session.
 
-## What stage 1 does
+## What stage 1 did
 
 - `discovery::device_entries` keeps one entry per UDID, the USB one when both exist, a Network one otherwise; other connection types are still dropped. With a cable in, the result is what it was.
 - `DeviceInfo::connection`, and `transport` (`usb` or `wifi`) in the daemon's `devices` and `status` target entries and in `doctor`.
-- An attach (anything that installs, starts or talks to the runner) on a device whose only entry is Network fails with `runner_needs_usb`, before the tunnel and the disk image are touched. Install, launch and terminate through the tunnel's services are not blocked, and were not run over Wi-Fi. [not verified]
+- An attach on a device whose only entry is Network failed with `runner_needs_usb`, before the tunnel and the disk image were touched. Stage 2 removes the gate and the error code.
+
+## Stage 2: design A, implemented against fakes
+
+Everything here is **[source]** or **[tested against fakes]**; nothing was run on a phone (the phone was off for the work). Each unverified link is marked and listed again at the end.
+
+### What it does
+
+- **Host, launch.** For a device whose usbmuxd entry is Network (`Target::runner_over_tunnel`), `runner::start` reads the open tunnel's two addresses (`TunnelEnds`, from `CoreDeviceProxy::tunnel_info()`: `server_address` is the device's end, `client_address` the host's) and passes `MOBIPILOT_RUNNER_BIND=<device end>` and `MOBIPILOT_RUNNER_PEER=<host end>` in `TestConfig::runner_env`, which `idevice` 0.1.68's `build_launch_env` merges into the runner's launch environment. The addresses are read after the leftovers' termination, which may reopen the tunnel, and before each start. A USB device gets no variable. [source; tested against fakes]
+- **Host, connect.** `wait_hello` takes its connection from `Target::runner_stream`: `Tunnel::connect_port` (the `AdapterHandle`'s `connect_to_service_port`, which jktcp connects to the tunnel's device address) for a Network entry, `Link::connect` (usbmuxd's `Connect`) otherwise. A refused connection leaves the tunnel as it is and the poll goes on; the tunnel is not reopened inside it, since its addresses are what the runner bound. [source; tested against fakes]
+- **Runner.** The shim reads the two variables with `getenv` and passes them to `agent_ios_start(port, bind, peer, &err)`. `agent_ios::listen_plan` validates: the value must parse as an IP address and be loopback, private, unique-local or link-local, never unspecified, multicast or public (so `0.0.0.0`, `::` and a Wi-Fi interface address are refused). Without `MOBIPILOT_RUNNER_BIND` it listens on `127.0.0.1:27183` as before. A refusal, or a bind that fails, fails the shim's test with the reason (`XCTFail`); the host's session log keeps the failure and the attach reports `runner_start_failed` with it. With a peer set, `server::start` closes a connection from any other address unread. [tested: unit tests and fakes; the shim compiled and linked unsigned for iOS]
+- **Version.** `agent-ios/VERSION` is `0.3.0`. The host reads the installed runner's `CFBundleShortVersionString` from the installation proxy and, when a Wi-Fi start meets an older one (`ios::takes_bind`), replaces it with the bundle given or fails `runner_version_mismatch` naming both versions, instead of waiting for a hello that cannot come through the tunnel (an old runner listens on the loopback only). [tested against fakes]
+- **`runner_needs_usb` is removed.** No case is left where only the cable works: the tunnel route is what an attach takes, and its failures are the existing ones (`runner_start_failed`, `runner_version_mismatch`, a hello timeout). If the device session shows the tunnel route cannot work, the cable-only gate returns as a one-line check in `Core::attach`.
+- **Install.** The runner is installed through the installation proxy and AFC with `idevice`'s `install_package` over the `UsbmuxdProvider` built from the entry's device number, which for a Network entry is the Network number: no code differs. The tunnel route for the install was not built (the code has no seam for it: `Link::install` has one implementation over one provider). [not verified over Wi-Fi]
+
+### Safety
+
+- The listener binds one address, the tunnel's device end, never `0.0.0.0`, `::` or the Wi-Fi interface, and refuses at start any value that is not loopback, private, unique-local or link-local. The tunnel is a point-to-point link to the host that opened it.
+- Defence in depth: the runner serves only the tunnel's host end (`MOBIPILOT_RUNNER_PEER`), so a peer with another source address on that interface gets a closed connection.
+- The runner's protocol can inject input and read the screen, so exposure beyond the tunnel would be a vulnerability. Design C (bind beyond loopback plus a token) was deliberately not chosen. [inferred]
+- `MOBIPILOT_RUNNER_PEER_CHECK=off` on the daemon leaves the peer variable out of the launch, to rule the peer check out when a Wi-Fi attach times out; the listener is then still the tunnel's address alone.
+
+### Other steps of the attach that depend on USB
+
+Read in the code, not run:
+
+- **Camera frames.** The AVFoundation capture device exists for a cabled phone only. `camera::start` waits up to 4 s (`APPEARS_WITHIN`) for it, then the frame stream falls back to polled screenshots; over Wi-Fi every frame-stream start with `MOBIPILOT_IOS_FRAMES` unset or `auto` pays that wait. `MOBIPILOT_IOS_FRAMES=screenshots` skips it. Not changed. [source]
+- **Disk image mount.** `ImageMounter` runs over the usbmuxd provider of the Network entry; a mount, which uploads the image, is slower over Wi-Fi if it is needed (a phone that was mounted over the cable keeps its image). [not verified]
+- **Failure wording.** A phone that sleeps or leaves the Wi-Fi drops out of usbmuxd's listing, and the driver reports `Disconnected` with kind `unplugged`, "usbmuxd does not list it". The wording is about a cable; the recovery is the same. Not changed. [source]
+- **Cable plugged in mid-session.** The USB entry wins, its device number differs, the slot is replaced and the runner's session stopped; the next attach takes the cable. [source]
+- **The display stream's RTP/UDP and `devicectl`** are as before: the first is off by default (`capture::tests::the_display_stream_and_avfoundation_say_why_they_are_off`), the second is a fallback for the disk image that is transport-agnostic. [source]
+- DVT, `dtuhidd`, screenshots and the test manager use the tunnel's services, as over USB; nothing else in `connect_target` or `attach` names USB. [source]
+
+### What is not verified, in the order the device session meets it
+
+1. Whether the XCTest runner process receives `runner_env` (`build_launch_env` merges it into the launch environment of the process `launch_and_authorize_test_runner` starts; `idevice` uses it for WebDriverAgent's port overrides, which is evidence it reaches the xctrunner, not that it reaches the test bundle's process through `getenv`). [inferred]
+2. Whether the runner process may bind the tunnel's device-side address: the address is assigned to the device's tunnel interface by `CoreDeviceProxy`'s handshake on the host's connection; whether it exists as a local address for a process while the test manager's own, second CoreDeviceProxy connection is the one carrying the session, and whether both tunnels give the same device end, is not known. The runner binds the address of the host's tunnel and the host connects to it through that same tunnel, so a different address on the test manager's tunnel is no obstacle, a missing one is (`EADDRNOTAVAIL`, reported through `XCTFail`). [inferred]
+3. Whether a connection from the host through the software tunnel reaches the listener, and whether the source address it arrives from is the tunnel's host end, which the peer check relies on (`PEER_CHECK=off` rules that out). [inferred]
+4. Whether the installation proxy and AFC install the runner over the Network provider. [not verified]
+5. Latency of a snapshot, a click and a screenshot through jktcp (one acknowledged segment at a time, MTU 16000) against the cable, tunnel stability over minutes, and across the phone's sleep and the Mac's network change. [not verified]
+6. iOS versions other than 18.5 and phones other than the iPhone SE (2020). [not verified]
 
 ## Sources
+
+Stage 2 added `crates/ios/src/{runner,macos/runner,macos/tunnel,macos/driver,macos/fake,macos/fake_runner}.rs`, `agent-ios/src/{lib,server}.rs` and `agent-ios/shim/Runner.m`, and `idevice` 0.1.68's `src/services/core_device_proxy.rs` (`tunnel_info`, `create_software_tunnel`), `src/tunnel.rs` (`TunnelInfo`) and `src/services/dvt/xctest/mod.rs` (`TestConfig::runner_env`, `build_launch_env`).
 
 All measurements are this host's, 2026-12-09. Source reads: `crates/ios/src/discovery.rs`, `crates/ios/src/macos/{host,runner,driver}.rs`, `agent-ios/src/{lib,server}.rs`, `agent-ios/shim/Runner.m`, and `idevice` 0.1.68's `src/services/dvt/xctest/mod.rs`.

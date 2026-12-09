@@ -5,7 +5,8 @@ The resident runner for a physical iPhone (design D20 to D22, spec
 into an XCTest bundle, inside a re-signed copy of Xcode's `XCTRunner.app`.
 The driver in `crates/ios` installs it, starts it through the device's test
 manager once per session and reaches it over usbmuxd's `Connect` to the
-loopback port 27183, where it serves the device protocol of
+loopback port 27183 (over Wi-Fi: through the CoreDevice tunnel, to the
+tunnel's device-side address, see Over Wi-Fi), where it serves the device protocol of
 `crates/protocol`: the foreground's accessibility tree, read through
 XCTest's accessibility client and converted by the Simulator reader's
 `elements`; text typed or set into the focused field; and taps, swipes,
@@ -132,8 +133,8 @@ runs it after `agent-build`.
 
 ## Versions
 
-`VERSION` holds one semantic version, `0.2.2`. `build.rs` reads it into the
-crate, so the hello names `mobipilot-ios-runner 0.2.2`, and `build.sh`
+`VERSION` holds one semantic version, `0.3.0`. `build.rs` reads it into the
+crate, so the hello names `mobipilot-ios-runner 0.3.0`, and `build.sh`
 writes it into both Info.plists' `CFBundleShortVersionString`: the three
 cannot disagree. The driver asks for a version (`ios::RunnerSpec`), and a
 runner whose hello names another is replaced by the bundle the spec names;
@@ -143,7 +144,11 @@ attach with this one replaced it on the phone (task 4.2); `0.2.1` serves the
 keyboard's window bounded by what it draws while a hardware keyboard serves
 the field in focus, nothing or the strip of a keyboard toolbar (rn-app-fixes,
 design D52), and `0.2.2` the text effects window, which holds iOS's edit
-menu, bounded by what it draws, the menu's list or nothing (design D55).
+menu, bounded by what it draws, the menu's list or nothing (design D55),
+and `0.3.0` the listening address the host passes at launch (Over Wi-Fi);
+a runner older than that ignores the variable, and the driver, which reads
+the installed version from the installation proxy, replaces it before a Wi-Fi
+start (`ios::takes_bind`, `ios::BIND_SINCE`).
 Change `VERSION` whenever the runner changes what it serves.
 
 ## How it runs
@@ -151,7 +156,8 @@ Change `VERSION` whenever the runner changes what it serves.
 The driver starts the runner through `idevice`'s `xctest` session; XCTest
 loads the test bundle and runs `MobipilotRunnerTests.testRunner`, which
 never returns: it logs the idle waits the shim replaced, calls
-`agent_ios_start(27183)` and spins the main run loop, on which the shim
+`agent_ios_start(27183, bind, peer, &err)` with `MOBIPILOT_RUNNER_BIND` and
+`MOBIPILOT_RUNNER_PEER` as `getenv` gives them, and spins the main run loop, on which the shim
 runs the XCTest calls that want the main thread. Its `+setUp` sets
 `XCTDisableRemoteQueryEvaluation` and `DisableScreenshots`, as
 WebDriverAgent's does.
@@ -165,7 +171,8 @@ WebDriverAgent's does.
   waitForQuiescenceOnAllForegroundApplicationsAsPreEvent:]`; it has no
   `waitForQuiescenceIncludingAnimationsIdle:`, the selector WebDriverAgent
   replaces.
-- **The server.** One host connection at a time on `127.0.0.1:27183`,
+- **The server.** One host connection at a time on `127.0.0.1:27183` (or the
+  one address of Over Wi-Fi),
   driven by the protocol's `AgentSession`; every request runs on one worker
   thread, so the connection answers pings while a slow one runs, and a
   request during another is answered `busy`. A host that goes away, or
@@ -175,6 +182,44 @@ WebDriverAgent's does.
   version 1, a 16 MiB frame limit and the capabilities `tree`, `input`,
   `screenshot` and `text_set`. It sends no change events and streams no
   frames: the host takes the device's frames itself (design D23).
+
+## Over Wi-Fi
+
+**Not verified on a phone**: everything in this section is built and tested
+against fakes and a compile-only link of the bundle; whether the XCTest
+runner process receives its launch environment, whether it may bind the
+tunnel's address and whether a connection through the host's software tunnel
+reaches it were not run (`docs/research/ios-wifi-device-test.md` is the one
+session that settles them).
+
+A phone listed on the network only has no usbmuxd route to the loopback
+listener, so the host starts the runner with two entries in its launch
+environment, through the test manager's `TestConfig::runner_env`, and
+reaches it through the tunnel it opened:
+
+| Variable | Value | Effect |
+|---|---|---|
+| `MOBIPILOT_RUNNER_BIND` | the tunnel's device-side address | the agent listens on that address and port 27183 and on nothing else |
+| `MOBIPILOT_RUNNER_PEER` | the tunnel's host-side address | the agent closes, unread, a connection from any other address |
+
+Without `MOBIPILOT_RUNNER_BIND` the runner is what it was: the loopback, any
+local connection, no peer check. The agent validates the values
+(`agent_ios::listen_plan`): an address must parse and be loopback, private,
+unique-local or link-local, never `0.0.0.0` or `::`, a multicast address or
+a public one, so no value makes the runner listen on the Wi-Fi interface or
+on every interface. A value it refuses, or an address the phone cannot bind,
+makes the shim fail its test with the reason (`XCTFail`), which ends the
+test plan; the host's attach reports it as `runner_start_failed` with the
+reason in the message.
+
+**Why only the tunnel.** The runner's protocol injects taps, swipes, keys
+and text into whatever app is in front and reads its screen. Listening
+beyond the tunnel, on the Wi-Fi address or on every interface, would give
+anyone on the network that control for the session's life, protected at best
+by a token that would cross the network unencrypted. That design (C in
+`docs/research/ios-wifi.md`) was deliberately not chosen. The tunnel is a
+point-to-point link to the host that opened it, and the peer check refuses
+any other source address on it too.
 
 Each shim call runs in an autorelease pool of its own, since the worker
 thread has none, and returns a status with a message the agent frees.

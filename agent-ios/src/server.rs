@@ -1,5 +1,7 @@
 //! The runner's protocol end (design D20): a listener on the device's
-//! loopback, which the host reaches through usbmuxd's `Connect`, one host
+//! loopback, which the host reaches through usbmuxd's `Connect`, or, when
+//! the host asks, on the tunnel's device-side address alone (`lib.rs`,
+//! `listen_plan`), which the host reaches through the tunnel; one host
 //! connection at a time, the protocol's `AgentSession` driven over it, and
 //! every request run on one worker thread, so the connection keeps answering
 //! pings while a slow request runs. A request that arrives during another is
@@ -7,7 +9,7 @@
 //! which serves one Unix socket.
 
 use std::io::{self, Read as _, Write as _};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -46,8 +48,14 @@ pub fn config() -> AgentConfig {
 
 /// Listens on `address`, starts the worker that owns `handler`, and serves
 /// one host connection after another on a thread of its own; returns the
-/// address listened on once it listens.
-pub fn start<H: Handler>(address: SocketAddr, handler: H) -> io::Result<SocketAddr> {
+/// address listened on once it listens. With `peer` set, a connection from
+/// any other address is closed unread: the runner's protocol can inject
+/// input, so past the loopback only the tunnel's host end may speak to it.
+pub fn start<H: Handler>(
+    address: SocketAddr,
+    peer: Option<IpAddr>,
+    handler: H,
+) -> io::Result<SocketAddr> {
     let listener = TcpListener::bind(address)?;
     let bound = listener.local_addr()?;
     let mut worker = Worker::start(handler)?;
@@ -56,6 +64,14 @@ pub fn start<H: Handler>(address: SocketAddr, handler: H) -> io::Result<SocketAd
         .spawn(move || {
             for stream in listener.incoming() {
                 let Ok(stream) = stream else { continue };
+                if let Some(allowed) = peer
+                    && !stream
+                        .peer_addr()
+                        .is_ok_and(|from| from.ip().to_canonical() == allowed.to_canonical())
+                {
+                    eprintln!("mobipilot runner: refused a connection from another address");
+                    continue;
+                }
                 let _ = stream.set_nodelay(true);
                 match serve(stream, &mut worker) {
                     Ok(reason) => eprintln!("mobipilot runner: the connection ended: {reason}"),
@@ -267,9 +283,17 @@ mod tests {
     }
 
     fn serve(delay: Duration) -> (SocketAddr, Receiver<Call>) {
+        serve_for(None, delay)
+    }
+
+    fn serve_for(peer: Option<IpAddr>, delay: Duration) -> (SocketAddr, Receiver<Call>) {
         let (calls, recorded) = mpsc::channel();
-        let address = start((Ipv4Addr::LOCALHOST, 0).into(), Recorder { calls, delay })
-            .expect("the runner listens");
+        let address = start(
+            (Ipv4Addr::LOCALHOST, 0).into(),
+            peer,
+            Recorder { calls, delay },
+        )
+        .expect("the runner listens");
         (address, recorded)
     }
 
@@ -458,6 +482,26 @@ mod tests {
         drop(host);
         let mut again = Host::connect(address);
         again.ready();
+    }
+
+    #[test]
+    fn a_connection_from_the_allowed_peer_is_served_and_one_from_another_address_is_closed_unread()
+    {
+        // The host's end of the loopback is 127.0.0.1.
+        let (address, _) = serve_for(Some(Ipv4Addr::LOCALHOST.into()), Duration::ZERO);
+        Host::connect(address).ready();
+
+        let (address, _) = serve_for(Some(Ipv4Addr::new(127, 0, 0, 2).into()), Duration::ZERO);
+        let mut stranger = TcpStream::connect(address).expect("the kernel accepts it");
+        stranger
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .expect("a read timeout");
+        let mut byte = [0u8; 1];
+        assert_eq!(
+            stranger.read(&mut byte).ok(),
+            Some(0),
+            "the runner sent no hello, it closed"
+        );
     }
 
     const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/protocol/golden");

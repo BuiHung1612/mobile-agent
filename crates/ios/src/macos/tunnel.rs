@@ -9,6 +9,8 @@
 use std::future::Future;
 use std::time::{Duration, Instant};
 
+use idevice::ReadWrite;
+
 use idevice::core_device_proxy::CoreDeviceProxy;
 use idevice::provider::{RsdProvider, UsbmuxdProvider};
 use idevice::rsd::RsdHandshake;
@@ -19,6 +21,7 @@ use tokio::time::timeout;
 
 use crate::error::{Error, Result};
 use crate::model::{Disconnect, TunnelStatus};
+use crate::runner::TunnelEnds;
 use crate::services;
 
 use super::host::describe;
@@ -29,11 +32,11 @@ pub(crate) trait Opener: Send + Sync + 'static {
     /// Reaches the device's service ports once the tunnel is open.
     type Provider: RsdProvider + Send + Sync + 'static;
 
-    /// Opens a tunnel: a provider of connections to the device's ports, and
-    /// the port RSD answers on.
+    /// Opens a tunnel: a provider of connections to the device's ports, the
+    /// port RSD answers on, and the tunnel's two addresses.
     fn open(
         &self,
-    ) -> impl Future<Output = std::result::Result<(Self::Provider, u16), String>> + Send;
+    ) -> impl Future<Output = std::result::Result<(Self::Provider, u16, TunnelEnds), String>> + Send;
 
     /// Closes the tunnel `provider` reaches.
     fn close(&self, provider: &mut Self::Provider) -> impl Future<Output = ()> + Send;
@@ -66,6 +69,7 @@ impl Default for Limits {
 struct Link<P> {
     provider: P,
     handshake: RsdHandshake,
+    ends: TunnelEnds,
 }
 
 /// The tunnel to one device, opened on first use and kept.
@@ -97,7 +101,7 @@ impl<O: Opener> Tunnel<O> {
         }
         let started = Instant::now();
         let opened = timeout(self.limits.open, self.opener.open()).await;
-        let (mut provider, rsd_port) = match opened {
+        let (mut provider, rsd_port, ends) = match opened {
             Ok(Ok(opened)) => opened,
             Ok(Err(cause)) => {
                 return Err(Error::Disconnected {
@@ -122,6 +126,7 @@ impl<O: Opener> Tunnel<O> {
                 self.link = Some(Link {
                     provider,
                     handshake,
+                    ends,
                 });
                 return Ok(());
             }
@@ -195,6 +200,43 @@ impl<O: Opener> Tunnel<O> {
         }
     }
 
+    /// The two ends of the open tunnel, `None` while none is open.
+    pub(crate) fn ends(&self) -> Option<TunnelEnds> {
+        self.link.as_ref().map(|link| link.ends)
+    }
+
+    /// A connection to `port` on the device's tunnel address, where the
+    /// runner listens when it is reached through the tunnel, opening the
+    /// tunnel first when it is not open. A refusal, which is what the port
+    /// answers until the runner listens, leaves the tunnel as it is, so the
+    /// caller may try again; the tunnel is never reopened here, since its
+    /// addresses are what the runner was told to bind.
+    pub(crate) async fn connect_port(
+        &mut self,
+        port: u16,
+    ) -> std::result::Result<Box<dyn ReadWrite>, String> {
+        self.open().await.map_err(|error| error.to_string())?;
+        let link = self.link.as_mut().expect("an open tunnel");
+        let connection = timeout(
+            self.limits.connect,
+            link.provider.connect_to_service_port(port),
+        )
+        .await
+        .map_err(|_| {
+            format!(
+                "the tunnel did not connect port {port} within {:?}",
+                self.limits.connect
+            )
+        })?;
+        connection.map_err(|error| {
+            format!(
+                "the tunnel's connection to {} port {port}: {}",
+                link.ends.device,
+                describe(&error)
+            )
+        })
+    }
+
     /// Whether a tunnel is open: one opened and not closed since, though it
     /// may have dropped.
     pub(crate) fn is_open(&self) -> bool {
@@ -262,15 +304,24 @@ pub(crate) struct UsbTunnel {
 impl Opener for UsbTunnel {
     type Provider = AdapterHandle;
 
-    async fn open(&self) -> std::result::Result<(AdapterHandle, u16), String> {
+    async fn open(&self) -> std::result::Result<(AdapterHandle, u16, TunnelEnds), String> {
         let proxy = CoreDeviceProxy::connect(&self.provider)
             .await
             .map_err(|error| format!("CoreDeviceProxy: {}", describe(&error)))?;
-        let rsd_port = proxy.tunnel_info().server_rsd_port;
+        let info = proxy.tunnel_info();
+        let rsd_port = info.server_rsd_port;
+        let address = |name: &str, text: &str| {
+            text.parse::<std::net::IpAddr>()
+                .map_err(|error| format!("CoreDeviceProxy's {name} address {text:?}: {error}"))
+        };
+        let ends = TunnelEnds {
+            device: address("device", &info.server_address)?,
+            host: address("host", &info.client_address)?,
+        };
         let adapter = proxy
             .create_software_tunnel()
             .map_err(|error| format!("jktcp's tunnel: {}", describe(&error)))?;
-        Ok((adapter.to_async_handle(), rsd_port))
+        Ok((adapter.to_async_handle(), rsd_port, ends))
     }
 
     async fn close(&self, provider: &mut AdapterHandle) {

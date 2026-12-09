@@ -19,6 +19,58 @@ pub fn is_expected(spec: &RunnerSpec, agent: &str) -> bool {
     reported_version(&spec.name, agent) == Some(spec.version.as_str())
 }
 
+/// The launch environment variable that has the runner listen on one
+/// address, the tunnel's device-side one, instead of the loopback
+/// (`agent_ios::BIND_ENV`).
+pub const BIND_ENV: &str = "MOBIPILOT_RUNNER_BIND";
+
+/// The launch environment variable that names the only address the runner
+/// serves, the tunnel's host-side one (`agent_ios::PEER_ENV`).
+pub const PEER_ENV: &str = "MOBIPILOT_RUNNER_PEER";
+
+/// The host's setting that leaves [`PEER_ENV`] out of the launch, for a
+/// session where the runner's peer check refuses the host's own connection:
+/// `MOBIPILOT_RUNNER_PEER_CHECK=off`.
+pub const PEER_CHECK_ENV: &str = "MOBIPILOT_RUNNER_PEER_CHECK";
+
+/// The first runner version that reads [`BIND_ENV`]; an older one ignores
+/// it and listens on the loopback only, which the tunnel does not reach.
+pub const BIND_SINCE: (u64, u64, u64) = (0, 3, 0);
+
+/// The two ends of the CoreDevice tunnel the host opened: the device's
+/// address inside it, where the runner listens when it is reached through
+/// the tunnel, and the host's, the only address that may connect.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TunnelEnds {
+    pub device: std::net::IpAddr,
+    pub host: std::net::IpAddr,
+}
+
+impl TunnelEnds {
+    /// The runner's launch environment for a runner reached through this
+    /// tunnel, `peer_check` leaving the host's address in or out.
+    pub fn launch_env(&self, peer_check: bool) -> Vec<(&'static str, String)> {
+        let mut env = vec![(BIND_ENV, self.device.to_string())];
+        if peer_check {
+            env.push((PEER_ENV, self.host.to_string()));
+        }
+        env
+    }
+}
+
+/// Whether a runner of `version` reads [`BIND_ENV`]; an unreadable version
+/// is not known to.
+pub fn takes_bind(version: &str) -> bool {
+    let core = version.split(['-', '+']).next().unwrap_or_default();
+    let mut parts = core.split('.').map(str::parse::<u64>);
+    match (parts.next(), parts.next(), parts.next(), parts.next()) {
+        (Some(Ok(major)), Some(Ok(minor)), Some(Ok(patch)), None) => {
+            (major, minor, patch) >= BIND_SINCE
+        }
+        _ => false,
+    }
+}
+
 /// Why the test manager's session ended before the runner's hello, read
 /// from what `idevice` reported.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,6 +146,44 @@ mod tests {
             reported_version("mobipilot-ios-runner", "mobipilot-ios-runnerx 1"),
             None
         );
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn the_launch_environment_names_the_runners_variables_and_the_tunnels_two_ends() {
+        // The names are the runner's own (agent-ios's `lib.rs`).
+        assert_eq!(BIND_ENV, agent_ios::BIND_ENV);
+        assert_eq!(PEER_ENV, agent_ios::PEER_ENV);
+        let ends = TunnelEnds {
+            device: "fd00:db8::1".parse().unwrap(),
+            host: "fd00:db8::2".parse().unwrap(),
+        };
+        assert_eq!(
+            ends.launch_env(true),
+            vec![
+                ("MOBIPILOT_RUNNER_BIND", "fd00:db8::1".to_owned()),
+                ("MOBIPILOT_RUNNER_PEER", "fd00:db8::2".to_owned())
+            ]
+        );
+        assert_eq!(ends.launch_env(false).len(), 1);
+        // What the host passes is what the runner accepts.
+        let plan = agent_ios::listen_plan(
+            crate::model::RUNNER_PORT,
+            Some(&ends.launch_env(true)[0].1),
+            Some(&ends.launch_env(true)[1].1),
+        )
+        .expect("the runner takes the tunnel's addresses");
+        assert_eq!(plan.address.ip(), ends.device);
+        assert_eq!(plan.peer, Some(ends.host));
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn the_runner_built_beside_the_driver_takes_the_address_and_an_older_one_does_not() {
+        assert!(takes_bind(agent_ios::VERSION));
+        assert!(takes_bind("0.3.0") && takes_bind("0.10.1") && takes_bind("1.0.0-rc.1"));
+        assert!(!takes_bind("0.2.2") && !takes_bind("0.2.99"));
+        assert!(!takes_bind("") && !takes_bind("0.3") && !takes_bind("x.y.z"));
     }
 
     #[test]
