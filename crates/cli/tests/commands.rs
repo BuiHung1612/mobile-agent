@@ -54,6 +54,16 @@ fn open_launches_an_app_and_close_stops_it_and_releases_the_target() {
 }
 
 #[test]
+fn close_on_a_target_nothing_attached_stops_nothing_and_does_not_attach_it() {
+    let env = TestEnv::start("android");
+    let closed = env.cli(&["--json", "close"]).ok().json();
+    assert_eq!(closed["data"]["closed"], true, "{closed}");
+    assert_eq!(closed["data"]["app"], Value::Null, "{closed}");
+    let status = env.cli(&["--json", "status"]).ok().json();
+    assert_eq!(status["data"]["targets"][0]["attached"], false, "{status}");
+}
+
+#[test]
 fn click_by_coordinates_taps_the_point_in_device_points() {
     let env = TestEnv::start("android");
     // The launcher's Fixture button spans [16, 96, 392, 144] in points.

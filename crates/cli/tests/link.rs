@@ -83,6 +83,31 @@ fn a_url_nothing_handles_fails_with_no_handler() {
 }
 
 #[test]
+fn expect_noop_turns_a_link_that_changes_nothing_into_a_success_and_a_change_into_a_failure() {
+    let env = TestEnv::start("ios");
+    let reply = env
+        .cli(&[
+            "--json",
+            "link",
+            "nothing-registers-this://x",
+            "--expect-noop",
+        ])
+        .ok()
+        .json();
+    assert_eq!(reply["data"]["noop"], true, "{reply}");
+    let human = env
+        .cli(&["link", "nothing-registers-this://x", "--expect-noop"])
+        .ok()
+        .stdout;
+    assert!(human.contains("changed nothing, as expected"), "{human}");
+    let changed = env
+        .cli(&["--json", "link", "fixture://list", "--expect-noop"])
+        .failed()
+        .json();
+    assert_eq!(changed["code"], "unexpected_change", "{changed}");
+}
+
+#[test]
 fn a_string_that_is_no_url_is_refused_before_the_target_is_touched() {
     let env = TestEnv::start("android");
     for bad in ["not a url", "orders", "://x", "fixture://list\n"] {

@@ -401,6 +401,12 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
             if a.no_confirm {
                 step.argv.push("--no-confirm".into());
             }
+            if a.expect_noop {
+                step.argv.push("--expect-noop".into());
+            }
+            if a.tree_only {
+                step.argv.push("--tree-only".into());
+            }
         }
         Command::Close(a) => {
             step.argv.push("close".into());

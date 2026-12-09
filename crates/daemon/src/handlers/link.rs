@@ -5,10 +5,13 @@
 use std::time::Instant;
 
 use mirror::backend::Owner;
-use mirror::{SettleOptions, SnapshotOptions};
+use mirror::{SettleOptions, Signals, SnapshotOptions};
 use serde_json::{Value, json};
 
-use super::{Call, DEFAULT_TIMEOUT, bounded, front_of, millis, origin, settle_max, view};
+use super::{
+    Call, DEFAULT_TIMEOUT, FirstTree, bounded, first_tree, front_of, millis, origin, settle_max,
+    view,
+};
 use crate::driver::Platform;
 use crate::wire::{Failure, Success, arg, code, needed};
 use crate::worker::{Attached, Outcome};
@@ -122,6 +125,11 @@ pub(super) fn link(target: &mut Attached, call: &Call, args: &::wire::Link) -> O
         .transpose()?;
     settle_max(&args.timeout)?;
     let started = Instant::now();
+    let signals = if args.tree_only {
+        Signals::TreeOnly
+    } else {
+        Signals::TreeAndFrames
+    };
     let ios = target.info.platform == Platform::Ios;
     let before = front_of(target)?;
     // An iPhone's URL goes to an app by bundle id, so the one in front is
@@ -143,7 +151,7 @@ pub(super) fn link(target: &mut Attached, call: &Call, args: &::wire::Link) -> O
         args.app.as_deref().or(fronting.as_deref()),
         started + explicit.unwrap_or(DEFAULT_TIMEOUT),
     )?;
-    let mut settle = settle_by(target, delivering, (started, explicit))?;
+    let mut settle = settle_by(target, delivering, (started, explicit), signals)?;
     let mut dialog = target.mirror.system_dialog();
     let mut confirmed = false;
     if ios && !args.no_confirm && dialog.is_some() {
@@ -158,18 +166,50 @@ pub(super) fn link(target: &mut Attached, call: &Call, args: &::wire::Link) -> O
                 },
             )?;
             confirmed = true;
-            settle = settle_by(target, Instant::now(), (started, explicit))?;
+            settle = settle_by(target, Instant::now(), (started, explicit), signals)?;
             dialog = target.mirror.system_dialog();
         }
     }
     let (app, is_app) = front(target)?;
-    if ios && !confirmed && dialog.is_none() && settle.changes == 0 && app == before {
+    let noop = !confirmed && dialog.is_none() && settle.changes == 0 && app == before;
+    if args.expect_noop && !noop {
+        return Err(Failure::new(
+            code::UNEXPECTED_CHANGE,
+            format!(
+                "{url} was expected to change nothing, but the screen changed ({} changes, {app} in front); take a snapshot to see it",
+                settle.changes
+            ),
+        ));
+    }
+    if ios && noop && !args.expect_noop {
         return Err(Failure::new(
             code::NO_HANDLER,
             format!(
-                "{url} changed nothing on screen and raised no alert: no app handles it, or it leads to the screen already in front"
+                "{url} changed nothing on screen and raised no alert: no app handles it, or it leads to the screen already in front; pass --expect-noop when no change is the expected result"
             ),
         ));
+    }
+    // A cold-started app answers with its launch splash, which lists nothing
+    // to act on: wait, within the call's bound, for the first screen with
+    // content, then settle on it. One probe costs a read when the screen has
+    // content already.
+    let mut splash = false;
+    if is_app
+        && !app.is_empty()
+        && dialog.is_none()
+        && matches!(
+            first_tree(target, &app, None, Instant::now())?,
+            FirstTree::Splash
+        )
+    {
+        let by = started + explicit.unwrap_or(DEFAULT_TIMEOUT);
+        match first_tree(target, &app, None, by)? {
+            FirstTree::Shown(_) => {
+                settle = settle_by(target, Instant::now(), (started, explicit), signals)?;
+                dialog = target.mirror.system_dialog();
+            }
+            _ => splash = true,
+        }
     }
     let named = args
         .app
@@ -190,8 +230,16 @@ pub(super) fn link(target: &mut Attached, call: &Call, args: &::wire::Link) -> O
     data["app"] = app.clone().into();
     data["confirmed"] = confirmed.into();
     data["settled"] = settle.settled.into();
+    if noop {
+        data["noop"] = true.into();
+    }
     data["elapsedMs"] = millis(elapsed).into();
     let mut warnings: Vec<String> = listed.warning.into_iter().collect();
+    if splash {
+        warnings.push(format!(
+            "{app} showed only its launch splash until the call's bound; wait for one of its elements before you act"
+        ));
+    }
     if let Some(dialog) = &dialog {
         data["alert"] = json!(dialog);
         warnings.push(format!(
@@ -233,6 +281,7 @@ fn settle_by(
     target: &mut Attached,
     since: Instant,
     (started, explicit): (Instant, Option<std::time::Duration>),
+    signals: Signals,
 ) -> Result<Settled, Failure> {
     let max = match explicit {
         Some(total) => (started + total).saturating_duration_since(Instant::now()),
@@ -240,6 +289,7 @@ fn settle_by(
     };
     let options = SettleOptions {
         max,
+        signals,
         ..SettleOptions::default()
     };
     let by = explicit.map(|total| started + total);

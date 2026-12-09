@@ -75,6 +75,8 @@ pub mod code {
     pub const CANCELLED: &str = mirror::code::CANCELLED;
     /// `link`: nothing on the target handles the URL.
     pub const NO_HANDLER: &str = "no_handler";
+    /// `link --expect-noop`: the link changed the screen.
+    pub const UNEXPECTED_CHANGE: &str = "unexpected_change";
     /// The daemon failed unexpectedly.
     pub const INTERNAL: &str = "internal";
 }

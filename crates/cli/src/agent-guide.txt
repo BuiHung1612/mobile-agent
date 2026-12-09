@@ -51,7 +51,7 @@ Acting
   swipe up | swipe X1 Y1 X2 Y2   move the finger
   open com.example.app        launch an app and leave it in front, else fail
                               not_in_front; close stops it and frees the target
-  link myapp://orders       deep link (iPhone too): settle, list; --no-confirm, no_handler
+  link myapp://orders       deep link: settle, list; --no-confirm; --expect-noop
   A tap goes to the part of an element you can see, and warns when that is not
   most of it. Its reply names what it hit, hit button "Sign in", hit text
   "Address" (no ref) without a ref, the labeled one under a view with no label,

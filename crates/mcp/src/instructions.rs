@@ -44,7 +44,7 @@ const TABLE: &str = "The guide below is the mobipilot CLI's; through this server
   open com.example.app             open {app: \"com.example.app\"}; --force is {force: true}
   open com.example.app --wait      open {app: \"com.example.app\", wait: true}; fail unless foreground within timeout
   device release --stale           device_release {stale: true}; release claims idle for 5 minutes, never in-flight commands
-  link myapp://orders            link {url: \"myapp://orders\"}; --app is {app: \"ID\"}, --no-confirm is {noConfirm: true}
+  link myapp://orders            link {url: \"myapp://orders\"}; --app is {app: \"ID\"}, --no-confirm is {noConfirm: true}, --expect-noop is {expectNoop: true}, --tree-only is {treeOnly: true}
   close | close --keep             close | close {keep: true}
   wait --change [--frames]         wait {change: true}, with {frames: true} for --frames
   wait --settle                    wait {settle: true}

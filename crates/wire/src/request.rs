@@ -320,6 +320,25 @@ pub struct Link {
     )]
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
     pub no_confirm: bool,
+    /// The link is expected to change nothing (it leads to the screen
+    /// already in front): succeed when nothing changed, fail with
+    /// `unexpected_change` when something did.
+    #[serde(
+        default,
+        deserialize_with = "param::flag",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub expect_noop: bool,
+    /// Settle on tree changes alone, ignoring frames, as `wait --tree-only`
+    /// does: for a screen whose animations keep the frames changing.
+    #[serde(
+        default,
+        deserialize_with = "param::flag",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub tree_only: bool,
     /// The longest wait for the link's first effect and the screen's
     /// settling, in milliseconds; without it, 3000 to settle.
     #[serde(default, skip_serializing_if = "Param::is_none")]

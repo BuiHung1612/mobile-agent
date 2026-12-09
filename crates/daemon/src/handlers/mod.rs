@@ -958,7 +958,7 @@ fn first_tree(
         if read_after && shows(&snapshot, app) {
             // A splash lists nothing interactive; only then does the full
             // listing say whether the app shows more than one.
-            let listed = in_app_windows(&snapshot).next().is_some();
+            let listed = in_app_windows(&snapshot).any(|element| !dev_overlay(element));
             if listed || !is_splash(&target.mirror.snapshot(&SnapshotOptions::full())?) {
                 return Ok(FirstTree::Shown(Instant::now()));
             }
@@ -996,19 +996,34 @@ fn in_app_windows(snapshot: &Snapshot) -> impl Iterator<Item = &Element> {
 /// Whether `listing`, a full listing, shows only a launch splash in the
 /// app's windows: nothing listed, as the Expo fixture's empty React Native
 /// root view reads, or a single image, as Bluesky's
-/// `image [id=SplashScreenLegacy]`, or a single element whose identifier or
-/// class says splash.
+/// `image [id=SplashScreenLegacy]`, or any element whose identifier or
+/// class says splash, as a React Native BootSplash's images beside the dev
+/// client's "Downloading 100%" text do (the caller has found nothing
+/// interactive in the app's windows).
 fn is_splash(listing: &Snapshot) -> bool {
-    let mut listed = in_app_windows(listing);
-    match (listed.next(), listed.next()) {
+    splash_like(in_app_windows(listing).filter(|element| !dev_overlay(element)))
+}
+
+/// React Native's development-only LogBox badge, which a debug build shows
+/// over a splash or a blank screen and which lists as an interactive
+/// element: it is no content of the app.
+fn dev_overlay(element: &Element) -> bool {
+    element
+        .name
+        .to_ascii_lowercase()
+        .contains("open debugger to view warnings")
+}
+
+fn splash_like<'a>(mut listed: impl Iterator<Item = &'a Element>) -> bool {
+    let says_splash = |text: &str| text.to_ascii_lowercase().contains("splash");
+    let names_splash = |element: &Element| {
+        element.identifier.as_deref().is_some_and(says_splash) || says_splash(&element.class)
+    };
+    let (first, second) = (listed.next(), listed.next());
+    match (first, second) {
         (None, _) => true,
-        (Some(only), None) => {
-            let says_splash = |text: &str| text.to_ascii_lowercase().contains("splash");
-            only.role == Role::Image
-                || only.identifier.as_deref().is_some_and(says_splash)
-                || says_splash(&only.class)
-        }
-        _ => false,
+        (Some(only), None) => only.role == Role::Image || names_splash(only),
+        (Some(a), Some(b)) => names_splash(a) || names_splash(b) || listed.any(names_splash),
     }
 }
 
@@ -1025,6 +1040,24 @@ fn shows(snapshot: &Snapshot, app: &str) -> bool {
 /// Closes the session's app and releases its target; with `keep`, releases
 /// the target and leaves the app running (design D9 of mcp-server).
 fn close(daemon: &Daemon, request: &Request, keep: bool) -> Outcome {
+    // A target the daemon does not hold attached has no session with an app
+    // to stop (the session's app lives in the attachment), so attaching it
+    // only to find that out costs the attach: the frame stream, the
+    // Simulator's preference checks and a first tree read, 600 ms and more.
+    let idle = {
+        let mut registry = daemon.registry();
+        let target = registry.resolve(&request.session, &selection(request)?)?;
+        (!registry.is_attached(&target.id)).then_some(target)
+    };
+    if let Some(target) = idle {
+        let mut registry = daemon.registry();
+        registry.release(&target.id, &request.session);
+        let mut data = json!({"closed": true, "app": Value::Null, "target": target.id});
+        if keep {
+            data["kept"] = true.into();
+        }
+        return Ok(Success::new(data));
+    }
     let (success, target) = on_target(daemon, request, move |attached, call| {
         close_app(attached, call, keep)
     })?;
@@ -1096,4 +1129,62 @@ pub(crate) fn verdict_warning(verdict: &Verdict) -> Option<String> {
         codes.join(", "),
         verdict.advice().join("; ")
     ))
+}
+
+#[cfg(test)]
+mod splash_tests {
+    use super::*;
+
+    fn el(role: Role, identifier: Option<&str>, name: &str) -> Element {
+        Element {
+            id: mirror::ElementId(1),
+            reference: None,
+            role,
+            name: name.to_owned(),
+            identifier: identifier.map(str::to_owned),
+            value: None,
+            bounds: mirror::Rect::new(0.0, 0.0, 10.0, 10.0),
+            enabled: true,
+            focused: false,
+            selected: false,
+            checked: None,
+            visible: None,
+            actionable: false,
+            window: 0,
+            depth: 0,
+            class: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_react_native_boot_splash_of_images_and_a_download_text_is_a_splash() {
+        let boot = [
+            el(Role::Image, Some("BootSplashBackground"), ""),
+            el(Role::Image, Some("BootSplashLogo-00a0d4"), ""),
+            el(Role::Text, None, "Downloading 100%"),
+        ];
+        assert!(splash_like(boot.iter()));
+        assert!(splash_like([].iter()));
+        assert!(splash_like(
+            [el(Role::Image, Some("SplashScreenLegacy"), "")].iter()
+        ));
+    }
+
+    #[test]
+    fn the_dev_warning_badge_is_no_content() {
+        let badge = el(Role::Generic, None, "!, Open debugger to view warnings.");
+        assert!(dev_overlay(&badge));
+        assert!(!dev_overlay(&el(Role::Text, None, "Welcome")));
+    }
+
+    #[test]
+    fn a_screen_with_content_and_no_splash_name_is_not_a_splash() {
+        let text_only = [
+            el(Role::Text, None, "Welcome"),
+            el(Role::Text, None, "Your orders"),
+            el(Role::Image, Some("hero"), ""),
+        ];
+        assert!(!splash_like(text_only.iter()));
+        assert!(!splash_like([el(Role::Text, None, "Welcome")].iter()));
+    }
 }

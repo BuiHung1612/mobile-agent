@@ -680,7 +680,7 @@ fn gave_up_hint(settle: &Settle) -> &'static str {
         }
         _ => {
             "the screen did not come to rest: take a snapshot to see it as it is, wait with a \
-             longer --timeout, or pass --tree-only when the screen plays video"
+             longer --timeout, or pass --tree-only (wait --stable does the same alone) when animations or video keep the frames changing"
         }
     }
 }

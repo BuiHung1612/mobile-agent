@@ -181,7 +181,10 @@ prints a verdict line naming the app in front, then the interactive listing
 with refs, as snapshot -i does. On an iOS Simulator the first link of a scheme
 per install raises SpringBoard's Open in alert: it is confirmed unless
 --no-confirm, and the verdict line says so (confirmed in --json). A URL no
-app handles fails with no_handler; a string that is no URL, with
+app handles, or one that changes nothing, fails with no_handler, unless
+--expect-noop says no change is the expected result (then it succeeds with
+noop true, and a link that does change the screen fails with
+unexpected_change); a string that is no URL, with
 invalid_argument. The app in front becomes the session's app, as after open.
 
 Examples:
@@ -554,6 +557,12 @@ pub struct LinkArgs {
     /// Leave iOS's Open in alert in front instead of confirming it
     #[arg(long)]
     pub no_confirm: bool,
+    /// The link should change nothing: succeed when nothing changed (not no_handler), fail with unexpected_change when something did
+    #[arg(long)]
+    pub expect_noop: bool,
+    /// Settle on tree changes alone, ignoring frames, as wait --tree-only does (for screens whose animations keep the frames changing)
+    #[arg(long)]
+    pub tree_only: bool,
     /// Longest wait for the link's first effect and the settling, in ms [default: 3000 to settle]
     #[arg(long, value_name = "MS")]
     pub timeout: Option<u64>,
