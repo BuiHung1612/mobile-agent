@@ -2,7 +2,11 @@
 //! resident runner per session"): the runner started through the test
 //! manager with `idevice`'s `xctest` session, kept on a task for the
 //! target's lifetime, and reached over usbmuxd's `Connect` to its loopback
-//! port, where the protocol's `HostSession` waits for its hello.
+//! port, where the protocol's `HostSession` waits for its hello. A phone
+//! listed on the network only has no such route: its runner is told, in its
+//! launch environment, to listen on the tunnel's device-side address, and is
+//! reached through the tunnel the driver opened (design A of
+//! `docs/research/ios-wifi.md`); nothing else of the session differs.
 //!
 //! Before a start the runner processes left from a lost session are ended,
 //! since one outlived a pulled cable in S10 and answered the next attach
@@ -137,6 +141,22 @@ impl SessionLog {
         self.push(XcEvent::Log(line.to_owned()));
     }
 
+    /// What the session reported of a failed test or of XCTest's
+    /// initialisation: the runner's own refusal to start shows here, since
+    /// the shim fails its test with the reason.
+    pub(crate) fn failure(&self) -> Option<String> {
+        self.events
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .find_map(|(_, event)| match event {
+                XcEvent::TestFailed(message) | XcEvent::InitializationFailed(message) => {
+                    Some(message.clone())
+                }
+                _ => None,
+            })
+    }
+
     /// When the first event `matching` came, from the session's start.
     pub(crate) fn first(&self, matching: impl Fn(&XcEvent) -> bool) -> Option<Duration> {
         self.events
@@ -154,6 +174,10 @@ pub(crate) enum StartError {
     /// The installation proxy does not list this app: the runner, or the
     /// application under test.
     NotInstalled(String),
+    /// The installed runner, of this version, predates the launch
+    /// environment variable the start passes, so it would listen on the
+    /// loopback only.
+    Outdated(String),
     Failed(String),
 }
 
@@ -167,12 +191,14 @@ pub(crate) type XcTask = JoinHandle<std::result::Result<(), String>>;
 /// supervisor can start one on a task of its own.
 pub(crate) trait TestManager: Send + Sync + 'static {
     /// Starts the xctest session of the runner `runner` with `target_app`
-    /// as the application under test, telling `log` what happens. Returns
-    /// once the session's task runs.
+    /// as the application under test, `env` added to the runner's launch
+    /// environment (empty for a runner reached through usbmuxd), telling
+    /// `log` what happens. Returns once the session's task runs.
     fn start(
         &self,
         runner: &str,
         target_app: Option<&str>,
+        env: Vec<(&'static str, String)>,
         log: Arc<SessionLog>,
     ) -> impl Future<Output = std::result::Result<XcTask, StartError>> + Send;
 }
@@ -420,11 +446,27 @@ pub(crate) async fn start<H: Host>(
         let log = SessionLog::new();
         let requested = Instant::now();
         let target_app = session.options.target_app.as_deref();
+        // Read after the leftovers' end, which may have opened the tunnel
+        // again: the address the runner binds is the one the host connects
+        // to.
+        let env = target.runner_env()?;
         let xc = match target
             .test_manager
-            .start(&spec.bundle_id, target_app, Arc::clone(&log))
+            .start(&spec.bundle_id, target_app, env, Arc::clone(&log))
             .await
         {
+            Err(StartError::Outdated(version)) => {
+                let Some(bundle) = spec.bundle.as_deref().filter(|_| !installed) else {
+                    return Err(Error::RunnerVersion {
+                        target: name,
+                        reported: format!("{} {version}", spec.name),
+                        expected: spec.agent(),
+                    });
+                };
+                install(target, session, bundle).await?;
+                installed = true;
+                continue;
+            }
             Ok(xc) => xc,
             Err(StartError::NotInstalled(app)) if app == spec.bundle_id => {
                 let Some(bundle) = spec.bundle.as_deref().filter(|_| !installed) else {
@@ -451,7 +493,7 @@ pub(crate) async fn start<H: Host>(
             }
         };
         session.step("waiting for the runner's hello");
-        match wait_hello(&target.link, spec.port, xc, &log, session, limits, deadline).await {
+        match wait_hello(target, spec.port, xc, &log, session, limits, deadline).await {
             Hello::Ready(connection, xc) => {
                 if runner::is_expected(spec, connection.agent()) {
                     return Ok(Live {
@@ -549,8 +591,8 @@ enum Hello {
 /// session ends or `deadline` passes, reporting the wait for an approval of
 /// "Enable UI Automation" once XCTest asked for automation mode and no hello
 /// followed within the grace.
-async fn wait_hello<L: Link>(
-    link: &L,
+async fn wait_hello<H: Host>(
+    target: &mut Target<H>,
     port: u16,
     mut xc: XcTask,
     log: &SessionLog,
@@ -572,7 +614,10 @@ async fn wait_hello<L: Link>(
             {
                 return Hello::NotApproved;
             }
-            return Hello::Ended(reason);
+            return Hello::Ended(match log.failure() {
+                Some(failure) => format!("{reason}: {failure}"),
+                None => reason,
+            });
         }
         if !awaiting
             && let Some(asked) = log.first(|event| *event == XcEvent::AutomationRequested)
@@ -581,7 +626,7 @@ async fn wait_hello<L: Link>(
             session.awaiting_approval();
             awaiting = true;
         }
-        if let Ok(stream) = link.connect(port).await
+        if let Ok(stream) = target.runner_stream(port).await
             && let Ok(connection) =
                 RunnerConnection::open(stream, limits.hello, limits.stall_silence).await
         {
@@ -830,6 +875,7 @@ impl TestManager for UsbTestManager {
         &self,
         runner: &str,
         target_app: Option<&str>,
+        env: Vec<(&'static str, String)>,
         log: Arc<SessionLog>,
     ) -> std::result::Result<XcTask, StartError> {
         let lookup = async {
@@ -837,11 +883,35 @@ impl TestManager for UsbTestManager {
             // The runner first, so that a missing one is told apart from a
             // missing application under test.
             let runners = proxy.get_apps(None, Some(vec![runner.to_owned()])).await?;
-            if !runners.contains_key(runner) {
+            let Some(listed) = runners.get(runner) else {
                 return Ok(Err(StartError::NotInstalled(runner.to_owned())));
+            };
+            // A runner that predates the launch environment variable would
+            // ignore it and listen on the loopback, which the tunnel does
+            // not reach; the installation proxy's version tells.
+            let version = listed
+                .as_dictionary()
+                .and_then(|info| info.get("CFBundleShortVersionString"))
+                .and_then(plist::Value::as_string);
+            if let Some(version) = version
+                && !env.is_empty()
+                && !runner::takes_bind(version)
+            {
+                return Ok(Err(StartError::Outdated(version.to_owned())));
             }
             match TestConfig::from_installation_proxy(&mut proxy, runner, target_app).await {
-                Ok(config) => Ok(Ok(config)),
+                Ok(mut config) => {
+                    if !env.is_empty() {
+                        config.runner_env = Some(
+                            env.iter()
+                                .map(|(key, value)| {
+                                    ((*key).to_owned(), plist::Value::String(value.clone()))
+                                })
+                                .collect(),
+                        );
+                    }
+                    Ok(Ok(config))
+                }
                 Err(IdeviceError::AppNotInstalled) => Ok(Err(StartError::NotInstalled(
                     target_app.unwrap_or(runner).to_owned(),
                 ))),
@@ -977,7 +1047,7 @@ mod tests {
     use crate::macos::dvt::{PROCESS_CONTROL, SEND_SIGNAL};
     use crate::macos::fake::{Arg, FakeDevice, RUNNER_EXECUTABLE};
     use crate::macos::fake_runner::Start;
-    use crate::model::{RUNNER_BUNDLE_ID, RunnerSpec, RunnerState};
+    use crate::model::{RUNNER_BUNDLE_ID, RUNNER_PORT, RunnerSpec, RunnerState};
     use crate::services;
 
     const VERSION: &str = "0.1.0";
@@ -1667,5 +1737,175 @@ mod tests {
         drop(host);
         let error = core.attach(PHONE, &options()).expect_err("locked");
         assert_eq!(error.code(), "device_locked", "{error}");
+    }
+    // The runner over Wi-Fi (design A of docs/research/ios-wifi.md): a phone
+    // listed on the network only has its runner told the tunnel's
+    // device-side address and is reached through the tunnel. The fake
+    // runner listens where it was told: a runner bound to the tunnel's
+    // address refuses usbmuxd's loopback `Connect`, and one on the loopback
+    // refuses the tunnel, so an attach that works used the route it should.
+
+    /// The first runner version that reads the address.
+    const WIFI_VERSION: &str = "0.3.0";
+
+    fn wifi_options() -> AttachOptions {
+        AttachOptions {
+            runner: RunnerSpec::new(WIFI_VERSION),
+            ..options()
+        }
+    }
+
+    /// The recorded phone, listed on the network only, with the runner of
+    /// `version` installed.
+    fn wifi_with_runner(version: &str) -> FakeHost {
+        let host = FakeHost::wifi_only();
+        host.device.install_runner(version);
+        host
+    }
+
+    /// The launch environment the host passes for the fake tunnel.
+    fn tunnel_env() -> Vec<(String, String)> {
+        crate::macos::fake::TUNNEL_ENDS
+            .launch_env(true)
+            .into_iter()
+            .map(|(key, value)| (key.to_owned(), value))
+            .collect()
+    }
+
+    #[test]
+    fn a_network_only_phone_attaches_with_the_tunnels_address_in_the_runners_environment() {
+        let core = core(wifi_with_runner(WIFI_VERSION));
+        let attached = core.attach(PHONE, &wifi_options()).expect("attaches");
+        assert_eq!(attached.runner.state, RunnerState::Ready);
+        assert_eq!(
+            core.host.test_manager.launch_envs(),
+            vec![tunnel_env()],
+            "the device-side address to bind, the host-side one to serve"
+        );
+        let runner = core.host.device.runner().expect("a runner");
+        assert_eq!(
+            runner.bound,
+            Some(crate::macos::fake::TUNNEL_ENDS.device),
+            "listening on the tunnel's address, not the loopback"
+        );
+        assert!(
+            core.host.device.connections().contains(&RUNNER_PORT),
+            "the hello came through the tunnel, usbmuxd's Connect being refused by a bound runner"
+        );
+        let reply = core.call(PHONE, snapshot(), WAIT).expect("a snapshot");
+        assert!(matches!(reply, Reply::Snapshot(_)), "{reply:?}");
+        assert_eq!(core.host.device.runner_served(), vec!["snapshot"]);
+    }
+
+    #[test]
+    fn a_phone_on_usb_gets_no_environment_and_is_reached_through_usbmuxd_as_before() {
+        let core = core(with_runner(WIFI_VERSION));
+        core.attach(PHONE, &wifi_options()).expect("attaches");
+        assert_eq!(
+            core.host.test_manager.launch_envs(),
+            vec![Vec::<(String, String)>::new()],
+            "nothing is added to the launch"
+        );
+        assert_eq!(core.host.device.runner().expect("a runner").bound, None);
+        assert!(
+            !core.host.device.connections().contains(&RUNNER_PORT),
+            "the tunnel carried no connection to the runner's port"
+        );
+        core.call(PHONE, snapshot(), WAIT).expect("a snapshot");
+    }
+
+    #[test]
+    fn a_runner_that_dies_over_the_tunnel_is_started_again_once_with_the_same_address() {
+        let core = core(wifi_with_runner(WIFI_VERSION));
+        core.attach(PHONE, &wifi_options()).expect("attaches");
+        core.host.device.kill_runner();
+        let status = runner_once(&core, |status| {
+            status.restarts == 1 && status.state == RunnerState::Ready
+        });
+        assert_eq!(status.state, RunnerState::Ready, "{status:?}");
+        assert_eq!(
+            core.host.test_manager.launch_envs(),
+            vec![tunnel_env(), tunnel_env()]
+        );
+        core.call(PHONE, snapshot(), WAIT)
+            .expect("served by the restarted runner");
+        core.host.device.kill_runner();
+        let status = runner_once(&core, |status| {
+            matches!(status.state, RunnerState::Failed { .. })
+        });
+        assert_eq!(status.restarts, 1, "{status:?}");
+        let error = core
+            .call(PHONE, snapshot(), WAIT)
+            .expect_err("restarted once only");
+        assert_eq!(error.code(), "runner_died", "{error}");
+    }
+
+    #[test]
+    fn a_tunnel_that_drops_takes_the_runner_connection_with_it_and_the_restart_opens_a_new_one() {
+        let core = core(wifi_with_runner(WIFI_VERSION));
+        core.attach(PHONE, &wifi_options()).expect("attaches");
+        let opens = core.host.device.opens();
+        core.host.device.drop_tunnel();
+        let status = runner_once(&core, |status| {
+            status.restarts == 1 && status.state == RunnerState::Ready
+        });
+        assert_eq!(status.state, RunnerState::Ready, "{status:?}");
+        assert!(core.host.device.opens() > opens, "a new tunnel");
+        assert_eq!(
+            core.host.test_manager.launch_envs(),
+            vec![tunnel_env(), tunnel_env()]
+        );
+        core.call(PHONE, snapshot(), WAIT)
+            .expect("served through the new tunnel");
+    }
+
+    #[test]
+    fn a_runner_that_predates_the_address_is_replaced_over_wifi_by_the_bundle_or_reported() {
+        let core = core(wifi_with_runner("0.2.2"));
+        let error = core
+            .attach(PHONE, &wifi_options())
+            .expect_err("it would listen on the loopback only");
+        assert_eq!(error.code(), "runner_version_mismatch", "{error}");
+        let message = error.to_string();
+        assert!(
+            message.contains("0.2.2") && message.contains(WIFI_VERSION),
+            "{message}"
+        );
+        assert!(
+            core.host.device.runner().is_none(),
+            "no runner that cannot be reached was started"
+        );
+
+        let bundle = RunnerBundle::new("wifi-replaced", WIFI_VERSION);
+        let mut with_bundle = wifi_options();
+        with_bundle.runner = RunnerSpec::new(WIFI_VERSION).with_bundle(&bundle.path);
+        let attached = core
+            .attach(PHONE, &with_bundle)
+            .expect("replaced, then attached");
+        assert!(attached.runner.replaced);
+        assert_eq!(core.host.device.installs(), vec![bundle.path.clone()]);
+        assert!(core.host.device.runner().expect("a runner").bound.is_some());
+        core.call(PHONE, snapshot(), WAIT).expect("a snapshot");
+    }
+
+    #[test]
+    fn a_runner_that_refuses_the_address_fails_the_attach_with_its_reason() {
+        let host = wifi_with_runner(WIFI_VERSION);
+        // A public address is not one the runner binds.
+        host.device.set_tunnel_ends(crate::runner::TunnelEnds {
+            device: "8.8.8.8".parse().unwrap(),
+            host: "fd00:db8::2".parse().unwrap(),
+        });
+        let core = core(host);
+        let error = core
+            .attach(PHONE, &wifi_options())
+            .expect_err("the runner refuses to listen there");
+        assert_eq!(error.code(), "runner_start_failed", "{error}");
+        let message = error.to_string();
+        assert!(
+            message.contains("cannot start the agent") && message.contains("MOBIPILOT_RUNNER_BIND"),
+            "{message}"
+        );
+        assert!(core.host.device.runner().is_none());
     }
 }

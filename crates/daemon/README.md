@@ -1576,8 +1576,7 @@ names (`unsupported_xcode`, `target_unavailable`, `no_foreground`,
 too (`crates/ios/src/error.rs`): a readiness state's code for a phone that
 is not ready (`device_locked`, `developer_mode_off`, `disk_image_unmounted`,
 `not_trusted`, `no_signing_identity`, `unsupported_ios`,
-`automation_not_enabled`), `disconnected` with the cause, `runner_needs_usb` (the
-phone is listed over Wi-Fi only and the runner needs the cable), `runner_start_failed`,
+`automation_not_enabled`), `disconnected` with the cause, `runner_start_failed`,
 `runner_version_mismatch`, `invalid_bundle` and the rest, an app that is
 not installed being `app_not_found` and a runner that died and could not be
 started again (the driver's `runner_died`) `disconnected`, its message

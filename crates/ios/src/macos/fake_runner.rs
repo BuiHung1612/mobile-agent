@@ -34,7 +34,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 
 use super::fake::{FakeDevice, RunningRunner};
 use super::runner::{SessionLog, StartError, TestManager, XcEvent, XcTask};
-use crate::model::RUNNER_NAME;
+use crate::model::{RUNNER_BUNDLE_ID, RUNNER_NAME};
 
 /// What a start of the fake test manager does.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,6 +57,8 @@ pub(crate) enum Start {
 struct Script {
     starts: VecDeque<Start>,
     started: Vec<(String, Option<String>)>,
+    /// The launch environment of each start, in order.
+    envs: Vec<Vec<(String, String)>>,
 }
 
 /// A test manager whose sessions start the fake device's runner. Clones
@@ -102,6 +104,12 @@ impl FakeTestManager {
         self.script().started.clone()
     }
 
+    /// The runner's launch environment of every start asked for, in order:
+    /// empty for a runner reached through usbmuxd's loopback.
+    pub(crate) fn launch_envs(&self) -> Vec<Vec<(String, String)>> {
+        self.script().envs.clone()
+    }
+
     /// Sessions the driver aborted while they ran.
     pub(crate) fn aborted(&self) -> u32 {
         self.aborted.load(Ordering::SeqCst)
@@ -127,17 +135,31 @@ impl TestManager for FakeTestManager {
         &self,
         runner: &str,
         target_app: Option<&str>,
+        env: Vec<(&'static str, String)>,
         log: Arc<SessionLog>,
     ) -> std::result::Result<XcTask, StartError> {
         self.device
             .check_usb_id(self.usb_id)
             .map_err(|error| StartError::Failed(format!("lockdown: {error}")))?;
-        self.script()
-            .started
-            .push((runner.to_owned(), target_app.map(str::to_owned)));
+        let env: Vec<(String, String)> = env.into_iter().map(|(k, v)| (k.to_owned(), v)).collect();
+        {
+            let mut script = self.script();
+            script
+                .started
+                .push((runner.to_owned(), target_app.map(str::to_owned)));
+            script.envs.push(env.clone());
+        }
         for app in std::iter::once(runner).chain(target_app) {
             if !self.device.is_installed(app) {
                 return Err(StartError::NotInstalled(app.to_owned()));
+            }
+        }
+        if !env.is_empty() && runner == RUNNER_BUNDLE_ID {
+            // A runner that predates the variable is told apart by the
+            // version the installation proxy lists.
+            let installed = self.device.runner_state().installed.clone();
+            if let Some(version) = installed.filter(|version| !crate::runner::takes_bind(version)) {
+                return Err(StartError::Outdated(version));
             }
         }
         let start = self.script().starts.pop_front().unwrap_or(Start::Normal);
@@ -150,7 +172,7 @@ impl TestManager for FakeTestManager {
             // The whole guard moves into the task, so dropping the task
             // before the session ends counts as an abort.
             let mut guard = guard;
-            let outcome = session(device, start, log).await;
+            let outcome = session(device, start, env, log).await;
             guard.finished = true;
             outcome
         }))
@@ -161,6 +183,7 @@ impl TestManager for FakeTestManager {
 async fn session(
     device: Arc<FakeDevice>,
     start: Start,
+    env: Vec<(String, String)>,
     log: Arc<SessionLog>,
 ) -> std::result::Result<(), String> {
     match start {
@@ -189,7 +212,30 @@ async fn session(
     deaths.borrow_and_update();
     let mut pulls = device.pulls.subscribe();
     pulls.borrow_and_update();
-    let Some(pid) = device.launch_runner() else {
+    // The runner takes the host's address as the shim does: the agent's own
+    // validation, and a failed test, which ends the plan, when it refuses.
+    let value = |name: &str| {
+        env.iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    };
+    let bound = match value(agent_ios::BIND_ENV) {
+        None => None,
+        Some(bind) => match agent_ios::listen_plan(
+            crate::model::RUNNER_PORT,
+            Some(bind),
+            value(agent_ios::PEER_ENV),
+        ) {
+            Ok(plan) => Some(plan.address.ip()),
+            Err(message) => {
+                log.push(XcEvent::TestFailed(format!(
+                    "mobipilot runner: cannot start the agent on {bind}: {message}"
+                )));
+                return Ok(());
+            }
+        },
+    };
+    let Some(pid) = device.launch_runner(bound) else {
         return Err("the runner is not installed".into());
     };
     log.push(XcEvent::TestStarted);

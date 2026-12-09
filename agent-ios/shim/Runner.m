@@ -90,11 +90,22 @@ typedef id (*MAAttributesForNames)(id names);
 - (id<MADaemonProxy>)daemonProxy;
 @end
 
-// The agent, in the Rust static library.
-extern int agent_ios_start(unsigned short port);
+// The agent, in the Rust static library. bind and peer are the values of
+// MOBIPILOT_RUNNER_BIND and MOBIPILOT_RUNNER_PEER or NULL; the agent validates
+// them (agent_ios::listen_plan). Returns 0 when it listens, 1 when it cannot,
+// 2 when bind or peer is refused, and sets *err to a malloc'd message then.
+extern int agent_ios_start(unsigned short port, const char *bind, const char *peer, char **err);
 
-// The loopback port the agent listens on (ios::RUNNER_PORT).
+// The port the agent listens on (ios::RUNNER_PORT): on the loopback, or on
+// the address MOBIPILOT_RUNNER_BIND names.
 static const unsigned short kAgentPort = 27183;
+
+// What the host sets in the runner's launch environment to have the agent
+// listen on the tunnel's device-side address alone, and the only address it
+// serves (ios::BIND_ENV, ios::PEER_ENV). Unset, the agent listens on the
+// loopback as it always did.
+static const char *const kBindEnv = "MOBIPILOT_RUNNER_BIND";
+static const char *const kPeerEnv = "MOBIPILOT_RUNNER_PEER";
 
 // The value attribute's number, which the daemon's _XCT_setAttribute takes
 // (spike S10; the attribute's name, XC_kAXXCAttributeValue, goes to
@@ -693,8 +704,21 @@ int ma_screenshot(unsigned char **out, size_t *len, char **err) {
 - (void)testRunner {
   NSLog(@"mobipilot runner: idle waits replaced: %@", [gReplaced componentsJoinedByString:@", "]);
   ma_screen_scale();
-  int status = agent_ios_start(kAgentPort);
-  NSLog(@"mobipilot runner: the agent started with status %d on port %u", status, kAgentPort);
+  const char *bind = getenv(kBindEnv);
+  char *failure = NULL;
+  int status = agent_ios_start(kAgentPort, bind, bind ? getenv(kPeerEnv) : NULL, &failure);
+  NSLog(@"mobipilot runner: the agent started with status %d on port %u (%s)", status, kAgentPort,
+        bind ? "the address the host named" : "the loopback");
+  if (bind && status != 0) {
+    // The host asked for an address the agent could not take: end the test
+    // plan with the reason, which the host's session reports, instead of
+    // spinning with nothing listening.
+    NSString *why = failure ? [NSString stringWithUTF8String:failure] : @"(no reason given)";
+    ma_free(failure);
+    XCTFail(@"mobipilot runner: cannot start the agent on %s: %@", bind, why);
+    return;
+  }
+  ma_free(failure);
   while (YES) {
     @autoreleasepool {
       [[NSRunLoop mainRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantFuture]];

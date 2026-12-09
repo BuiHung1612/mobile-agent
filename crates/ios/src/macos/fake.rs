@@ -17,6 +17,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
+use std::net::{IpAddr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -43,6 +44,7 @@ use super::image::Mounter;
 use super::tunnel::Opener;
 use crate::discovery::tests::recorded_images;
 use crate::model::{Capture, RUNNER_BUNDLE_ID, RUNNER_PORT};
+use crate::runner::TunnelEnds;
 use crate::services;
 
 /// CoreDevice's display service, asked whether it lists media features.
@@ -190,6 +192,9 @@ pub(crate) struct RunningRunner {
     /// Left from a lost session: it says hello and closes the connection,
     /// as S10's runner did after a cable pull.
     pub(crate) stale: bool,
+    /// The address it listens on instead of the loopback, when it was
+    /// launched with the host's `MOBIPILOT_RUNNER_BIND`.
+    pub(crate) bound: Option<IpAddr>,
 }
 
 /// One argument of a DTX call, as the fake DVT decoded it.
@@ -226,6 +231,8 @@ pub(crate) struct FakeDevice {
     dvt: Mutex<Dvt>,
     link: Mutex<LinkState>,
     runner: Mutex<RunnerState>,
+    /// The addresses its tunnels have.
+    ends: Mutex<TunnelEnds>,
     /// Bumped when the runner process ends, which closes its connections
     /// and ends the test manager's session that started it.
     pub(crate) runner_deaths: tokio::sync::watch::Sender<u64>,
@@ -294,6 +301,7 @@ impl FakeDevice {
             dvt: Mutex::new(Dvt::default()),
             link: Mutex::new(LinkState::default()),
             runner: Mutex::new(RunnerState::default()),
+            ends: Mutex::new(TUNNEL_ENDS),
             runner_deaths: tokio::sync::watch::Sender::new(0),
             pulls: tokio::sync::watch::Sender::new(0),
             hid: Mutex::new(Vec::new()),
@@ -469,6 +477,21 @@ impl FakeDevice {
         surfaces
     }
 
+    /// Gives the device's tunnels `ends` from now on.
+    pub(crate) fn set_tunnel_ends(&self, ends: TunnelEnds) {
+        *self
+            .ends
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = ends;
+    }
+
+    fn tunnel_ends(&self) -> TunnelEnds {
+        *self
+            .ends
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     pub(crate) fn runner_state(&self) -> MutexGuard<'_, RunnerState> {
         self.runner
             .lock()
@@ -483,9 +506,13 @@ impl FakeDevice {
 
     /// Starts the installed runner's process, as the test manager does, and
     /// returns its pid; `None` when no runner is installed.
-    pub(crate) fn launch_runner(&self) -> Option<u32> {
+    pub(crate) fn launch_runner(&self, bound: Option<IpAddr>) -> Option<u32> {
         let version = self.runner_state().installed.clone()?;
-        Some(self.spawn_runner(&version, false))
+        let pid = self.spawn_runner(&version, false);
+        if let Some(running) = self.runner_state().running.as_mut() {
+            running.bound = bound;
+        }
+        Some(pid)
     }
 
     /// Leaves a runner process of `version` running, as a lost session
@@ -512,6 +539,7 @@ impl FakeDevice {
             pid,
             version: version.to_owned(),
             stale,
+            bound: None,
         });
         runner.silent = false;
         runner.stuck = false;
@@ -1147,6 +1175,13 @@ pub(crate) async fn drain(mut stream: DuplexStream) {
     while matches!(stream.read(&mut buffer).await, Ok(read) if read > 0) {}
 }
 
+/// The two addresses of every fake tunnel: documentation-range
+/// placeholders, a device end and a host end.
+pub(crate) const TUNNEL_ENDS: TunnelEnds = TunnelEnds {
+    device: IpAddr::V6(Ipv6Addr::new(0xfd00, 0xdb8, 0, 0, 0, 0, 0, 1)),
+    host: IpAddr::V6(Ipv6Addr::new(0xfd00, 0xdb8, 0, 0, 0, 0, 0, 2)),
+};
+
 /// Opens fake tunnels to a [`FakeDevice`].
 pub(crate) struct FakeOpener {
     device: Arc<FakeDevice>,
@@ -1174,7 +1209,7 @@ impl FakeOpener {
 impl Opener for FakeOpener {
     type Provider = FakeProvider;
 
-    async fn open(&self) -> std::result::Result<(FakeProvider, u16), String> {
+    async fn open(&self) -> std::result::Result<(FakeProvider, u16, TunnelEnds), String> {
         self.device
             .check_usb_id(self.usb_id)
             .map_err(|error| format!("CoreDeviceProxy: {error}"))?;
@@ -1189,6 +1224,7 @@ impl Opener for FakeOpener {
                 generation: state.generation,
             },
             RSD_PORT,
+            self.device.tunnel_ends(),
         ))
     }
 
@@ -1241,6 +1277,25 @@ impl RsdProvider for FakeProvider {
                 }
                 drain(server).await;
             })
+        } else if port == RUNNER_PORT {
+            // The runner is on the tunnel only when it was told to bind the
+            // tunnel's address; one on the loopback is not reachable here.
+            match self.device.runner() {
+                Some(runner) if runner.bound.is_some() => {
+                    self.device.runner_state().connections += 1;
+                    Box::pin(crate::macos::fake_runner::serve_runner(
+                        Arc::clone(&self.device),
+                        server,
+                        runner,
+                    ))
+                }
+                _ => {
+                    return Err(IdeviceError::Socket(std::io::Error::new(
+                        std::io::ErrorKind::ConnectionRefused,
+                        "connection refused",
+                    )));
+                }
+            }
         } else {
             let handler = self
                 .device
@@ -1463,7 +1518,9 @@ impl Link for FakeLink {
         }
         let runner = self.device.runner();
         match runner {
-            Some(runner) if port == RUNNER_PORT => {
+            // A runner bound to the tunnel's address is not on the loopback
+            // usbmuxd's `Connect` reaches.
+            Some(runner) if port == RUNNER_PORT && runner.bound.is_none() => {
                 self.device.runner_state().connections += 1;
                 let (client, server) = tokio::io::duplex(1 << 20);
                 tokio::spawn(crate::macos::fake_runner::serve_runner(

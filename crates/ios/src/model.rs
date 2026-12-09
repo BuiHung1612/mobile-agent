@@ -17,9 +17,9 @@ pub enum Connection {
     Usb,
     /// Wi-Fi sync: usbmuxd lists a phone with it on a second time, on the
     /// network, and on its own when the cable is out. Discovery, lockdown,
-    /// the tunnel and its services work over it; the runner does not (its
-    /// socket is the device's loopback, which usbmuxd's `Connect` reaches
-    /// over USB only).
+    /// the tunnel and its services work over it (measured); the runner is
+    /// told the tunnel's address and reached through the tunnel rather than
+    /// through usbmuxd's `Connect` (not yet run on a phone).
     Network,
     /// A connection type this driver does not know, as usbmuxd named it.
     Other(String),
