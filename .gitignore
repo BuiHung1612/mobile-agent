@@ -3,3 +3,6 @@ node_modules/
 .DS_Store
 *.log
 /dist/
+
+# per-app agent knowledge stays on the machine
+agent-workspace/domain-skills/
