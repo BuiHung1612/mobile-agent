@@ -702,7 +702,7 @@ fn iphones_check(probe: &dyn Probe) -> Check {
         return hinted(
             NAME,
             Status::Warn,
-            "no iPhone is attached over USB",
+            "no iPhone is attached over USB or Wi-Fi",
             "connect one over USB, unlocked; devices lists it in its readiness state",
         );
     }
@@ -710,11 +710,16 @@ fn iphones_check(probe: &dyn Probe) -> Check {
     let listed: Vec<String> = phones
         .iter()
         .map(|phone| {
+            let transport = phone["transport"]
+                .as_str()
+                .map(|transport| format!(", {transport}"))
+                .unwrap_or_default();
             format!(
-                "{} ({}, {}): {}",
+                "{} ({}, {}{}): {}",
                 text(phone, "id"),
                 text(phone, "model"),
                 text(phone, "os"),
+                transport,
                 text(phone, "state")
             )
         })

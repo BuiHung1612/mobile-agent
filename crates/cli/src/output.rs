@@ -705,6 +705,9 @@ fn devices(data: &Value, out: &mut String) {
                 str_of(d, "name").to_owned(),
                 str_of(d, "state").to_owned(),
             ];
+            if let Some(transport) = d.get("transport").and_then(Value::as_str) {
+                row.push(transport.to_owned());
+            }
             if let Some(holder) = d.get("claimedBy").and_then(Value::as_str) {
                 row.push(format!("claimed by {holder}"));
             }

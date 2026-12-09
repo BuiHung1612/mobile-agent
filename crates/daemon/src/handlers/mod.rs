@@ -455,6 +455,9 @@ fn target_json(target: &TargetInfo) -> Map<String, Value> {
     entry.insert("class".into(), target.class.id().into());
     entry.insert("name".into(), target.name.clone().into());
     entry.insert("state".into(), target.state.clone().into());
+    if let Some(transport) = &target.transport {
+        entry.insert("transport".into(), transport.clone().into());
+    }
     entry
 }
 

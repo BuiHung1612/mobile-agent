@@ -1,5 +1,5 @@
-//! Discovery (design D18): usbmuxd's listing reduced to one USB entry per
-//! device, and what the driver read from each device turned into its
+//! Discovery (design D18): usbmuxd's listing reduced to one entry per
+//! device, its USB entry over its Wi-Fi one, and what the driver read from each device turned into its
 //! description, its probe and its readiness. The reading itself, over
 //! usbmuxd and lockdown, is `macos/host.rs`; everything here works on the
 //! values it returns, recorded ones in the tests.
@@ -55,15 +55,28 @@ pub fn screen(values: &Value) -> Option<crate::model::Screen> {
     })
 }
 
-/// One entry per device attached over USB, in usbmuxd's order. A phone with
-/// Wi-Fi sync on is listed twice, on USB and on the network; its USB entry is
-/// kept. A device listed only on the network is dropped, since this driver
-/// drives devices over USB only.
-pub fn usb_entries(entries: Vec<MuxEntry>) -> Vec<MuxEntry> {
+/// One entry per device, in usbmuxd's order. A phone with Wi-Fi sync on is
+/// listed twice, on USB and on the network; its USB entry is kept. A device
+/// listed only on the network is kept as that entry: discovery, lockdown and
+/// the tunnel work over it, the runner does not (`Connection::Network`).
+/// Entries of any other connection type are dropped.
+pub fn device_entries(entries: Vec<MuxEntry>) -> Vec<MuxEntry> {
     let mut kept: Vec<MuxEntry> = Vec::new();
     for entry in entries {
-        if entry.connection == Connection::Usb && !kept.iter().any(|seen| seen.udid == entry.udid) {
-            kept.push(entry);
+        if !matches!(entry.connection, Connection::Usb | Connection::Network) {
+            continue;
+        }
+        match kept.iter_mut().find(|seen| seen.udid == entry.udid) {
+            None => kept.push(entry),
+            // A USB entry takes the place of a network one listed first;
+            // a second entry of the same kind is not kept.
+            Some(seen)
+                if seen.connection == Connection::Network
+                    && entry.connection == Connection::Usb =>
+            {
+                *seen = entry;
+            }
+            Some(_) => {}
         }
     }
     kept
@@ -132,6 +145,7 @@ pub fn disk_image(entries: &[Value]) -> DiskImage {
 /// with the host's signing identity.
 pub fn device_info(
     udid: &str,
+    connection: &Connection,
     values: &Dictionary,
     probe: Probe,
     identity: &IdentityCheck,
@@ -146,6 +160,7 @@ pub fn device_info(
     let readiness = readiness::readiness(ios_version.as_deref(), &probe, identity);
     DeviceInfo {
         udid: udid.to_owned(),
+        connection: connection.clone(),
         name: text("DeviceName"),
         model: text("ProductType"),
         ios_version,
@@ -218,18 +233,28 @@ pub(crate) mod tests {
             entry("placeholder-udid-other", 3, Connection::Usb),
         ];
         assert_eq!(
-            usb_entries(listing),
+            device_entries(listing),
             vec![
                 entry("placeholder-udid-phone", 1, Connection::Usb),
                 entry("placeholder-udid-other", 3, Connection::Usb),
             ]
         );
+        // The USB entry wins whichever comes first.
+        let usb_first = vec![
+            entry("placeholder-udid-phone", 1, Connection::Usb),
+            entry("placeholder-udid-phone", 2, Connection::Network),
+        ];
+        assert_eq!(
+            device_entries(usb_first),
+            vec![entry("placeholder-udid-phone", 1, Connection::Usb)]
+        );
     }
 
     #[test]
-    fn a_device_listed_only_on_the_network_or_twice_on_usb_is_not_duplicated_or_kept() {
+    fn a_device_listed_only_on_the_network_is_kept_and_others_are_not_duplicated() {
         let listing = vec![
             entry("placeholder-udid-wifi", 4, Connection::Network),
+            entry("placeholder-udid-wifi", 7, Connection::Network),
             entry("placeholder-udid-phone", 1, Connection::Usb),
             entry("placeholder-udid-phone", 5, Connection::Usb),
             entry(
@@ -239,10 +264,23 @@ pub(crate) mod tests {
             ),
         ];
         assert_eq!(
-            usb_entries(listing),
-            vec![entry("placeholder-udid-phone", 1, Connection::Usb)]
+            device_entries(listing),
+            vec![
+                entry("placeholder-udid-wifi", 4, Connection::Network),
+                entry("placeholder-udid-phone", 1, Connection::Usb),
+            ]
         );
-        assert!(usb_entries(Vec::new()).is_empty());
+        assert!(device_entries(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn the_transport_names_what_devices_shows() {
+        assert_eq!(Connection::Usb.transport(), "usb");
+        assert_eq!(Connection::Network.transport(), "wifi");
+        assert_eq!(
+            Connection::Other("Bluetooth".into()).transport(),
+            "Bluetooth"
+        );
     }
 
     /// Lockdown's battery domain as the phone gives it inside a session, on
@@ -270,13 +308,26 @@ pub(crate) mod tests {
         let mut values = recorded_values();
         values.insert(BATTERY_DOMAIN.into(), battery_values());
         let read = probe(&values, Trust::Trusted, Some(Ok(recorded_images())));
-        let info = device_info("placeholder-udid-phone", &values, read, &identity());
+        let info = device_info(
+            "placeholder-udid-phone",
+            &Connection::Usb,
+            &values,
+            read,
+            &identity(),
+        );
         assert_eq!(info.battery, Some(charging));
         // A probe that read no battery domain gives no battery.
         let values = recorded_values();
         let read = probe(&values, Trust::Trusted, Some(Ok(recorded_images())));
         assert_eq!(
-            device_info("placeholder-udid-phone", &values, read, &identity()).battery,
+            device_info(
+                "placeholder-udid-phone",
+                &Connection::Usb,
+                &values,
+                read,
+                &identity()
+            )
+            .battery,
             None
         );
         let mut partial = Dictionary::new();
@@ -309,7 +360,13 @@ pub(crate) mod tests {
                 password_protected: Some(false),
             }
         );
-        let info = device_info("placeholder-udid-phone", &values, probe, &identity());
+        let info = device_info(
+            "placeholder-udid-phone",
+            &Connection::Usb,
+            &values,
+            probe,
+            &identity(),
+        );
         assert_eq!(info.udid, "placeholder-udid-phone");
         assert_eq!(info.name.as_deref(), Some("placeholder-iphone"));
         assert_eq!(info.model.as_deref(), Some("iPhone14,6"));
@@ -324,6 +381,7 @@ pub(crate) mod tests {
         off.insert(DEVELOPER_MODE_KEY.into(), Value::Boolean(false));
         let info = device_info(
             "placeholder-udid-phone",
+            &Connection::Usb,
             &off,
             probe(&off, Trust::Trusted, None),
             &identity(),
@@ -335,7 +393,14 @@ pub(crate) mod tests {
         let unmounted = probe(&values, Trust::Trusted, Some(Ok(Vec::new())));
         assert_eq!(unmounted.disk_image, Some(DiskImage::NotMounted));
         assert_eq!(
-            device_info("placeholder-udid-phone", &values, unmounted, &identity()).readiness,
+            device_info(
+                "placeholder-udid-phone",
+                &Connection::Usb,
+                &values,
+                unmounted,
+                &identity()
+            )
+            .readiness,
             Readiness::DiskImageUnmounted
         );
 
@@ -355,6 +420,7 @@ pub(crate) mod tests {
         locked.insert(LOCK_KEY.into(), Value::Boolean(true));
         let info = device_info(
             "placeholder-udid-phone",
+            &Connection::Usb,
             &locked,
             probe(&locked, Trust::Trusted, Some(Ok(recorded_images()))),
             &identity(),
@@ -365,6 +431,7 @@ pub(crate) mod tests {
         old.insert("ProductVersion".into(), Value::String("16.7.10".into()));
         let info = device_info(
             "placeholder-udid-phone",
+            &Connection::Usb,
             &old,
             probe(&old, Trust::Trusted, Some(Ok(recorded_images()))),
             &identity(),
@@ -384,13 +451,20 @@ pub(crate) mod tests {
         values.remove(LOCK_KEY);
         let probe = probe(&values, Trust::NotPaired, None);
         assert_eq!(probe, Probe::untrusted(Trust::NotPaired));
-        let info = device_info("placeholder-udid-phone", &values, probe, &identity());
+        let info = device_info(
+            "placeholder-udid-phone",
+            &Connection::Usb,
+            &values,
+            probe,
+            &identity(),
+        );
         assert_eq!(info.name.as_deref(), Some("placeholder-iphone"));
         assert_eq!(info.ios_version.as_deref(), Some("26.6.2"));
         assert!(matches!(info.readiness, Readiness::NotTrusted { .. }));
         // Nothing read at all still lists the device by its identifier.
         let bare = device_info(
             "placeholder-udid-phone",
+            &Connection::Usb,
             &Dictionary::new(),
             Probe::untrusted(Trust::Unreachable("lockdown did not answer".into())),
             &identity(),

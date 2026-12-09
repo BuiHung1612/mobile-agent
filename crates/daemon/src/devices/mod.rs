@@ -8,7 +8,7 @@
 //!   spawned reader, frames from the display surface as the change signal,
 //!   input through the host's transport, launches with a launch
 //!   environment, and doctor's Xcode compatibility table.
-//! - [`ios`]: iPhones attached over USB in their readiness states, opt-in;
+//! - [`ios`]: iPhones attached over USB or Wi-Fi in their readiness states, opt-in;
 //!   the tree through the resident runner, frames from screenshots polled
 //!   at the device's rate, input through `dtuhidd` from the host, text
 //!   through the runner, launches with a launch environment, and the

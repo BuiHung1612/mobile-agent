@@ -942,6 +942,7 @@ pub(crate) fn target_info(device: DeviceInfo) -> TargetInfo {
         os: device.runtime.map(|runtime| runtime.name),
         state: device.state.to_string().to_ascii_lowercase(),
         advice: None,
+        transport: None,
         driver: NAME.to_owned(),
     }
 }

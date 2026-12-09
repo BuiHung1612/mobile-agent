@@ -526,6 +526,7 @@ pub(crate) fn target_info(target: adb::Target) -> TargetInfo {
         os: target.api_level.map(|level| format!("Android API {level}")),
         state: state_name(&target.state),
         advice,
+        transport: None,
         driver: NAME.to_owned(),
         model: target.model,
         id: target.serial,

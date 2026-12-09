@@ -1,7 +1,9 @@
 # mobipilot-ios
 
 Drives a physical iPhone over USB from the host (design D18 to D25, spec
-`ios-device-driver`): discovery and readiness over usbmuxd and lockdown,
+`ios-device-driver`); a phone reached over Wi-Fi is discovered, probed and
+given its tunnel and services, but not its runner (Readiness, last
+paragraph): discovery and readiness over usbmuxd and lockdown,
 the CoreDevice tunnel and the developer services over it, the developer
 disk image mounted when it is missing, app lifecycle through DVT and the
 installation proxy, the runner's session through the test manager, input
@@ -27,7 +29,7 @@ src/
   model.rs         the values they take and return
   error.rs         errors, each with a stable code
   readiness.rs     the readiness states, their codes and steps, and what each operation needs
-  discovery.rs     usbmuxd's listing to USB entries, lockdown's values to a device, its probe and its screen
+  discovery.rs     usbmuxd's listing to one entry per device, lockdown's values to a device, its probe and its screen
   identity.rs      the host's signing identity for the runner, through security
   bundle.rs        the app bundle an install takes, checked on the host
   services.rs      the RSD services the driver needs
@@ -134,7 +136,7 @@ method takes one, and a name fails as `not_found`.
 
 ## Readiness
 
-`devices` lists every iPhone attached over USB with its identifier, its
+`devices` lists every iPhone attached over USB or Wi-Fi with its identifier, its
 name, model (`ProductType`, such as `iPhone14,6`) and iOS version from
 lockdown, and its readiness: the first state it has not passed, in the order
 a person makes a device ready. Inside the session it starts for readiness,
@@ -142,8 +144,17 @@ the probe also reads the battery from lockdown's `com.apple.mobile.battery`
 domain (`DeviceInfo::battery`: the charge, whether it charges and whether the
 phone is on external power), which the daemon's `status` names as the
 attach found it and the harness records in a run's provenance. A phone with Wi-Fi sync is listed twice by
-usbmuxd, on USB and on the network; the USB entry is taken, and a device
-listed only on the network is not listed.
+usbmuxd, on USB and on the network; the USB entry is taken, so a phone with
+its cable in behaves as it always did. A device listed only on the network
+(cable out, Finder's "Show this iPhone when on Wi-Fi" on) keeps its network
+entry, and `DeviceInfo::connection` says which entry is used (`usb` or
+`wifi` in the daemon's `devices` and `status`). Over Wi-Fi the probe, lockdown,
+the tunnel, RSD and its services work (`docs/research/ios-wifi.md`), but the
+runner does not: its socket is the device's loopback, which usbmuxd's
+`Connect` reaches over USB only, so an attach on such a device fails at once
+with `runner_needs_usb`, before the tunnel or the image, naming the cable.
+The runner over Wi-Fi is an open design question, not a stage of this
+driver yet.
 
 | State | Code | When | The step its message names |
 |---|---|---|---|
@@ -679,14 +690,17 @@ The driver supports iOS 17.4 up to but not including 27 and refuses other
 versions with `unsupported_ios`, naming the version: lockdown's
 `CoreDeviceProxy` carries the tunnel from iOS 17.4, and iOS 27 drops
 `dtuhidd`'s reports unless a display stream runs, a path gated for later.
-Host input is gated further to iOS 18 and later. Only iOS 26.6.2 on an
+Host input is gated further to iOS 18 and later. The runner needs the cable:
+over Wi-Fi only discovery, lockdown, the tunnel and the services were
+measured (iOS 18.5, iPhone SE 2020, 2026-12-09), and an attach fails
+`runner_needs_usb`. Only iOS 26.6.2 on an
 iPhone SE (3rd generation) under Xcode 27.0 (27A266a) and macOS 26.6.2 was
 exercised, with `idevice` 0.1.68. `ios::render_compatibility()` prints the
 range and the table below, which `ios::call_sites()` returns for `doctor`:
 
 | Call | Service | Validated on | Note |
 |---|---|---|---|
-| `ListDevices`, `ReadPairRecord`, `Connect` | usbmuxd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | the USB entry of a twice-listed phone; the pairing record from usbmuxd, not `/var/db/lockdown` |
+| `ListDevices`, `ReadPairRecord`, `Connect` | usbmuxd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | the USB entry of a twice-listed phone, else the network entry (iOS 18.5 over Wi-Fi: listing, lockdown, tunnel and RSD, `docs/research/ios-wifi.md`; the runner's `Connect` not); the pairing record from usbmuxd, not `/var/db/lockdown` |
 | `GetValue` `DeviceName`, `ProductType`, `ProductVersion`, `BuildVersion` without a session; `StartSession` | lockdownd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | |
 | `GetValue` `DeveloperModeStatus` in `com.apple.security.mac.amfi` | lockdownd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | |
 | `GetValue` `PasswordProtected` | lockdownd | iOS 26.6.2, Xcode 27.0: S9, `tests/discovery.rs` | read before every launch and every input; CoreDevice's `getlockstate` is listed but answers that it is not implemented on iOS 26.6.2 (S9), so it is never asked |
