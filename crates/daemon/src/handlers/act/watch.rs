@@ -516,7 +516,8 @@ pub(super) fn covered(
         Target::Point(_) => Err(Failure::new(
             mirror::code::ELEMENT_COVERED,
             format!(
-                "{given} lies under the {by}, which a tap there would land on; scroll it out from under the {by}, or close what covers it, then take a new snapshot"
+                "{given} lies under the {by}, which a tap there would land on; scroll it out from under the {by}, or close what covers it, then take a new snapshot{}",
+                mirror::dev_overlay_advice(&by).unwrap_or_default()
             ),
         )),
     })

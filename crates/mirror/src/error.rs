@@ -148,6 +148,20 @@ impl MirrorError {
     }
 }
 
+/// What to add when `by`, the name of what covers an element, is React
+/// Native's development LogBox banner ("Open debugger to view warnings"),
+/// which a development build draws over the bottom of the app: it goes away
+/// when its own dismiss control is closed, which nothing here taps.
+pub fn dev_overlay_advice(by: &str) -> Option<&'static str> {
+    let by = by.to_lowercase();
+    ["open debugger", "view warnings", "logbox"]
+        .iter()
+        .any(|marker| by.contains(marker))
+        .then_some(
+            " (this is React Native's LogBox banner of a development build; close it through its dismiss control, the x or Dismiss button at its edge, which `snapshot -i --hints` lists even without a name; nothing was tapped for you)",
+        )
+}
+
 impl fmt::Display for MirrorError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -189,11 +203,13 @@ impl fmt::Display for MirrorError {
                 drawn_over: true,
             } => write!(
                 f,
-                "{reference} lies under the {by}, which a tap there would land on; scroll it out from under the {by}, or close what covers it, then take a new snapshot"
+                "{reference} lies under the {by}, which a tap there would land on; scroll it out from under the {by}, or close what covers it, then take a new snapshot{}",
+                dev_overlay_advice(by).unwrap_or_default()
             ),
             MirrorError::Covered { reference, by, .. } => write!(
                 f,
-                "{reference} is covered by the {by}; act on the {by} first, then take a new snapshot"
+                "{reference} is covered by the {by}; act on the {by} first, then take a new snapshot{}",
+                dev_overlay_advice(by).unwrap_or_default()
             ),
             MirrorError::Offscreen { reference } => write!(
                 f,
@@ -228,5 +244,29 @@ impl std::error::Error for MirrorError {}
 impl From<BackendError> for MirrorError {
     fn from(e: BackendError) -> MirrorError {
         MirrorError::Backend(e)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_react_native_logbox_banner_cover_says_how_to_dismiss_it() {
+        let by = "overlay \"Open debugger to view warnings.\"";
+        let covered = MirrorError::Covered {
+            reference: crate::refs::Ref(5),
+            by: by.to_owned(),
+            drawn_over: true,
+        }
+        .to_string();
+        assert!(covered.contains(by) && covered.contains("LogBox") && covered.contains("dismiss"));
+        let other = MirrorError::Covered {
+            reference: crate::refs::Ref(5),
+            by: "dialog \"Sign in\"".to_owned(),
+            drawn_over: false,
+        }
+        .to_string();
+        assert!(!other.contains("LogBox"), "{other}");
     }
 }
