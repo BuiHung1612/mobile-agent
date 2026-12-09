@@ -87,6 +87,7 @@ fn candidates(targets: &[&TargetInfo]) -> (serde_json::Value, String) {
 pub(crate) struct SessionSettings {
     /// The timeout of waiting commands that give none.
     pub default_timeout: Option<Duration>,
+    pub last_used: Option<Instant>,
 }
 
 pub(crate) struct Registry {
@@ -310,7 +311,10 @@ impl Registry {
             .with_data(json!({"holder": holder, "target": target.id})));
         }
         self.claims.insert(target.id.clone(), session.to_owned());
-        self.sessions.entry(session.to_owned()).or_default();
+        self.sessions
+            .entry(session.to_owned())
+            .or_default()
+            .last_used = Some(Instant::now());
         Ok(())
     }
 
@@ -323,6 +327,50 @@ impl Registry {
         {
             self.claims.remove(target);
         }
+    }
+
+    pub fn touch(&mut self, session: &str) {
+        if let Some(settings) = self.sessions.get_mut(session) {
+            settings.last_used = Some(Instant::now());
+        }
+    }
+
+    /// Release claims only: active workers and apps keep running.
+    pub fn release_claims(
+        &mut self,
+        session: &str,
+        selection: &Selection,
+        stale: bool,
+    ) -> Vec<String> {
+        let mut released = Vec::new();
+        self.claims.retain(|target, holder| {
+            let selected = selection.device.as_ref().is_none_or(|id| id == target)
+                && selection.platform.is_none_or(|platform| {
+                    self.workers
+                        .get(target)
+                        .is_some_and(|worker| worker.info().platform == platform)
+                });
+            let eligible = if stale {
+                self.sessions
+                    .get(holder)
+                    .and_then(|settings| settings.last_used)
+                    .is_none_or(|at| at.elapsed() >= Duration::from_secs(300))
+            } else {
+                holder == session
+            };
+            let busy = self
+                .workers
+                .get(target)
+                .is_some_and(|worker| worker.in_flight().busy());
+            if selected && eligible && !busy {
+                released.push(target.clone());
+                false
+            } else {
+                true
+            }
+        });
+        released.sort();
+        released
     }
 
     /// The session holding `target`.
@@ -430,6 +478,38 @@ mod tests {
     use crate::fake::FakeDriver;
     use crate::wire::Success;
     use crate::worker::Label;
+
+    #[test]
+    fn stale_release_keeps_fresh_and_busy_claims_and_releases_gone_or_idle_sessions() {
+        let mut registry = attached("android", Duration::ZERO);
+        let target = registry.targets(false).remove(0);
+        registry.claim(&target, "alice", false).unwrap();
+        assert!(
+            registry
+                .release_claims("bob", &Selection::default(), true)
+                .is_empty()
+        );
+        registry.sessions.get_mut("alice").unwrap().last_used =
+            Some(Instant::now() - Duration::from_secs(301));
+        let flight = registry.in_flight(&target.id).unwrap();
+        let busy = flight.begin_for_test();
+        assert!(
+            registry
+                .release_claims("bob", &Selection::default(), true)
+                .is_empty()
+        );
+        drop(busy);
+        assert_eq!(
+            registry.release_claims("bob", &Selection::default(), true),
+            std::slice::from_ref(&target.id)
+        );
+        registry.claim(&target, "alice", false).unwrap();
+        registry.sessions.remove("alice");
+        assert_eq!(
+            registry.release_claims("bob", &Selection::default(), true),
+            [target.id]
+        );
+    }
 
     /// A registry of the fake targets `spec`, each taking `stop` to detach,
     /// with every one attached.

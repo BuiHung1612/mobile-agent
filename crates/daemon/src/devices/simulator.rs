@@ -121,12 +121,14 @@ pub(crate) struct SimulatorDevices {
     /// The driver, opened on first use: loading CoreSimulator costs about
     /// 330 ms, which a daemon that never lists a Simulator does not pay.
     driver: Mutex<Option<Arc<SimulatorDriver>>>,
+    preferences: Mutex<std::collections::BTreeMap<String, String>>,
 }
 
 impl SimulatorDevices {
     pub(crate) fn new() -> SimulatorDevices {
         SimulatorDevices {
             driver: Mutex::new(None),
+            preferences: Mutex::new(std::collections::BTreeMap::new()),
         }
     }
 
@@ -160,7 +162,42 @@ impl Driver for SimulatorDevices {
         target: &TargetInfo,
         _options: &AttachOptions,
     ) -> Result<Attachment, DriverError> {
-        attach(self.driver()?, &target.id)
+        let preferences = super::simulator_settings::apply(
+            std::env::var("MOBIPILOT_SIMULATOR_PREFS").is_ok_and(|value| value == "0"),
+            |args| {
+                let output = Command::new("xcrun")
+                    .args(["simctl", "spawn", &target.id, "defaults"])
+                    .args(args)
+                    .output()
+                    .map_err(|error| {
+                        DriverError::new("simulator_preferences", error.to_string())
+                    })?;
+                if !output.status.success() {
+                    return Err(DriverError::new(
+                        "simulator_preferences",
+                        String::from_utf8_lossy(&output.stderr).trim(),
+                    ));
+                }
+                Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+            },
+        );
+        let report = match &preferences {
+            Ok(message) => (*message).to_owned(),
+            Err(error) => format!("failed: {}", error.message),
+        };
+        lock(&self.preferences).insert(target.id.clone(), report.clone());
+        preferences?;
+        attach(self.driver()?, &target.id, report)
+    }
+
+    fn doctor(&self) -> Map<String, Value> {
+        Map::from_iter([(
+            "simulatorPreferences".into(),
+            json!({
+                "policy": "Reduce Motion on, password AutoFill off; MOBIPILOT_SIMULATOR_PREFS=0 skips",
+                "targets": *lock(&self.preferences),
+            }),
+        )])
     }
 
     fn compatibility(&self) -> Vec<CompatibilityRow> {
@@ -182,6 +219,7 @@ impl Driver for SimulatorDevices {
 /// What the parts of one target's backend share.
 #[derive(Default)]
 struct Shared {
+    preferences: String,
     /// The latest read and its scale, where text finds the field a handle
     /// names.
     last: Mutex<Option<(Snapshot, f64)>>,
@@ -234,14 +272,21 @@ impl Drop for Detach {
     }
 }
 
-fn attach(driver: Arc<SimulatorDriver>, udid: &str) -> Result<Attachment, DriverError> {
+fn attach(
+    driver: Arc<SimulatorDriver>,
+    udid: &str,
+    preferences: String,
+) -> Result<Attachment, DriverError> {
     let udid = udid.to_owned();
     // Created first, so a failure below stops what the attach started.
     let detach = Detach {
         driver: Arc::clone(&driver),
         udid: udid.clone(),
     };
-    let shared = Arc::new(Shared::default());
+    let shared = Arc::new(Shared {
+        preferences,
+        ..Shared::default()
+    });
     let options = FrameOptions {
         encode: false,
         ..FrameOptions::default()
@@ -833,12 +878,21 @@ impl Report for StatusReport {
                     None
                 };
                 let frame_error = lock(&self.shared.frame_error).clone();
-                status_report(
+                let mut report = status_report(
                     &status,
                     plan,
                     self.shared.frames.load(Ordering::Relaxed),
                     frame_error.as_deref(),
-                )
+                );
+                report.lines.push(format!(
+                    "Simulator preferences: {}",
+                    self.shared.preferences
+                ));
+                report.data.insert(
+                    "simulatorPreferences".into(),
+                    self.shared.preferences.clone().into(),
+                );
+                report
             }
             Err(failure) => {
                 let mut data = Map::new();

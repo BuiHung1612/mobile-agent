@@ -155,7 +155,7 @@ pub struct Tool {
 pub const IF_CHANGED: &str = "ifChanged";
 
 /// The tools, sorted by name, the order `tools/list` gives them in.
-pub const TOOLS: [Tool; 20] = [
+pub const TOOLS: [Tool; 21] = [
     Tool {
         name: "batch",
         action: "batch",
@@ -190,6 +190,15 @@ pub const TOOLS: [Tool; 20] = [
         effect: Effect::Stops,
         parameters: schema::<wire::Close>,
         reply: Some(reply_schema::<wire::reply::Close>),
+        changes: &[],
+    },
+    Tool {
+        name: "device_release",
+        action: "device_release",
+        description: "Release this session's claims without stopping apps; stale releases claims idle for at least 5 minutes, excluding commands in flight. Optional device narrows the selection to an exact id.",
+        effect: Effect::Acts,
+        parameters: schema::<wire::DeviceRelease>,
+        reply: Some(reply_schema::<wire::reply::DeviceRelease>),
         changes: &[],
     },
     Tool {

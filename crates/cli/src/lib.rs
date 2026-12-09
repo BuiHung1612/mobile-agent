@@ -246,9 +246,21 @@ pub struct Settings {
     pub endpoint: client::Endpoint,
 }
 
-/// Explicit devices get separate claims, refs and cancellation scopes by default.
-pub(crate) fn default_session(device: Option<&str>) -> String {
-    device.map_or_else(|| "default".to_owned(), |device| format!("device:{device}"))
+/// Worktrees and explicit devices get separate claims, refs and cancellation scopes.
+pub fn default_session(device: Option<&str>) -> String {
+    let cwd = std::env::current_dir().unwrap_or_default();
+    default_session_at(device, &cwd)
+}
+
+pub fn default_session_at(device: Option<&str>, cwd: &Path) -> String {
+    let base = device.map_or_else(|| "default".to_owned(), |id| format!("device:{id}"));
+    let cwd = cwd.canonicalize().unwrap_or_else(|_| cwd.to_owned());
+    // Linked worktrees have a .git file; their common git directory would merge sessions.
+    let root = cwd.ancestors().find(|path| path.join(".git").exists());
+    match root {
+        Some(root) => format!("worktree:{}:{base}", root.display()),
+        None => base,
+    }
 }
 
 /// Runs one command against the daemon: its action and the reply.

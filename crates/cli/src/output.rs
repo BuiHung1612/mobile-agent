@@ -118,6 +118,26 @@ fn human_success(action: &str, data: &Value, out: &mut String) {
     match action {
         "snapshot" => snapshot(data, out),
         "devices" => devices(data, out),
+        "device_release" => {
+            let released = data["released"]
+                .as_array()
+                .map(|ids| {
+                    ids.iter()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                })
+                .unwrap_or_default();
+            let _ = writeln!(
+                out,
+                "✓ Released claims: {}",
+                if released.is_empty() {
+                    "none"
+                } else {
+                    &released
+                }
+            );
+        }
         "status" => status(data, out),
         "capabilities" => capabilities(data, out),
         "diff_snapshot" => diff(data, out),

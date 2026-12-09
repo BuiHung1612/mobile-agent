@@ -6,6 +6,29 @@ use serde_json::json;
 use support::{APP, Daemon};
 
 #[test]
+fn release_stale_preserves_fresh_claims_and_release_own_leaves_the_app_running() {
+    let daemon = Daemon::start("android");
+    assert_eq!(
+        daemon.request(json!({"action":"open", "app":APP, "session":"alice"}))["success"],
+        true
+    );
+    for (session, stale) in [("bob", true), ("bob", false)] {
+        let reply =
+            daemon.request(json!({"action":"device_release", "session":session, "stale":stale}));
+        assert_eq!(reply["data"]["released"], json!([]), "{reply}");
+    }
+    let reply = daemon.request(json!({"action":"device_release", "session":"alice"}));
+    assert_eq!(
+        reply["data"]["released"],
+        json!(["emulator-5554"]),
+        "{reply}"
+    );
+    let snapshot = daemon.request(json!({"action":"snapshot", "session":"bob"}));
+    assert_eq!(snapshot["success"], true, "{snapshot}");
+    assert_eq!(snapshot["data"]["origin"], APP, "{snapshot}");
+}
+
+#[test]
 fn a_claimed_target_refuses_another_session_naming_the_holder() {
     let daemon = Daemon::start("android:emulator-5554");
     let opened = daemon.request(json!({"action": "open", "session": "alice", "app": APP}));

@@ -96,6 +96,7 @@ impl Request {
 pub enum Command {
     Status(Status),
     Devices(Devices),
+    DeviceRelease(DeviceRelease),
     Close(Close),
     Cancel(Cancel),
     SetTimeout(SetTimeout),
@@ -120,9 +121,10 @@ pub enum Command {
 
 impl Command {
     /// Every action's name, as a line's `action` gives it.
-    pub const ACTIONS: [&'static str; 21] = [
+    pub const ACTIONS: [&'static str; 22] = [
         "status",
         "devices",
+        "device_release",
         "close",
         "cancel",
         "set_timeout",
@@ -149,6 +151,7 @@ impl Command {
         match self {
             Command::Status(_) => "status",
             Command::Devices(_) => "devices",
+            Command::DeviceRelease(_) => "device_release",
             Command::Close(_) => "close",
             Command::Cancel(_) => "cancel",
             Command::SetTimeout(_) => "set_timeout",
@@ -182,6 +185,20 @@ pub struct Status {}
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 pub struct Devices {}
+
+/// Release claims without stopping apps. Stale claims have been idle for 5 minutes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+pub struct DeviceRelease {
+    /// Release claims idle for at least 5 minutes, excluding commands in flight.
+    #[serde(
+        default,
+        deserialize_with = "param::flag",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub stale: bool,
+}
 
 /// `close`: stops the app the session opened and releases its target, or
 /// with `keep` releases the target and leaves the app running.
@@ -230,6 +247,14 @@ pub struct Capabilities {}
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
 pub struct Open {
+    /// Require the app to be foreground before the timeout, otherwise fail.
+    #[serde(
+        default,
+        deserialize_with = "param::flag",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub wait: bool,
     /// The app: an Android package or an iOS bundle id.
     #[serde(
         default,

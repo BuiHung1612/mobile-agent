@@ -13,6 +13,23 @@ use support::{APP, Client, ERAS, Raw, TestEnv, is_error, ok, text};
 /// The fake emulator every test drives.
 const TARGET: &str = "emulator-5554";
 
+#[test]
+fn open_wait_and_device_release_reach_the_daemon_in_both_eras() {
+    for era in ERAS {
+        let env = TestEnv::start("android");
+        let mut client = Client::spawn(&env, era);
+        ok(&client.call("open", json!({"app": APP, "wait": true, "timeout": 1500})));
+        let fresh = ok(&client.call("device_release", json!({"stale": true, "device": TARGET})));
+        assert!(fresh.contains("none"), "{fresh}");
+        assert_ne!(target(&env)["claimedBy"], Value::Null);
+        let released = ok(&client.call("device_release", json!({"device": TARGET})));
+        assert!(released.contains(TARGET), "{released}");
+        assert_eq!(target(&env)["claimedBy"], Value::Null);
+        assert_eq!(target(&env)["app"], APP);
+        client.close();
+    }
+}
+
 /// The target as `status` reports it.
 #[track_caller]
 fn target(env: &TestEnv) -> Value {

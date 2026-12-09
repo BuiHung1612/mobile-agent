@@ -328,7 +328,7 @@ and the bound:
 
 ## Sessions and exit
 
-The server mints its session, `mcp-<pid>`, and every call goes out in it
+The server mints its session, `worktree:<absolute-root>:default:mcp-<pid>` inside git and `mcp-<pid>` outside git, and every call goes out in it
 unless the call's `session` names another, for a client that resumes a
 transcript with another session's refs (design D9). The server keeps, for
 every session a call went out in, the targets its replies named: `open`'s,
@@ -454,3 +454,5 @@ text.
 | Screenshots inline | Unchanged screen | `screenshots::a_screenshot_is_the_daemon_s_image_within_the_long_edge_bound`, `screenshots::if_changed_answers_a_still_screen_with_a_line_and_a_changed_one_with_the_image`, `screenshots::a_screenshot_with_a_path_answers_with_the_path_and_the_sizes`; in `src/sessions.rs`, `a_screenshot_is_the_last_one_s_when_its_image_is_on_the_same_session_and_device` |
 | Long waits bounded and cancellable | Wait past the bound; A click on a missing element | `waits::the_server_takes_its_bound_its_profile_and_structured_with_their_defaults`, `waits::a_wait_past_the_bound_sends_progress_every_5_s_and_ends_with_the_daemon_s_timeout`, `waits::a_timeout_above_the_bound_is_capped_and_said_and_no_progress_goes_without_a_token`, `waits::a_cancelled_call_ends_the_daemon_s_wait_so_the_next_call_runs_at_once`, `waits::a_call_the_daemon_has_not_answered_past_the_bound_is_cancelled_by_the_server`; the cap (real-app-fixes, design D7): `waits::a_click_on_a_missing_element_without_a_timeout_fails_at_the_daemon_s_default`, `waits::a_wait_without_a_timeout_ends_at_the_daemon_s_default`, `waits::wait_s_description_says_to_pass_timeout_for_a_wait_past_the_default`; in `src/tools.rs`, `the_bound_caps_a_call_s_timeout_and_gives_none_to_a_call_without_one` and `a_call_says_what_it_waits_for`; in `src/main.rs`, `the_command_line_defaults_to_a_55_s_bound_all_tools_and_plain_results` |
 | Profiles and instructions | Read-only profile | `profiles::the_read_only_profile_lists_the_read_only_tools_alone_and_refuses_the_rest`, `profiles::the_instructions_card_s_first_paragraph_stands_alone_and_the_whole_fits_the_clients`, `profiles::help_answers_with_the_agent_guide_after_a_table_mapping_its_commands_to_the_tools`; the card's sentences on a click that reports no change and on timeout (real-app-fixes, design D7): `profiles::the_card_says_a_click_without_a_change_may_precede_the_reaction_and_when_to_pass_timeout`; in `src/instructions.rs`, `the_card_s_first_paragraph_stands_alone_and_the_whole_fits_the_clients` and `help_is_the_table_then_the_guide` |
+
+`open {app: "com.example.app", wait: true, timeout: 10000}` requires the foreground app or fails, while `device_release {stale: true, device: "ID"}` releases claims idle for five minutes (or with no session record), excluding commands in flight. Without `stale`, only the calling session's claims are released. Apps keep running.

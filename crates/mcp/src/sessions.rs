@@ -55,6 +55,14 @@ impl Sessions {
     pub fn record(&self, session: &str, action: &str, reply: &Reply) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let targets = held.entry(session.to_owned()).or_default();
+        if reply.success
+            && action == "device_release"
+            && let Some(released) = reply.data["released"].as_array()
+        {
+            for target in released.iter().filter_map(serde_json::Value::as_str) {
+                targets.remove(target);
+            }
+        }
         let named = reply
             .data
             .get("target")

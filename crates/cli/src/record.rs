@@ -377,6 +377,12 @@ fn step_of(command: &Command, probe: Option<Probe>, reply: &Reply) -> Option<Ste
         }
         Command::Open(a) => {
             step.argv.extend(["open".into(), a.app.clone()]);
+            if a.wait {
+                step.argv.push("--wait".into());
+            }
+            if let Some(timeout) = a.timeout {
+                step.argv.extend(["--timeout".into(), timeout.to_string()]);
+            }
             if a.relaunch {
                 step.argv.push("--relaunch".into());
             }
