@@ -3,8 +3,16 @@ use std::{
     fs::OpenOptions,
     io::{self, Write},
     path::Path,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    sync::OnceLock,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+static START: OnceLock<Instant> = OnceLock::new();
+
+/// Marks the process's start, for `process_ms`.
+pub(crate) fn start() {
+    START.get_or_init(Instant::now);
+}
 
 pub(crate) fn append(
     path: &Path,
@@ -22,6 +30,10 @@ pub(crate) fn append(
         "scope": "daemon_request",
         "device": settings.device,
         "elapsed_ms": elapsed.as_secs_f64() * 1000.0,
+        // CLI wall time from the process's start to this record: argument
+        // parsing, a daemon start and every earlier step of a batch included.
+        "process_ms": START.get().map(|s| s.elapsed().as_secs_f64() * 1000.0),
+        "label": settings.trace_label,
         "success": reply.success,
         "code": reply.code,
         "has_warning": reply.warning.is_some(),

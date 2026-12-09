@@ -47,12 +47,29 @@ fn placeholder(name: &str) -> Result<String, String> {
     }
 }
 
+/// A `--trace-label`: short and plain, so a label cannot carry an input.
+fn trace_label(name: &str) -> Result<String, String> {
+    let ok = !name.is_empty()
+        && name.len() <= 64
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'));
+    if ok {
+        Ok(name.to_owned())
+    } else {
+        Err("use 1 to 64 letters, digits, '_', '-' or '.'".to_owned())
+    }
+}
+
 /// Flags every command takes.
 #[derive(Args, Debug, Clone, Default)]
 pub struct Global {
     /// Append redacted daemon-request timings and outcomes as JSONL (never inputs or screen contents)
     #[arg(long, global = true, value_name = "PATH")]
     pub trace: Option<PathBuf>,
+    /// With --trace, a label for this step, copied into each record (letters, digits, `_`, `-`, `.`, at most 64; never an input)
+    #[arg(long, global = true, value_name = "NAME", env = "MOBIPILOT_TRACE_LABEL", value_parser = trace_label)]
+    pub trace_label: Option<String>,
     /// Append each succeeded action as a step of a replayable batch file (replay: batch --file PATH); typed text is written only for a field read back unmasked, else as a ${SECRET_N} placeholder; open --env and links with a query are not recorded
     #[arg(long, global = true, value_name = "PATH")]
     pub record: Option<PathBuf>,
@@ -518,7 +535,7 @@ pub struct OpenArgs {
     /// Restart the app if it is running
     #[arg(long)]
     pub relaunch: bool,
-    /// Fail unless the app is foreground within --timeout (or the session timeout)
+    /// Fail unless the app is foreground within --timeout (or the session timeout); not in v0.1.0-alpha.4 or earlier
     #[arg(long)]
     pub wait: bool,
     /// A launch environment variable, repeatable; an intent string extra on Android

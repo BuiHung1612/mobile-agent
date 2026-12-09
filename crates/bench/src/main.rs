@@ -73,6 +73,8 @@ enum Command {
     Micro(MicroArgs),
     /// Print a report beside the previous scheduled run's of the same kind, two microbenchmark A/B reports or two runs', with the changes, shown and never judged
     Trend(TrendArgs),
+    /// Run one scripted command list against two mobipilot binaries, interleaved, each with its own daemon, and print every step's median, min, max, p95 and failures side by side; writes ab.csv and ab.json
+    Scenario(ScenarioArgs),
     /// Start WebDriverAgent on a physical iPhone through its test manager, print its localhost URL and serve until standard input closes: the WebDriverAgent baseline's helper
     #[command(hide = true)]
     WdaSession(WdaSessionArgs),
@@ -216,6 +218,75 @@ struct RunArgs {
 }
 
 #[derive(Args)]
+struct ScenarioArgs {
+    /// The two mobipilot executables to compare, the old one first
+    #[arg(long, num_args = 2, value_names = ["OLD", "NEW"], required = true)]
+    ab: Vec<PathBuf>,
+
+    /// The scenario file (see crates/bench/scenarios/sample.json and bench::scenario)
+    #[arg(long, value_name = "FILE")]
+    scenario: PathBuf,
+
+    /// How many times each binary runs the scenario, interleaved
+    #[arg(long, value_name = "N", default_value_t = 5, value_parser = clap::value_parser!(u32).range(1..))]
+    runs: u32,
+
+    /// A value for ${NAME} in the scenario's arguments, such as DEVICE=UDID; repeatable
+    #[arg(long = "var", value_name = "NAME=VALUE")]
+    vars: Vec<String>,
+
+    /// Longest a single step may take, in ms; the step then counts as a failure
+    #[arg(long, value_name = "MS", default_value_t = 120_000)]
+    step_timeout_ms: u64,
+
+    /// Directory for ab.csv and ab.json [default: target/bench/scenario-, then the UTC start time]
+    #[arg(long, value_name = "DIR")]
+    out: Option<PathBuf>,
+}
+
+fn run_scenario(args: &ScenarioArgs) -> Result<ExitCode, String> {
+    use bench::scenario::{self, Scenario};
+    let scenario_file = Scenario::from_json(&read(&args.scenario)?)?;
+    let mut vars = std::collections::BTreeMap::new();
+    for var in &args.vars {
+        let (name, value) = var
+            .split_once('=')
+            .ok_or_else(|| format!("--var {var:?} is not NAME=VALUE"))?;
+        vars.insert(name.to_owned(), value.to_owned());
+    }
+    let config = scenario::Config {
+        old: args.ab[0].clone(),
+        new: args.ab[1].clone(),
+        runs: args.runs,
+        vars,
+        step_timeout: Duration::from_millis(args.step_timeout_ms),
+        // Short, for the socket path limit.
+        socket_root: PathBuf::from("/tmp"),
+    };
+    let samples = scenario::run(&scenario_file, &config)?;
+    let dir = args.out.clone().unwrap_or_else(|| {
+        PathBuf::from("target/bench")
+            .join(format!("scenario-{}", compact_timestamp(SystemTime::now())))
+    });
+    fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    let write = |name: &str, text: String| {
+        fs::write(dir.join(name), text)
+            .map_err(|e| format!("cannot write {name} into {}: {e}", dir.display()))
+    };
+    write("ab.csv", scenario::csv(&samples))?;
+    write(
+        "ab.json",
+        format!(
+            "{:#}\n",
+            scenario::json(&scenario_file, &samples, args.runs)
+        ),
+    )?;
+    print!("{}", scenario::table(&scenario_file, &samples, args.runs));
+    println!("wrote {}", dir.display());
+    Ok(ExitCode::SUCCESS)
+}
+
+#[derive(Args)]
 struct TrendArgs {
     /// The previous scheduled run's report.json
     previous: PathBuf,
@@ -249,6 +320,7 @@ fn main() -> ExitCode {
         }
         Some(Command::Micro(args)) => run_micro(&args),
         Some(Command::Trend(args)) => compare_trend(&args),
+        Some(Command::Scenario(args)) => run_scenario(&args),
         Some(Command::WdaSession(args)) => wda_session(&args),
         None => run_check(&cli.check),
     };

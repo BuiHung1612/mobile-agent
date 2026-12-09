@@ -234,6 +234,7 @@ pub struct Settings {
     /// Whether device changes in a batch should derive a new session name.
     pub auto_session: bool,
     pub trace: Option<std::path::PathBuf>,
+    pub trace_label: Option<String>,
     pub record: Option<std::path::PathBuf>,
     pub json: bool,
     pub session: String,
@@ -342,6 +343,7 @@ fn strictly(reply: Reply) -> Reply {
 /// Runs the CLI with `args`, the program name first, and returns the exit
 /// status.
 pub fn run(args: Vec<OsString>) -> i32 {
+    trace::start();
     let cli = match args::Cli::try_parse_from(&args) {
         Ok(cli) => cli,
         Err(error) => return usage_error(&error, wants_json(&args)),
@@ -359,6 +361,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
     let settings = Settings {
         auto_session,
         trace: global.trace.clone(),
+        trace_label: global.trace_label.clone(),
         record: global.record.clone(),
         json: global.json || config.json.unwrap_or(false),
         session: global

@@ -85,7 +85,7 @@ pub fn split(line: &str) -> Result<Vec<String>, String> {
 /// device, platform or force flag written on the entry's own command line.
 fn parse(argv: &[String], batch: &Settings) -> Result<(Command, Settings), Failure> {
     let mut line = vec!["mobipilot".to_owned()];
-    line.extend(argv.iter().cloned());
+    line.extend(argv.iter().map(|word| unquote_selector(word)));
     let parsed = Cli::command()
         .try_get_matches_from(&line)
         .and_then(|matches| Cli::from_arg_matches(&matches).map(|cli| (cli, matches)));
@@ -96,7 +96,10 @@ fn parse(argv: &[String], batch: &Settings) -> Result<(Command, Settings), Failu
             INVALID_ARGUMENT
         };
         let message = error.to_string();
-        Failure::new(code, message.trim().trim_start_matches("error: "))
+        Failure::new(
+            code,
+            with_selector_hint(argv, message.trim().trim_start_matches("error: ")),
+        )
     })?;
     if matches!(cli.command, Command::Batch(_)) {
         return Err(Failure::new(
@@ -131,6 +134,43 @@ fn parse(argv: &[String], batch: &Settings) -> Result<(Command, Settings), Failu
         settings.record = cli.global.record.clone();
     }
     Ok((cli.command, settings))
+}
+
+/// `text=="Sign up"` (quotes inside the word, as a JSON argv or a
+/// single-quoted entry gives it) is the selector `text==Sign up`.
+fn unquote_selector(word: &str) -> String {
+    for prefix in ["text==", "text=", "text~="] {
+        if let Some(value) = word.strip_prefix(prefix)
+            && let Some(value) = value.strip_prefix('"').and_then(|v| v.strip_suffix('"'))
+            && !value.contains('"')
+        {
+            return format!("{prefix}{value}");
+        }
+    }
+    word.to_owned()
+}
+
+/// Whether `argv` holds a selector word followed by a bare word, the sign of
+/// a selector with spaces that was not quoted.
+fn split_selector(argv: &[String]) -> bool {
+    argv.windows(2).any(|pair| {
+        ["text=", "text==", "text~=", "role=", "label="]
+            .iter()
+            .any(|p| pair[0].starts_with(p))
+            && !pair[1].starts_with(['-', '@', '#'])
+            && !pair[1].contains('=')
+    })
+}
+
+/// `message`, with the cause and the fix added when a selector with spaces
+/// was split into words.
+fn with_selector_hint(argv: &[String], message: &str) -> String {
+    if !split_selector(argv) {
+        return message.to_owned();
+    }
+    format!(
+        "{message}\nhint: a batch string is split on spaces like a shell, so an unquoted selector with spaces became several arguments. Quote it inside the entry, such as 'click \"text==Sign up\"', or use the JSON argv form, such as [[\"click\", \"text==Sign up\"]]"
+    )
 }
 
 /// One command of a batch.
@@ -383,7 +423,12 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
                     let written = parse(&argv, settings).ok().map(|(c, _)| c);
                     substitute(&mut command, &secrets);
                     let probe = crate::record::probe(&command, &entry_settings);
-                    let (action, reply) = execute(&command, &entry_settings, cwd);
+                    let (action, mut reply) = execute(&command, &entry_settings, cwd);
+                    if reply.code.as_deref() == Some(INVALID_ARGUMENT)
+                        && let Some(error) = reply.error.take()
+                    {
+                        reply.error = Some(with_selector_hint(&argv, &error));
+                    }
                     let mut reply = crate::follow_up(
                         &command,
                         &action,
@@ -436,7 +481,21 @@ pub fn run(args: &BatchArgs, settings: &Settings, cwd: &Path) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{fill_in, hide, split};
+    use super::{fill_in, hide, split, unquote_selector, with_selector_hint};
+
+    #[test]
+    fn a_split_selector_gets_a_hint_and_a_quoted_one_is_unquoted() {
+        let argv = |line: &str| split(line).unwrap();
+        assert!(with_selector_hint(&argv("click text==Sign up"), "bad").contains("Quote it"));
+        assert_eq!(
+            with_selector_hint(&argv("click 'text==Sign up'"), "bad"),
+            "bad"
+        );
+        assert_eq!(with_selector_hint(&argv("click @e2 text"), "bad"), "bad");
+        assert_eq!(unquote_selector("text==\"Sign up\""), "text==Sign up");
+        assert_eq!(unquote_selector("text=\"a\"b\""), "text=\"a\"b\"");
+        assert_eq!(argv(r#"click text=="Sign up""#), ["click", "text==Sign up"]);
+    }
 
     #[test]
     fn secrets_fill_in_once_and_only_where_declared() {
