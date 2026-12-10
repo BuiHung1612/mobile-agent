@@ -23,7 +23,23 @@
 # to the Rust code alone skips the fixtures' app builds. A diff that changes
 # nothing counts as artifacts=true.
 #
-# Usage: scripts/ci-changes.sh <base> <head> [artifacts]
+# With `linux` or `macos` instead, it answers whether that platform's CI job
+# has anything to check: linux=false when every changed file that is not
+# documentation belongs to macOS alone (agent-ios/, fixtures/swiftui/,
+# fixtures/expo/, crates/ios/, crates/simulator/), and macos=false when it
+# belongs to Linux alone (agent-android/, fixtures/compose/); anything else, the
+# shared crates, Cargo's files, the scripts, the justfile and the workflows
+# included, is checked on both. crates/ios and crates/simulator build as stubs
+# on Linux, so a change there that breaks the stub is only found by a change
+# that runs Linux, or by the push to main, which runs both. A diff that changes
+# nothing counts as true for both.
+#
+# With `apple`, it answers whether the Apple-side fixtures (the Expo and SwiftUI
+# apps, about six minutes on the macOS job) need building: apple=true when the
+# diff touches fixtures/ or agent-ios/, and apple=false otherwise, scripts/, the
+# justfile and the CI workflow included, since nothing there builds a fixture.
+#
+# Usage: scripts/ci-changes.sh <base> <head> [artifacts|apple|linux|macos]
 #
 # Prints code=true or code=false on stdout, the line a step appends to
 # $GITHUB_OUTPUT, and on stderr each path that made the change code, as
@@ -31,8 +47,8 @@
 # arguments and with git's status when git fails, printing no answer.
 set -euo pipefail
 
-if [ $# -lt 2 ] || [ $# -gt 3 ] || { [ $# -eq 3 ] && [ "$3" != artifacts ]; }; then
-  echo "usage: scripts/ci-changes.sh <base> <head> [artifacts]" >&2
+if [ $# -lt 2 ] || [ $# -gt 3 ] || { [ $# -eq 3 ] && [ "$3" != artifacts ] && [ "$3" != apple ] && [ "$3" != linux ] && [ "$3" != macos ]; }; then
+  echo "usage: scripts/ci-changes.sh <base> <head> [artifacts|apple|linux|macos]" >&2
   exit 2
 fi
 
@@ -51,17 +67,39 @@ trap 'rm -rf "${scratch:?}"' EXIT
 # Into a file first, so that a failing git fails the script before any answer.
 git diff --no-renames --name-only -z "$1" "$2" -- > "$scratch/paths"
 
+if [ $# -eq 3 ] && { [ "$3" = linux ] || [ "$3" = macos ]; }; then
+  # Whether a path outside the documentation set is shared, which both jobs check.
+  shared=false
+  count=0
+  while IFS= read -r -d '' path; do
+    count=$((count + 1))
+    documentation "$path" && continue
+    if [ "$3" = linux ]; then
+      case $path in agent-ios/* | fixtures/swiftui/* | fixtures/expo/* | crates/ios/* | crates/simulator/*) ;; *) shared=true ;; esac
+    else
+      case $path in agent-android/* | fixtures/compose/*) ;; *) shared=true ;; esac
+    fi
+  done < "$scratch/paths"
+  [ "$count" -eq 0 ] && shared=true
+  echo "$3=$shared"
+  exit 0
+fi
+
 if [ $# -eq 3 ]; then
   touched=false
   count=0
   while IFS= read -r -d '' path; do
     count=$((count + 1))
-    case $path in
-      agent-android/* | agent-ios/* | fixtures/* | scripts/* | justfile | .github/workflows/ci.yml) touched=true ;;
-    esac
+    if [ "$3" = apple ]; then
+      case $path in fixtures/* | agent-ios/*) touched=true ;; esac
+    else
+      case $path in
+        agent-android/* | agent-ios/* | fixtures/* | scripts/* | justfile | .github/workflows/ci.yml) touched=true ;;
+      esac
+    fi
   done < "$scratch/paths"
   [ "$count" -eq 0 ] && touched=true
-  echo "artifacts=$touched"
+  echo "$3=$touched"
   exit 0
 fi
 

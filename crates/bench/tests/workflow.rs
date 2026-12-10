@@ -512,7 +512,13 @@ fn a_change_to_documentation_alone_skips_the_heavy_ci_jobs_and_keeps_their_check
         "EVENT: ${{ github.event_name }}",
         "BEFORE: ${{ github.event.before }}",
         "scripts/ci-changes.sh \"$base\" HEAD artifacts",
-        "printf 'code=true\\nartifacts=true\\n' >> \"$GITHUB_OUTPUT\"",
+        "scripts/ci-changes.sh \"$base\" HEAD apple",
+        "scripts/ci-changes.sh \"$base\" HEAD linux",
+        "scripts/ci-changes.sh \"$base\" HEAD macos",
+        // A push to main checks both platforms; a pull request, those its paths touch.
+        "if [ \"$EVENT\" = push ]; then linux=linux=true; macos=macos=true; fi",
+        // The fallback, where the diff cannot be had, checks everything.
+        "printf 'code=true\\nartifacts=true\\napple=true\\nlinux=true\\nmacos=true\\n' >> \"$GITHUB_OUTPUT\"",
     ] {
         assert!(classify.contains(wanted), "{wanted} in {classify}");
     }
@@ -535,9 +541,12 @@ fn a_change_to_documentation_alone_skips_the_heavy_ci_jobs_and_keeps_their_check
     for job in ["linux", "macos-26"] {
         let heavy = jobs.get(job);
         assert_eq!(heavy.get("needs").text(), "changes", "{job}");
+        let platform = if job == "linux" { "linux" } else { "macos" };
         assert_eq!(
             heavy.get("if").text(),
-            "${{ !cancelled() && needs.changes.outputs.code != 'false' }}",
+            format!(
+                "${{{{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.{platform} != 'false' }}}}"
+            ),
             "{job}"
         );
     }
