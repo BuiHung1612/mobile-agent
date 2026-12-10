@@ -118,6 +118,22 @@ Design A, from a clean attach on the merged `measure`, runner 0.3.0 signed with 
 - **Not verified:** that port 27183 is closed to the LAN (a `nc` probe read closed, but the lockdown port used as a control also read closed, so the probe proves nothing); sleep and roaming; the cable comparison; frames (screenshots only); other iOS versions and models.
 - **Signing note.** A personal team had no profile for `dev.mobipilot.runner`; the build used another team's wildcard profile that lists the phone. Duplicate keychain certificates of the same name make `build.sh` fail with "ambiguous" (it matches by name).
 
+### Cable against Wi-Fi, same session, same 30-loop script (`press home`, `open` Settings, `snapshot`)
+
+| | Cable (usbmuxd listed USB and Network, driver chose USB) | Wi-Fi only |
+|---|---|---|
+| `press` median | 85 ms (p90 86) | 105 ms (p90 151) |
+| `open` median | 725 ms (p90 1098) | 1003 ms (p90 1448) |
+| `snapshot` | 533 ms (a real tree read) | 6 ms (daemon cache; p90 569) |
+| `screenshot` | median 94 ms, one 10 s outlier (5 samples) | 1.2 to 7 s, one 20 s failure (3 samples) |
+| tunnel opened in | 106 ms | 322 to 1124 ms |
+| cold attach | about 3.7 s | 11.4 s (runner hello 7.5 s) |
+| failures, runner restarts | 0, 0 | 0, 0 (after the first cold commands) |
+
+- **USB regression: none.** The cable path attached, ran 90 commands and kept the runner at 0 restarts after stage 2. [measured]
+- **Wi-Fi costs about 25 to 40% on `press` and `open`,** inside the 3x bound the device checklist set. [measured, one phone, one app, about 3 minutes per path]
+- **Cable removed, fresh attach:** the phone appeared as `wifi`, attached and took 5 commands without a daemon restart. [measured] **A live switch** (cable pulled while a daemon was attached) was not tested. [not verified]
+
 ## Sources
 
 Stage 2 added `crates/ios/src/{runner,macos/runner,macos/tunnel,macos/driver,macos/fake,macos/fake_runner}.rs`, `agent-ios/src/{lib,server}.rs` and `agent-ios/shim/Runner.m`, and `idevice` 0.1.68's `src/services/core_device_proxy.rs` (`tunnel_info`, `create_software_tunnel`), `src/tunnel.rs` (`TunnelInfo`) and `src/services/dvt/xctest/mod.rs` (`TestConfig::runner_env`, `build_launch_env`).
