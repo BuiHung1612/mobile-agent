@@ -44,7 +44,7 @@ fn linked_worktrees_have_distinct_default_claims_on_the_same_device() {
         "-c",
         "user.name=Test",
         "-c",
-        "user.email=test@example.invalid",
+        "user.email=test@example.com",
         "-c",
         "commit.gpgsign=false",
         "commit",
