@@ -211,8 +211,17 @@ jobs:
           restore-keys: ${{ runner.os }}-gradle-
       - name: Build, lint and check the format
         run: just build lint fmt-check
+      - name: Install cargo-nextest from its release, checked against its SHA-256
+        env:
+          NEXTEST_URL: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-gnu.tar.gz
+          NEXTEST_SHA256: d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/nextest.tar.gz" "$NEXTEST_URL"
+          echo "$NEXTEST_SHA256  $RUNNER_TEMP/nextest.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.cargo/bin"
+          tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin"
       - name: Test the workspace and the scripts
-        run: just test scripts-test
+        run: just test-fast scripts-test
       - name: Build the Android agent, check its codec and build the Compose fixture
         # Only when the diff touches what builds them; the daemon embeds the agent in the build above.
         if: ${{ needs.changes.outputs.artifacts != 'false' }}
@@ -312,6 +321,16 @@ jobs:
         env:
           SKIP_AGENT_BUILD: "1"
         run: just build lint fmt-check
+      - name: Install cargo-nextest from its release, checked against its SHA-256
+        if: steps.xcode.outputs.available == 'true'
+        env:
+          NEXTEST_URL: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-universal-apple-darwin.tar.gz
+          NEXTEST_SHA256: 2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/nextest.tar.gz" "$NEXTEST_URL"
+          echo "$NEXTEST_SHA256  $RUNNER_TEMP/nextest.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$HOME/.cargo/bin"
+          tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin"
       - name: Test the workspace and the scripts
         if: steps.xcode.outputs.available == 'true'
         # This job builds and tests the iPhone driver (crates/ios, on its fake device) and the
@@ -320,7 +339,7 @@ jobs:
         # runner's signed bundle and the Android agent, which the Linux job builds.
         env:
           SKIP_AGENT_BUILD: "1"
-        run: just test scripts-test
+        run: just test-fast scripts-test
       - name: Build the Apple-side fixtures
         # Only when the diff touches what builds them. Without MOBIPILOT_IOS_TEAM the device builds skip.
         if: ${{ steps.xcode.outputs.available == 'true' && needs.changes.outputs.artifacts != 'false' }}
