@@ -1,6 +1,6 @@
 # Third-party notices
 
-mobile-agent is under the MIT License (`LICENSE`). Its binaries and libraries are built from the crates listed under [Crates](#crates), each under the license whose text follows it, and they embed, link or compile in the components of the first section. This file is generated: `cargo about generate --fail about.hbs -o THIRD-PARTY-NOTICES.md`, with cargo-about 0.9.2 and `about.toml`; the text outside the crates' list is `about.hbs`'s.
+mobipilot is under the MIT License (`LICENSE`). Its binaries and libraries are built from the crates listed under [Crates](#crates), each under the license whose text follows it, and they embed, link or compile in the components of the first section. This file is generated: `cargo about generate --fail about.hbs -o THIRD-PARTY-NOTICES.md`, with cargo-about 0.9.2 and `about.toml`; the text outside the crates' list is `about.hbs`'s.
 
 ## Components outside the crates
 
@@ -1708,7 +1708,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### MIT License
 
-Used by [plist 1.10.3](https://crates.io/crates/plist).
+Used by [plist 1.10.5](https://crates.io/crates/plist).
 
 ```text
 Copyright (c) 2015 Edward Barnard
@@ -3187,7 +3187,7 @@ THE SOFTWARE.
 
 ### MIT License
 
-Used by [anstyle 1.0.14](https://crates.io/crates/anstyle), [clap 4.6.7](https://crates.io/crates/clap), [clap_builder 4.6.7](https://crates.io/crates/clap_builder), [clap_derive 4.6.7](https://crates.io/crates/clap_derive), [clap_lex 1.1.1](https://crates.io/crates/clap_lex).
+Used by [anstyle 1.0.14](https://crates.io/crates/anstyle), [clap 4.6.10](https://crates.io/crates/clap), [clap_builder 4.6.10](https://crates.io/crates/clap_builder), [clap_derive 4.6.9](https://crates.io/crates/clap_derive), [clap_lex 1.1.1](https://crates.io/crates/clap_lex).
 
 ```text
 Copyright (c) Individual contributors
@@ -3836,7 +3836,7 @@ SOFTWARE.
 
 ### MIT License
 
-Used by [adler2 2.0.1](https://crates.io/crates/adler2), [anyhow 1.0.104](https://crates.io/crates/anyhow), [async-trait 0.1.92](https://crates.io/crates/async-trait), [atomic-waker 1.1.2](https://crates.io/crates/atomic-waker), [dyn-clone 1.0.20](https://crates.io/crates/dyn-clone), [fastrand 2.5.0](https://crates.io/crates/fastrand), [futures-lite 2.6.1](https://crates.io/crates/futures-lite), [itoa 1.0.18](https://crates.io/crates/itoa), [once_cell 1.21.4](https://crates.io/crates/once_cell), [parking 2.2.1](https://crates.io/crates/parking), [pastey 0.2.3](https://crates.io/crates/pastey), [pin-project-internal 1.1.13](https://crates.io/crates/pin-project-internal), [pin-project-lite 0.2.17](https://crates.io/crates/pin-project-lite), [pin-project 1.1.13](https://crates.io/crates/pin-project), [proc-macro2 1.0.107](https://crates.io/crates/proc-macro2), [quote 1.0.47](https://crates.io/crates/quote), [ref-cast-impl 1.0.27](https://crates.io/crates/ref-cast-impl), [ref-cast 1.0.27](https://crates.io/crates/ref-cast), [serde 1.0.229](https://crates.io/crates/serde), [serde_core 1.0.229](https://crates.io/crates/serde_core), [serde_derive 1.0.229](https://crates.io/crates/serde_derive), [serde_derive_internals 0.30.0](https://crates.io/crates/serde_derive_internals), [serde_json 1.0.154](https://crates.io/crates/serde_json), [syn 2.0.119](https://crates.io/crates/syn), [syn 3.0.6](https://crates.io/crates/syn), [thiserror-impl 1.0.69](https://crates.io/crates/thiserror-impl), [thiserror-impl 2.0.21](https://crates.io/crates/thiserror-impl), [thiserror 1.0.69](https://crates.io/crates/thiserror), [thiserror 2.0.21](https://crates.io/crates/thiserror), [unicode-ident 1.0.26](https://crates.io/crates/unicode-ident), [zmij 1.0.23](https://crates.io/crates/zmij).
+Used by [adler2 2.0.1](https://crates.io/crates/adler2), [anyhow 1.0.104](https://crates.io/crates/anyhow), [async-trait 0.1.92](https://crates.io/crates/async-trait), [atomic-waker 1.1.2](https://crates.io/crates/atomic-waker), [dyn-clone 1.0.20](https://crates.io/crates/dyn-clone), [fastrand 2.5.0](https://crates.io/crates/fastrand), [futures-lite 2.6.1](https://crates.io/crates/futures-lite), [itoa 1.0.18](https://crates.io/crates/itoa), [once_cell 1.21.4](https://crates.io/crates/once_cell), [parking 2.2.1](https://crates.io/crates/parking), [pastey 0.2.3](https://crates.io/crates/pastey), [pin-project-internal 1.1.13](https://crates.io/crates/pin-project-internal), [pin-project-lite 0.2.19](https://crates.io/crates/pin-project-lite), [pin-project 1.1.13](https://crates.io/crates/pin-project), [proc-macro2 1.0.107](https://crates.io/crates/proc-macro2), [quote 1.0.47](https://crates.io/crates/quote), [ref-cast-impl 1.0.27](https://crates.io/crates/ref-cast-impl), [ref-cast 1.0.27](https://crates.io/crates/ref-cast), [serde 1.0.230](https://crates.io/crates/serde), [serde_core 1.0.230](https://crates.io/crates/serde_core), [serde_derive 1.0.230](https://crates.io/crates/serde_derive), [serde_derive_internals 0.30.0](https://crates.io/crates/serde_derive_internals), [serde_json 1.0.157](https://crates.io/crates/serde_json), [syn 2.0.119](https://crates.io/crates/syn), [syn 3.0.10](https://crates.io/crates/syn), [thiserror-impl 1.0.69](https://crates.io/crates/thiserror-impl), [thiserror-impl 2.0.21](https://crates.io/crates/thiserror-impl), [thiserror 1.0.69](https://crates.io/crates/thiserror), [thiserror 2.0.21](https://crates.io/crates/thiserror), [unicode-ident 1.0.26](https://crates.io/crates/unicode-ident), [zmij 1.0.23](https://crates.io/crates/zmij).
 
 ```text
 Permission is hereby granted, free of charge, to any
