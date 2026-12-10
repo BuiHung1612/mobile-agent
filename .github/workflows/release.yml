@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "The tag to build and release, such as v0.1.0-alpha.1 (created on the dispatched commit if missing)"
+        description: "The tag to build and release, such as v1.2.3 or v1.2.3-alpha.1 (created on the dispatched commit if missing)"
         type: string
         required: true
       dry_run:

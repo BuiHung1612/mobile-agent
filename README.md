@@ -43,7 +43,7 @@ Or from the release, with [`gh`](https://cli.github.com) signed in (binaries are
 
 ```sh
 scripts/install.sh            # newest release into ~/.local/bin (BIN_DIR to change)
-scripts/install.sh v0.1.0-alpha.1
+scripts/install.sh <tag>      # a specific release, a tag from the releases page
 ```
 
 The script checks the SHA-256 sum and installs the same three binaries; the CLI starts the daemon it finds beside itself. Make sure `~/.local/bin` is on `PATH`.
@@ -91,8 +91,8 @@ A free personal Apple ID has no profile for the runner until Xcode makes one, an
 Releases are dispatched, never triggered by a tag, so a commit is built once: CI builds and tests every push to main, and the release workflow (`.github/workflows/release.yml`) refuses a commit CI has not passed on, builds the tarball, builds the tarball, attests it, verifies it on another runner, and only then creates the tag on that commit and uploads the tarball and its checksum. Try it first with `dry_run`, which publishes nothing and keeps the tarball as a workflow artifact (`dry_run` defaults to true; a release needs `-f dry_run=false`):
 
 ```sh
-gh workflow run release.yml -f tag=v0.1.0-alpha.6 -f dry_run=true
-gh workflow run release.yml -f tag=v0.1.0-alpha.6 -f dry_run=false
+gh workflow run release.yml -f tag=<tag> -f dry_run=true     # build, attest and verify; publishes nothing
+gh workflow run release.yml -f tag=<tag> -f dry_run=false    # the same, then publish
 ```
 
 Check a downloaded release with `gh attestation verify mobipilot-aarch64-apple-darwin.tar.gz -R BuiHung1612/mobile-agent --signer-workflow BuiHung1612/mobile-agent/.github/workflows/release.yml` (see [docs/reference.md](docs/reference.md#install)). `scripts/release.sh` is only the local fallback and its releases carry no attestation.
