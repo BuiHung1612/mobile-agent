@@ -4,6 +4,22 @@ The changes to mobile-agent, newest first, by release and, within a release, by 
 
 ## Unreleased
 
+## 0.1.0-alpha.5 — 2026-12-10
+
+Changes since alpha.4, then the changes recorded since alpha.1 that earlier alphas shipped without a section here.
+
+- **ios-wifi (stage 1)**: a physical iPhone that only Wi-Fi sync reaches is listed (`usbmuxd`'s `Network` entries; with a cable too, the USB entry wins, and an entry of another kind such as Bluetooth is still left out); `devices`, `status`, `doctor` and their JSON show `transport` (`usb` or `wifi`; absent for Android and the Simulator, so the JSON only gains a field). `docs/research/ios-wifi.md` holds the measurements and the options.
+- **selectors-and-waits**: a selector click survives the replica rebuilding its tree; the `covered` and wait errors name the cause and the nearest texts.
+- **keyboard-and-fill**: `fill` types long text in verified chunks; `keyboard hide` on iOS falls back to a tap and short swipes when Escape leaves the keyboard up, and still never sends Return.
+- **close-link-settle**: `close` no longer attaches an idle target (median 556 ms to 141 ms, 7 runs, Simulator); `link` takes `--expect-noop` for a link that should change nothing and `--tree-only`, and says `no_handler` when no app takes the URL; `open --wait` is new in this release (alpha.4 lacks it); the Simulator's preference checks (Reduce Motion on, password AutoFill off) run side by side, and still cost about 600 ms on a cold attach, which `MOBIPILOT_SIMULATOR_PREFS=0` on the daemon removes (`close` plus `open` 1477 ms with the checks off, 1524 ms on alpha.4, 2077 ms with them on).
+- **bench**: `mobipilot-bench scenario --ab OLD NEW --scenario FILE --runs N` runs two builds interleaved, each in its own daemon, and writes `ab.csv` and `ab.json`; `--trace-label` and wall time in the trace; a device-free baseline regression check; the scenario median is a true median.
+- **worktree sessions**: the default session is isolated by worktree and device (`worktree:<root>:device:<ID>`), with simulator defaults configured at attach.
+- **internal**: `handlers/act.rs` split into `act/{watch,click,text,gesture,tests}`; `serde` 1.0.230 (1.0.229 was yanked and failed the audit); a per-app agent skills directory is git-ignored (`agent-workspace/`).
+
+Known limits: the Wi-Fi measurements are one iPhone SE (2020) on iOS 18.5, about 3 minutes per path, and sleep, roaming, and a cable pulled while attached were not tried; one test, `macos::capture::tests::the_display_stream_and_avfoundation_say_why_they_are_off`, fails on a host where the camera path is active.
+
+Changes recorded since alpha.1:
+
 - **ios-wifi (stage 2)**: a physical iPhone listed over Wi-Fi only attaches its runner through the CoreDevice tunnel (`docs/research/ios-wifi.md`, design A): the host starts the runner with `MOBIPILOT_RUNNER_BIND` (the tunnel's device-side address, the only address it listens on) and `MOBIPILOT_RUNNER_PEER` (the tunnel's host-side address, the only one it serves) in its launch environment and connects through the tunnel, where a phone with a cable keeps the loopback and usbmuxd's `Connect` unchanged; the runner is `0.3.0`, and an older one is replaced before a Wi-Fi start; `runner_needs_usb` is gone. Built and tested against fakes only; not run on a phone (`docs/research/ios-wifi-device-test.md`).
 
 - **platform-features**: `mobipilot-daemon` has the cargo features `android`, `ios` and `simulator`, all on by default, so a developer working on one platform builds only that one (`--no-default-features --features android`: 135 crates, against 258 with all three); a daemon built without a platform says `not built in` in `doctor` and `devices`, refuses `MOBIPILOT_DRIVERS` naming it and answers `--platform` for it with `platform_not_built`. `just platforms` checks each combination. Builds with the default features, releases included, are unchanged.
