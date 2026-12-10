@@ -48,6 +48,9 @@ jobs:
     outputs:
       code: ${{ steps.classify.outputs.code }}
       artifacts: ${{ steps.classify.outputs.artifacts }}
+      apple: ${{ steps.classify.outputs.apple }}
+      linux: ${{ steps.classify.outputs.linux }}
+      macos: ${{ steps.classify.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name != 'workflow_dispatch'
@@ -67,10 +70,15 @@ jobs:
           base=
           if [ "$EVENT" = pull_request ]; then base=HEAD^1; elif [ "$EVENT" = push ]; then base=$BEFORE; fi
           if [ -n "$base" ] && code=$(scripts/ci-changes.sh "$base" HEAD) \
-            && artifacts=$(scripts/ci-changes.sh "$base" HEAD artifacts); then
-            printf '%s\n%s\n' "$code" "$artifacts" >> "$GITHUB_OUTPUT"
+            && artifacts=$(scripts/ci-changes.sh "$base" HEAD artifacts) \
+            && apple=$(scripts/ci-changes.sh "$base" HEAD apple) \
+            && linux=$(scripts/ci-changes.sh "$base" HEAD linux) \
+            && macos=$(scripts/ci-changes.sh "$base" HEAD macos); then
+            # A push to main checks both platforms; a pull request, only those its paths touch.
+            if [ "$EVENT" = push ]; then linux=linux=true; macos=macos=true; fi
+            printf '%s\n%s\n%s\n%s\n%s\n' "$code" "$artifacts" "$apple" "$linux" "$macos" >> "$GITHUB_OUTPUT"
           else
-            printf 'code=true\nartifacts=true\n' >> "$GITHUB_OUTPUT"
+            printf 'code=true\nartifacts=true\napple=true\nlinux=true\nmacos=true\n' >> "$GITHUB_OUTPUT"
           fi
 
   audit:
@@ -139,7 +147,7 @@ jobs:
     needs: changes
     # Skipped for documentation alone; run when the classifier failed, so that its failure never
     # skips a required check.
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.linux != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -238,7 +246,7 @@ jobs:
     name: macOS (Xcode 26)
     needs: changes
     # As the linux job's.
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.macos != 'false' }}
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -346,8 +354,9 @@ jobs:
           MOBIPILOT_TESTS_PREBUILT: "1"
         run: just test-fast scripts-test
       - name: Build the Apple-side fixtures
-        # Only when the diff touches what builds them. Without MOBIPILOT_IOS_TEAM the device builds skip.
-        if: ${{ steps.xcode.outputs.available == 'true' && needs.changes.outputs.artifacts != 'false' }}
+        # Only when the diff touches fixtures/ or agent-ios/ (scripts/ci-changes.sh apple): about six
+        # minutes, and nothing else builds them. Without MOBIPILOT_IOS_TEAM the device builds skip.
+        if: ${{ steps.xcode.outputs.available == 'true' && needs.changes.outputs.apple != 'false' }}
         env:
           FIXTURES: expo,swiftui
           SKIP_AGENT_BUILD: "1"

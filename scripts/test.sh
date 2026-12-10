@@ -660,10 +660,59 @@ for path in agent-android/build.sh fixtures/build.sh scripts/check.sh justfile .
   artifacts crates/core/src/lib.rs "$path"
   expect "the artifacts answer is true once $path changes" same "$scratch/out.txt" "artifacts=true"
 done
+# apple: the same helper, asking for the Apple-side fixtures' answer.
+apple() {
+  git -C "$changes" checkout -q --detach "$base"
+  local path
+  for path in "$@"; do mkdir -p "$changes/$(dirname "$path")"; printf 'fourth\n' >> "$changes/$path"; done
+  change_commit "an apple change"
+  (cd "$changes" && "$root/scripts/ci-changes.sh" "$base" HEAD apple) > "$scratch/out.txt" 2> /dev/null
+}
+for path in crates/core/src/lib.rs scripts/check.sh justfile .github/workflows/ci.yml agent-android/build.sh; do
+  apple "$path"
+  expect "the apple answer is false once $path changes" same "$scratch/out.txt" "apple=false"
+done
+for path in fixtures/build.sh agent-ios/build.sh; do
+  apple crates/core/src/lib.rs "$path"
+  expect "the apple answer is true once $path changes" same "$scratch/out.txt" "apple=true"
+done
+# platform <linux|macos> <path...>: that platform's answer for a commit that appends to the paths.
+platform() {
+  local which=$1; shift
+  git -C "$changes" checkout -q --detach "$base"
+  local path
+  for path in "$@"; do mkdir -p "$changes/$(dirname "$path")"; printf 'fifth\n' >> "$changes/$path"; done
+  change_commit "a $which change"
+  (cd "$changes" && "$root/scripts/ci-changes.sh" "$base" HEAD "$which") > "$scratch/out.txt" 2> /dev/null
+}
+for path in agent-ios/x.py crates/ios/src/lib.rs crates/simulator/src/lib.rs fixtures/swiftui/App.swift fixtures/expo/App.tsx; do
+  platform linux "$path"
+  expect "Linux has nothing to check once only $path changes" same "$scratch/out.txt" "linux=false"
+  platform macos "$path"
+  expect "macOS is checked once $path changes" same "$scratch/out.txt" "macos=true"
+done
+for path in agent-android/build.sh fixtures/compose/build.gradle.kts; do
+  platform macos "$path"
+  expect "macOS has nothing to check once only $path changes" same "$scratch/out.txt" "macos=false"
+  platform linux "$path"
+  expect "Linux is checked once $path changes" same "$scratch/out.txt" "linux=true"
+done
+for path in crates/core/src/lib.rs scripts/check.sh justfile Cargo.lock .github/workflows/ci.yml; do
+  platform linux "$path"
+  expect "Linux is checked once the shared $path changes" same "$scratch/out.txt" "linux=true"
+  platform macos "$path"
+  expect "macOS is checked once the shared $path changes" same "$scratch/out.txt" "macos=true"
+done
+platform linux agent-ios/x.py crates/core/src/lib.rs
+expect "Linux is checked when a macOS-only and a shared path change together" same "$scratch/out.txt" "linux=true"
+platform linux agent-ios/x.py README.md
+expect "Linux has nothing to check for a macOS-only path and a document" same "$scratch/out.txt" "linux=false"
 git -C "$changes" checkout -q --detach "$base"
 change_commit "nothing again"
 (cd "$changes" && "$root/scripts/ci-changes.sh" "$base" HEAD artifacts) > "$scratch/out.txt" 2> /dev/null
 expect "the artifacts answer is true for a diff that changes nothing" same "$scratch/out.txt" "artifacts=true"
+(cd "$changes" && "$root/scripts/ci-changes.sh" "$base" HEAD apple) > "$scratch/out.txt" 2> /dev/null
+expect "the apple answer is true for a diff that changes nothing" same "$scratch/out.txt" "apple=true"
 classify_head 0000000000000000000000000000000000000000
 expect "the classifier fails on a commit that does not exist" test "$status" != 0
 expect "the classifier prints no answer for a commit that does not exist" test ! -s "$scratch/out.txt"
