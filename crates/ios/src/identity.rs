@@ -66,6 +66,12 @@ impl Security {
         format!("{program} {}", args.join(" "))
     }
 
+    /// What `args` print, or why they printed nothing.
+    pub(crate) fn output(&self, args: &[&str]) -> Result<String, String> {
+        self.run(args)
+            .map_err(|(RunFailure::Failed(reason) | RunFailure::TimedOut(reason))| reason)
+    }
+
     /// Runs the program with `args` and returns what it printed, ending it
     /// once it has run the timeout.
     fn run(&self, args: &[&str]) -> Result<String, RunFailure> {
@@ -130,8 +136,14 @@ pub const DEVELOPMENT_PREFIX: &str = "Apple Development:";
 pub enum IdentityCheck {
     /// A valid Apple Development identity of the team.
     Found { name: String, team: String },
-    /// `MOBIPILOT_IOS_TEAM` is not set.
+    /// `MOBIPILOT_IOS_TEAM` is not set and the keychain names no team to
+    /// take instead.
     NoTeam,
+    /// `MOBIPILOT_IOS_TEAM` is not set and the keychain's valid Apple
+    /// Development identities belong to several teams, those listed; none
+    /// is guessed. With one team the check takes it, as `agent-ios/build.sh`
+    /// does.
+    ChooseTeam { teams: Vec<String> },
     /// The keychain holds no valid Apple Development identity.
     NoIdentity { team: String },
     /// The keychain's valid Apple Development identities belong to other
@@ -153,6 +165,11 @@ impl IdentityCheck {
         match self {
             IdentityCheck::Found { .. } => String::new(),
             IdentityCheck::NoTeam => format!("{TEAM_VARIABLE} is not set"),
+            IdentityCheck::ChooseTeam { teams } => format!(
+                "{} signing teams found; set {TEAM_VARIABLE} to one of: {}",
+                teams.len(),
+                teams.join(", ")
+            ),
             IdentityCheck::NoIdentity { team } => format!(
                 "the keychain holds no valid Apple Development identity, which the runner of team {team} is signed with"
             ),
@@ -181,13 +198,14 @@ impl fmt::Display for IdentityCheck {
 
 /// The identity check from the team and the two commands' outputs.
 pub fn check(team: Option<&str>, identities: &str, certificates: &str) -> IdentityCheck {
-    let Some(team) = team.map(str::trim).filter(|team| !team.is_empty()) else {
-        return IdentityCheck::NoTeam;
-    };
+    let team = team.map(str::trim).filter(|team| !team.is_empty());
     let development: Vec<(String, String)> = parse_identities(identities)
         .into_iter()
         .filter(|(_, name)| name.starts_with(DEVELOPMENT_PREFIX))
         .collect();
+    let Some(team) = team else {
+        return derive_team(&development, &parse_certificates(certificates));
+    };
     if development.is_empty() {
         return IdentityCheck::NoIdentity {
             team: team.to_owned(),
@@ -211,6 +229,36 @@ pub fn check(team: Option<&str>, identities: &str, certificates: &str) -> Identi
     IdentityCheck::OtherTeams {
         team: team.to_owned(),
         found,
+    }
+}
+
+/// The team to take when none is named: the one team of the valid
+/// development identities' certificates, or the teams to choose from.
+fn derive_team(
+    development: &[(String, String)],
+    certificates: &[(String, Vec<u8>)],
+) -> IdentityCheck {
+    let mut teams: Vec<(String, String)> = Vec::new();
+    for (sha1, name) in development {
+        let unit = certificates
+            .iter()
+            .find(|(hash, _)| hash.eq_ignore_ascii_case(sha1))
+            .and_then(|(_, der)| subject_unit(der));
+        if let Some(unit) = unit
+            && !teams.iter().any(|(team, _)| *team == unit)
+        {
+            teams.push((unit, name.clone()));
+        }
+    }
+    match teams.len() {
+        0 => IdentityCheck::NoTeam,
+        1 => {
+            let (team, name) = teams.remove(0);
+            IdentityCheck::Found { name, team }
+        }
+        _ => IdentityCheck::ChooseTeam {
+            teams: teams.into_iter().map(|(team, _)| team).collect(),
+        },
     }
 }
 
@@ -395,9 +443,6 @@ pub fn host_identity() -> IdentityCheck {
 /// the command and its time, when one ran past its timeout.
 pub(crate) fn identity_with(team: Option<&str>, security: &Security) -> IdentityCheck {
     let team = team.map(str::trim).filter(|team| !team.is_empty());
-    let Some(team) = team else {
-        return IdentityCheck::NoTeam;
-    };
     let identities = match security.run(&["find-identity", "-v", "-p", "codesigning"]) {
         Ok(text) => text,
         Err(RunFailure::Failed(reason) | RunFailure::TimedOut(reason)) => {
@@ -418,7 +463,7 @@ pub(crate) fn identity_with(team: Option<&str>, security: &Security) -> Identity
         Err(RunFailure::Failed(_)) => String::new(),
         Err(RunFailure::TimedOut(reason)) => return IdentityCheck::Unreadable(reason),
     };
-    check(Some(team), &identities, &certificates)
+    check(team, &identities, &certificates)
 }
 
 #[cfg(test)]
@@ -620,18 +665,60 @@ mod tests {
     }
 
     #[test]
+    fn several_teams_in_the_keychain_and_none_named_are_listed_not_guessed() {
+        let identities = "  1) 0123456789ABCDEF0123456789ABCDEF01234567 \"Apple Development: placeholder-one (PLACEHOLD0)\"\n  2) 89ABCDEF0123456789ABCDEF0123456789ABCDEF \"Apple Development: placeholder-two (PLACEHOLD2)\"\n  3) 0123456789ABCDEF0123456789ABCDEF01234568 \"Apple Development: placeholder-one (PLACEHOLD0)\"\n     3 valid identities found\n";
+        let certificates = pem_listing(&[
+            (
+                "0123456789ABCDEF0123456789ABCDEF01234567",
+                certificate("TEAMPLACE1"),
+            ),
+            (
+                "89ABCDEF0123456789ABCDEF0123456789ABCDEF",
+                certificate("TEAMPLACE2"),
+            ),
+            (
+                "0123456789ABCDEF0123456789ABCDEF01234568",
+                certificate("TEAMPLACE1"),
+            ),
+        ]);
+        let chosen = check(None, identities, &certificates);
+        assert_eq!(
+            chosen,
+            IdentityCheck::ChooseTeam {
+                teams: vec!["TEAMPLACE1".into(), "TEAMPLACE2".into()]
+            }
+        );
+        assert!(!chosen.ok());
+        assert_eq!(
+            chosen.reason(),
+            "2 signing teams found; set MOBIPILOT_IOS_TEAM to one of: TEAMPLACE1, TEAMPLACE2"
+        );
+        // Naming one of them still works.
+        assert!(check(Some("TEAMPLACE2"), identities, &certificates).ok());
+    }
+
+    #[test]
     fn a_missing_team_identity_or_team_says_which() {
         let certificates = pem_listing(&[(
             "0123456789ABCDEF0123456789ABCDEF01234567",
             certificate("TEAMPLACE1"),
         )]);
-        let no_team = check(None, IDENTITIES, &certificates);
+        let no_team = check(None, "     0 valid identities found\n", "");
         assert_eq!(no_team, IdentityCheck::NoTeam);
         assert!(!no_team.ok());
         assert!(
             no_team.reason().contains("MOBIPILOT_IOS_TEAM"),
             "{}",
             no_team.reason()
+        );
+
+        // With one team in the keychain, none named, that team is taken.
+        assert_eq!(
+            check(None, IDENTITIES, &certificates),
+            IdentityCheck::Found {
+                name: "Apple Development: placeholder-developer (PLACEHOLD0)".into(),
+                team: "TEAMPLACE1".into(),
+            }
         );
 
         let none = check(Some("TEAMPLACE1"), "     0 valid identities found\n", "");

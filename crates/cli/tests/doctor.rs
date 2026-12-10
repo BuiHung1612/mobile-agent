@@ -654,6 +654,89 @@ fn the_signing_check_reads_the_team_and_the_development_identities() {
     assert!(message.contains("security"), "{message}");
 }
 
+/// An iPhone host whose daemon reports these signing candidates, as
+/// (team, certificate, profile) with a fixed expiry, and with no team set.
+fn signing_host(candidates: &[(&str, &str, &str)]) -> Host {
+    let mut host = iphone_host();
+    host.env.remove("MOBIPILOT_IOS_TEAM");
+    let list: Vec<Value> = candidates
+        .iter()
+        .map(|(team, certificate, profile)| {
+            json!({"team": team, "certificate": certificate, "profile": profile, "expires": "2027-06-01"})
+        })
+        .collect();
+    host.daemon
+        .as_mut()
+        .expect("daemon")
+        .as_object_mut()
+        .expect("object")
+        .insert(
+            "iosSigning".into(),
+            json!({"candidates": list, "skipped": 0}),
+        );
+    host
+}
+
+/// The signing check reads the daemon's candidate analysis: the one viable
+/// team is named as the build's choice, several are listed with the variable
+/// to set (and none guessed), and none gives the one-time Xcode step.
+#[test]
+fn the_signing_check_names_the_one_team_lists_several_and_gives_the_manual_step() {
+    let one = signing_host(&[("TEAMPLACE1", "Placeholder One (PLACEHOLD1)", "wild")]);
+    let (status, message, _) = one.check("ios-signing");
+    assert_eq!(status, Status::Ok, "{message}");
+    assert!(
+        message.contains("only viable team") && message.contains("TEAMPLACE1"),
+        "{message}"
+    );
+
+    let two = signing_host(&[
+        ("TEAMPLACE1", "Placeholder One (PLACEHOLD1)", "wild"),
+        ("TEAMPLACE2", "Placeholder Two (PLACEHOLD2)", "exact"),
+    ]);
+    let (status, message, hint) = two.check("ios-signing");
+    assert_eq!(status, Status::Warn, "{message}");
+    assert!(message.starts_with("2 signing teams found"), "{message}");
+    let hint = hint.unwrap_or_default();
+    assert!(
+        hint.contains("set MOBIPILOT_IOS_TEAM to one of")
+            && hint.contains("TEAMPLACE1")
+            && hint.contains("TEAMPLACE2")
+            && hint.contains("Placeholder Two")
+            && hint.contains("'exact'")
+            && hint.contains("2027-06-01"),
+        "{hint}"
+    );
+
+    // Naming a team of the two makes it the check's team.
+    let mut named = signing_host(&[
+        ("TEAMPLACE1", "Placeholder One (PLACEHOLD1)", "wild"),
+        ("TEAMPLACE2", "Placeholder Two (PLACEHOLD2)", "exact"),
+    ]);
+    named
+        .env
+        .insert("MOBIPILOT_IOS_TEAM", "TEAMPLACE2".to_owned());
+    assert_eq!(named.check("ios-signing").0, Status::Ok);
+    named
+        .env
+        .insert("MOBIPILOT_IOS_TEAM", "TEAMPLACE9".to_owned());
+    let (status, message, hint) = named.check("ios-signing");
+    assert_eq!(status, Status::Warn, "{message}");
+    assert!(message.contains("TEAMPLACE9"), "{message}");
+    assert!(hint.unwrap_or_default().contains("bundle identifier"));
+
+    let none = signing_host(&[]);
+    let (status, message, hint) = none.check("ios-signing");
+    assert_eq!(status, Status::Warn, "{message}");
+    let hint = hint.unwrap_or_default();
+    assert!(
+        hint.contains("dev.mobipilot.runner")
+            && hint.contains("run it once")
+            && hint.contains("wildcard"),
+        "{hint}"
+    );
+}
+
 /// Task 5.1: the runner check finds the bundle the daemon installs and its
 /// version, and names `just agent-ios-build` when it is missing or of
 /// another version than the daemon expects.

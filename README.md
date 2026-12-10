@@ -73,6 +73,8 @@ By hand, the entry is the path `which mobipilot-mcp` prints as the command: `cla
 
 Linux is Android-only and has no prebuilt binary in this fork; build it from source.
 
+A physical iPhone also needs a signed runner app and a few phone settings: `docs/ios-setup.md` walks through it, from the signing choice (`agent-ios/build.sh --list`) to the error codes.
+
 ## Cutting a release
 
 Releases are dispatched, never triggered by a tag, so a commit is built once: CI builds and tests every push to main, and the release workflow (`.github/workflows/release.yml`) refuses a commit CI has not passed on, builds the tarball, builds the tarball, attests it, verifies it on another runner, and only then creates the tag on that commit and uploads the tarball and its checksum. Try it first with `dry_run`, which publishes nothing and keeps the tarball as a workflow artifact (`dry_run` defaults to true; a release needs `-f dry_run=false`):

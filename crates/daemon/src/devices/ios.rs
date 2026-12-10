@@ -170,6 +170,12 @@ impl Driver for IosDevices {
         let bundle = runner_bundle(std::env::var_os(RUNNER_APP_VAR).as_deref());
         let mut fields = Map::new();
         fields.insert("iosRunner".into(), runner_doctor(&bundle));
+        let device = std::env::var("MOBIPILOT_IOS_DEVICE").ok();
+        let device = device.as_deref().map(str::trim).filter(|d| !d.is_empty());
+        fields.insert(
+            "iosSigning".into(),
+            signing_doctor(ios::host_signing(device)),
+        );
         fields
     }
 
@@ -843,6 +849,24 @@ pub(crate) fn runner_doctor(bundle: &Path) -> Value {
         "version": agent_ios::VERSION,
         "variable": RUNNER_APP_VAR,
     })
+}
+
+/// The doctor's `iosSigning`: the ways the runner can be signed (team,
+/// certificate name, profile, expiry; never a hash), or why the keychain
+/// could not be read.
+pub(crate) fn signing_doctor(analysis: Result<ios::SigningAnalysis, String>) -> Value {
+    match analysis {
+        Ok(analysis) => json!({
+            "candidates": analysis.candidates.iter().map(|c| json!({
+                "team": c.team,
+                "certificate": c.certificate,
+                "profile": c.profile,
+                "expires": c.expires,
+            })).collect::<Vec<_>>(),
+            "skipped": analysis.skipped.len(),
+        }),
+        Err(reason) => json!({"error": reason}),
+    }
 }
 
 /// The way input goes, from `MOBIPILOT_IOS_INPUT`'s value: `auto` (or
@@ -1732,6 +1756,28 @@ mod tests {
         let doctor = runner_doctor(&built);
         assert_eq!(doctor["bundle"], built.to_string_lossy().as_ref());
         assert_eq!(doctor["version"], agent_ios::VERSION);
+    }
+
+    #[test]
+    fn the_doctor_names_each_signing_candidate_without_a_hash() {
+        let analysis = ios::SigningAnalysis {
+            candidates: vec![ios::SigningCandidate {
+                team: "TEAMPLACE1".into(),
+                certificate: "Placeholder One (PLACEHOLD1)".into(),
+                profile: "wild".into(),
+                expires: "2027-06-01".into(),
+                device: None,
+            }],
+            skipped: vec![("old".into(), "expired".into())],
+        };
+        let doctor = signing_doctor(Ok(analysis));
+        assert_eq!(doctor["candidates"][0]["team"], "TEAMPLACE1");
+        assert_eq!(doctor["candidates"][0]["profile"], "wild");
+        assert_eq!(doctor["skipped"], 1);
+        assert_eq!(
+            signing_doctor(Err("security: failed".into()))["error"],
+            "security: failed"
+        );
     }
 
     /// Task 5.1: `MOBIPILOT_IOS_INPUT` picks the way input goes: `auto`,
