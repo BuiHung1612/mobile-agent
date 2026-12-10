@@ -99,12 +99,14 @@ fn build(manifest_dir: &Path, out_dir: &Path) -> Result<PathBuf, String> {
         ));
     }
 
-    // OUT_DIR is <target>/<profile>/build/<package>-<hash>/out; the reader
-    // gets <target>/<profile>/simulator-reader-target, shared by every build
-    // of this profile. (<profile>/simulator-reader is its host binary.)
+    // OUT_DIR is under <target>/<profile>/build, at a depth that depends on
+    // Cargo's version; the reader gets
+    // <target>/<profile>/simulator-reader-target, shared by every build of
+    // this profile. (<profile>/simulator-reader is its host binary.)
     let target_dir = out_dir
         .ancestors()
-        .nth(3)
+        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
+        .and_then(Path::parent)
         .map(|profile| profile.join(format!("{BINARY}-target")))
         .unwrap_or_else(|| out_dir.join("reader-target"));
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
