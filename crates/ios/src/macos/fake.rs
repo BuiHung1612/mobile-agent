@@ -159,6 +159,9 @@ struct Screen {
     stalled: [bool; 2],
     /// Whether the next capture closes its connection instead.
     dropping: [bool; 2],
+    /// How many CoreDevice captures answer error 25003, a capture already
+    /// in progress, before one is served.
+    busy: u32,
 }
 
 /// The runner on the fake device: the version installed, which its hello
@@ -409,6 +412,20 @@ impl FakeDevice {
     /// connection instead of answering, as a dropped connection does.
     pub(crate) fn drop_capture_connection(&self, connection: Capture) {
         self.screen().dropping[connection.index()] = true;
+    }
+
+    /// Makes the next `times` CoreDevice captures answer that a capture is
+    /// already in progress.
+    pub(crate) fn busy_captures(&self, times: u32) {
+        self.screen().busy = times;
+    }
+
+    /// Whether this CoreDevice capture is refused as busy.
+    pub(crate) fn take_busy(&self) -> bool {
+        let mut screen = self.screen();
+        let busy = screen.busy > 0;
+        screen.busy = screen.busy.saturating_sub(1);
+        busy
     }
 
     pub(crate) fn features(&self) -> u64 {

@@ -34,7 +34,7 @@ use tokio::time::timeout;
 use super::camera;
 use super::driver::{Slot, Target, dvt_channel};
 use super::dvt::{self, CallError, DvtChannel};
-use super::host::{Host, describe};
+use super::host::{Host, capture_in_progress, describe};
 use super::tunnel::Limits;
 use crate::error::{Error, Result};
 use crate::frames::{FrameFeed, FrameQueue, Pipeline};
@@ -86,6 +86,11 @@ pub(crate) fn png_size(png: &[u8]) -> Option<(u32, u32)> {
         )
     })
 }
+
+/// How many times an on-demand CoreDevice capture is tried again, and the
+/// pause before the first of them, when the phone is taking another one.
+const BUSY_RETRIES: u32 = 4;
+const BUSY_BACKOFF: Duration = Duration::from_millis(150);
 
 /// The capture connection beside `connection`.
 fn other(connection: Capture) -> Capture {
@@ -166,10 +171,16 @@ impl Poller {
             Poller::CoreDevice(client) => {
                 match timeout(wait, client.take_screenshot(None, CaptureFormat::Png)).await {
                     Ok(Ok(png)) => Ok(png),
-                    Ok(Err(error)) => Err(Missed {
-                        reason: format!("CoreDevice's capturescreenshot: {}", describe(&error)),
-                        closed: true,
-                    }),
+                    Ok(Err(error)) => {
+                        let reason = describe(&error);
+                        // Another capture of the device, an on-demand one,
+                        // was running: this connection is fine.
+                        let closed = !capture_in_progress(&reason);
+                        Err(Missed {
+                            reason: format!("CoreDevice's capturescreenshot: {reason}"),
+                            closed,
+                        })
+                    }
                     Err(_) => Err(Missed {
                         reason: format!(
                             "CoreDevice's capturescreenshot did not answer within {wait:?}"
@@ -701,21 +712,39 @@ impl<H: Host> Target<H> {
             .screen_capture
             .as_mut()
             .expect("CoreDevice's screen capture was just connected");
-        let taken = timeout(
-            limits.reply,
-            client.take_screenshot(None, CaptureFormat::Png),
-        )
-        .await;
-        let failure = match taken {
-            Ok(Ok(png)) => return Ok(png),
-            Ok(Err(error)) => Error::Device {
-                call: "CoreDevice's capturescreenshot".into(),
-                reason: describe(&error),
-            },
-            Err(_) => Error::Timeout {
-                what: "CoreDevice's reply to capturescreenshot".into(),
-                after: limits.reply,
-            },
+        // The phone takes one capture at a time, whatever connection asks:
+        // while the poller's is running, ours is refused as busy (error
+        // 25003). The poller's captures take about a second at most, so ours
+        // waits that out, in BUSY_RETRIES tries 150 ms apart and longer
+        // each time.
+        let mut busy = 0;
+        let failure = loop {
+            let taken = timeout(
+                limits.reply,
+                client.take_screenshot(None, CaptureFormat::Png),
+            )
+            .await;
+            match taken {
+                Ok(Ok(png)) => return Ok(png),
+                Ok(Err(error)) => {
+                    let reason = describe(&error);
+                    if capture_in_progress(&reason) && busy < BUSY_RETRIES {
+                        busy += 1;
+                        tokio::time::sleep(BUSY_BACKOFF * busy).await;
+                        continue;
+                    }
+                    break Error::Device {
+                        call: "CoreDevice's capturescreenshot".into(),
+                        reason,
+                    };
+                }
+                Err(_) => {
+                    break Error::Timeout {
+                        what: "CoreDevice's reply to capturescreenshot".into(),
+                        after: limits.reply,
+                    };
+                }
+            }
         };
         // A connection that failed a capture is not kept for the next.
         self.screen_capture = None;
@@ -970,6 +999,33 @@ mod tests {
             .expect("a PNG");
         assert_eq!(png_size(&small.data), Some((28, 50)));
         assert_eq!(core.host.device.captures()[0], 3, "through DVT");
+    }
+
+    /// An on-demand CoreDevice capture the phone refuses once as busy (error
+    /// 25003) is tried again and served; one it refuses for good fails with
+    /// the description, not the archived bytes.
+    #[test]
+    fn a_busy_coredevice_capture_is_tried_again_and_a_lasting_one_fails_readably() {
+        let png = screen(|_, _| 120, false);
+        let core = core(showing(png.clone()));
+        let native = ScreenshotOptions {
+            max_dimension: 0,
+            quality: 90,
+            format: ImageFormat::Png,
+        };
+        core.host.device.stall_captures(Capture::Dvt);
+        core.host.device.busy_captures(1);
+        let shot = core
+            .screenshot(PHONE, &native)
+            .expect("served on the retry");
+        assert_eq!(shot.data, png);
+        assert_eq!(core.host.device.captures()[1], 1, "one served, one refused");
+
+        core.host.device.busy_captures(99);
+        let failure = core.screenshot(PHONE, &native).expect_err("busy for good");
+        let text = failure.to_string();
+        assert!(text.contains("already in progress. (code 25003"), "{text}");
+        assert!(!text.contains("Data(["), "{text}");
     }
 
     #[test]

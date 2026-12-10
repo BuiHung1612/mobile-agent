@@ -243,6 +243,35 @@ fn universal(device: &FakeDevice, request: &Value) -> Option<Dictionary> {
     None
 }
 
+/// CoreDevice's error 25003 as the phone sends it: the `NSError`'s
+/// `userInfo` archived as bytes, beside its code and domain.
+pub(crate) fn busy_error() -> Dictionary {
+    let uid = |n| Value::Uid(plist::Uid::new(n));
+    let mut user_info = Dictionary::new();
+    user_info.insert("NS.keys".into(), Value::Array(vec![uid(2)]));
+    user_info.insert("NS.objects".into(), Value::Array(vec![uid(3)]));
+    let mut archive = Dictionary::new();
+    archive.insert(
+        "$objects".into(),
+        Value::Array(vec![
+            Value::String("$null".into()),
+            Value::Dictionary(user_info),
+            Value::String("NSLocalizedDescription".into()),
+            Value::String("A screenshot capture is already in progress.".into()),
+        ]),
+    );
+    let mut bytes = Vec::new();
+    plist::to_writer_binary(&mut bytes, &Value::Dictionary(archive)).expect("the archive encodes");
+    let mut error = Dictionary::new();
+    error.insert("userInfoWithNSSecureCoding".into(), Value::Data(bytes));
+    error.insert("code".into(), Value::Integer(25003.into()));
+    error.insert(
+        "domain".into(),
+        Value::String("com.apple.dt.CoreDeviceError".into()),
+    );
+    error
+}
+
 /// A connection the fake device dropped instead of answering.
 struct Dropped;
 
@@ -265,6 +294,11 @@ async fn core_device(
     let mut output = Dictionary::new();
     match (service, feature) {
         (XpcService::ScreenCapture, "com.apple.coredevice.feature.capturescreenshot") => {
+            if device.take_busy() {
+                let mut reply = Dictionary::new();
+                reply.insert("CoreDevice.error".into(), Value::Dictionary(busy_error()));
+                return Ok(Some(reply));
+            }
             let png = device
                 .capture(Capture::CoreDevice.index(), connection)
                 .await

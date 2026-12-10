@@ -42,7 +42,7 @@ The daemon remains shared to avoid multiplying connections and memory. Device se
 
 - It is slow: a tree read is 10 to 50 ms, `ocr` is hundreds of milliseconds (measured on a Mac, 2000 px image of a dense screen: `accurate` about 280 ms warm and 560 ms cold, `fast` about 115 ms, half the screen about half). It never runs inside `snapshot`, `click`, `batch` expectations or any other command.
 - `--level accurate` is the default: `fast` found 66 of 113 lines on the dense screen and none at all from a 1000 px image, so use it only for large text. `--region X,Y,W,H` (device points) reads part of the screen and costs less.
-- Each line is `"text" box x,y,w,h center cx,cy` in DEVICE POINTS, not screenshot pixels, whatever size the image had: `tap --points CX,CY` takes the center as printed. Boxes are not elements; a tap on one lands on whatever is there, so verify the result as for any coordinate tap, and re-run `ocr` after the screen changes.
+- Each line is `"text" box x,y,w,h center cx,cy` in DEVICE POINTS, not screenshot pixels, whatever size the image had: `tap --points CX,CY` takes the center as printed. Boxes are the text's, not elements': the tap target may be another element beside the text, such as an icon above its label (on an iPhone home screen the center of a label did not launch the app, which showed `hit generic`, while the icon above it did). Prefer a `snapshot` ref, or `open` by bundle id, where there is one; otherwise tap, verify the result as for any coordinate tap, and re-run `ocr` after the screen changes.
 
 ## Text and keyboards
 

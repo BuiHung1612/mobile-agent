@@ -60,7 +60,74 @@ pub(crate) fn describe(error: &dyn std::error::Error) -> String {
         last = message;
         source = cause.source();
     }
-    text
+    summarize_device_error(text)
+}
+
+/// `idevice` words a CoreDevice failure as the `Debug` of the reply's error
+/// dictionary, whose `userInfoWithNSSecureCoding` is an archived `userInfo`
+/// as a list of bytes. This shows its `NSLocalizedDescription`, the
+/// dictionary's `code` and `domain` instead; other texts are as they were.
+fn summarize_device_error(text: String) -> String {
+    let Some(start) = text
+        .find("Dictionary({")
+        .filter(|_| text.contains("userInfoWithNSSecureCoding"))
+    else {
+        return text;
+    };
+    let dump = &text[start..];
+    let description = dump
+        .find("Data([")
+        .and_then(|at| {
+            let rest = &dump[at + "Data([".len()..];
+            let bytes: Option<Vec<u8>> = rest[..rest.find("])")?]
+                .split(", ")
+                .map(|byte| byte.trim().parse().ok())
+                .collect();
+            archived_description(&bytes?)
+        })
+        .unwrap_or_else(|| "no description".into());
+    let after = |key: &str| {
+        let at = dump.find(key)? + key.len();
+        let rest = &dump[at..];
+        Some(rest[..rest.find(['"', ')'])?].to_owned())
+    };
+    let mut summary = format!("{}{description}", &text[..start]);
+    if let Some(code) = after("\"code\": Integer(") {
+        summary.push_str(&format!(" (code {code}"));
+        match after("\"domain\": String(\"") {
+            Some(domain) => summary.push_str(&format!(", domain {domain})")),
+            None => summary.push(')'),
+        }
+    }
+    summary
+}
+
+/// The `NSLocalizedDescription` in an `NSKeyedArchiver` archive of a
+/// dictionary, whose keys and values are `$objects` the dictionary's
+/// `NS.keys` and `NS.objects` point to.
+fn archived_description(archive: &[u8]) -> Option<String> {
+    let archive = Value::from_reader(std::io::Cursor::new(archive)).ok()?;
+    let objects = archive.as_dictionary()?.get("$objects")?.as_array()?;
+    let object = |value: &Value| match value {
+        Value::Uid(uid) => objects.get(usize::try_from(uid.get()).ok()?),
+        _ => None,
+    };
+    objects.iter().find_map(|entry| {
+        let entry = entry.as_dictionary()?;
+        let keys = entry.get("NS.keys")?.as_array()?;
+        let values = entry.get("NS.objects")?.as_array()?;
+        keys.iter().zip(values).find_map(|(key, value)| {
+            (object(key)?.as_string()? == "NSLocalizedDescription")
+                .then(|| object(value)?.as_string().map(str::to_owned))?
+        })
+    })
+}
+
+/// Whether `reason`, as [`describe`] words it, is CoreDevice's refusal of a
+/// screenshot while another capture of the device is still running (error
+/// 25003), as the poller's capture and an on-demand one meet.
+pub(crate) fn capture_in_progress(reason: &str) -> bool {
+    reason.contains("capture is already in progress") || reason.contains("(code 25003")
 }
 
 /// What the driver asks of one device over usbmuxd rather than the tunnel:
@@ -445,6 +512,26 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
+
+    /// Every CoreDevice error shows its description, code and domain, not
+    /// the archived bytes `idevice`'s text of the reply holds.
+    #[test]
+    fn a_coredevice_error_shows_its_description_code_and_domain_not_its_bytes() {
+        let dump = format!(
+            "device returned an error: {:?}",
+            Value::Dictionary(crate::macos::fake_xpc::busy_error())
+        );
+        assert!(dump.contains("Data(["), "the raw text holds the bytes");
+        let summary = summarize_device_error(dump);
+        assert_eq!(
+            summary,
+            "device returned an error: A screenshot capture is already in progress. (code 25003, domain com.apple.dt.CoreDeviceError)"
+        );
+        assert!(capture_in_progress(&summary));
+        assert_eq!(summarize_device_error("plain".into()), "plain");
+        assert!(!capture_in_progress("DVT's takeScreenshot: closed"));
+    }
+
     use crate::discovery::device_entries;
     use crate::model::Connection;
 
