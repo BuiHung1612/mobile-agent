@@ -11,7 +11,7 @@
 #   anything else   builds the Android agent jar and attaches it to the
 #                   release (a draft, until the Mac publishes it).
 # Same gates as release.yml: a clean tree, a pushed commit, CI passed.
-#   scripts/release.sh v0.1.0-alpha.2 [--dry-run]
+#   scripts/release.sh TAG [--dry-run]      # TAG such as v1.2.3 or v1.2.3-alpha.1
 set -euo pipefail
 
 tag=${1:?usage: scripts/release.sh TAG [--dry-run]}

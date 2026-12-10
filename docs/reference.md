@@ -30,7 +30,7 @@ Two ways on a Mac with Apple silicon, the first the shorter:
 **The release's tarballs.** Each pre-release on the [releases page](https://github.com/BuiHung1612/mobile-agent/releases) holds a tarball per target, `mobipilot-<version>-<target>.tar.gz`, with `mobipilot`, `mobipilot-daemon`, `mobipilot-mcp`, `THIRD-PARTY-NOTICES.md` and the four files' `SHA256SUMS`, and beside it the tarball's own sum, `<tarball>.sha256`. This fork's releases are built by `.github/workflows/release.yml`, whose tarball is `mobipilot-aarch64-apple-darwin.tar.gz` (no version in its name, no `SHA256SUMS`). The tarball and its three binaries carry a build provenance attestation, which the workflow itself verified before publishing (`scripts/verify-release.sh`). To check one yourself, `gh` signed in:
 
 ```sh
-gh release download v0.1.0-alpha.6 -R BuiHung1612/mobile-agent -p 'mobipilot-aarch64-apple-darwin.tar.gz*'
+gh release download <tag> -R BuiHung1612/mobile-agent -p 'mobipilot-aarch64-apple-darwin.tar.gz*'   # <tag>: from the releases page
 shasum -a 256 -c mobipilot-aarch64-apple-darwin.tar.gz.sha256
 gh attestation verify mobipilot-aarch64-apple-darwin.tar.gz -R BuiHung1612/mobile-agent \
   --signer-workflow BuiHung1612/mobile-agent/.github/workflows/release.yml --deny-self-hosted-runners
@@ -41,23 +41,21 @@ This proves the tarball was built by that workflow in this repository on a GitHu
 | Target | Host | Drives |
 |---|---|---|
 | `aarch64-apple-darwin` | a Mac with Apple silicon | iOS Simulators and physical iPhones, through Xcode with an iOS Simulator runtime, and Android |
-| `x86_64-unknown-linux-gnu` | x86_64 Linux with glibc 2.35 or newer | Android only |
-| `aarch64-unknown-linux-gnu` | aarch64 Linux with glibc 2.35 or newer | Android only |
 
-With GitHub's CLI, `gh`, signed in:
+This is the only target a release carries; Linux has no prebuilt binary (build it from source, below).
+
+With GitHub's CLI, `gh`, signed in (`<tag>` is a tag from the releases page, and the tarball's name does not change from one release to the next):
 
 ```sh
-version=0.1.0-alpha.1
-target=aarch64-apple-darwin                # or x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu
-name="mobipilot-$version-$target"
-gh release download "v$version" -R BuiHung1612/mobile-agent -p "$name.tar.gz" -p "$name.tar.gz.sha256"
-shasum -a 256 -c "$name.tar.gz.sha256"     # sha256sum -c on a Linux without shasum
+target=aarch64-apple-darwin
+name="mobipilot-$target"
+gh release download <tag> -R BuiHung1612/mobile-agent -p "$name.tar.gz" -p "$name.tar.gz.sha256"
+shasum -a 256 -c "$name.tar.gz.sha256"
 tar -xzf "$name.tar.gz"
-(cd "$name" && shasum -a 256 -c SHA256SUMS)
 mkdir -p ~/.local/bin
 cp "$name/mobipilot" "$name/mobipilot-daemon" "$name/mobipilot-mcp" ~/.local/bin/
 export PATH="$HOME/.local/bin:$PATH"       # and in the shell's profile; the CLI starts the daemon it finds beside itself
-mobipilot --version                     # mobipilot 0.1.0-alpha.1 (<the commit's first 12 digits>)
+mobipilot --version                        # mobipilot <tag> (<the commit's first 12 digits>)
 ```
 
 - This fork's pre-releases are built by `release.yml` and carry a build provenance attestation: check it with the `gh attestation verify` command above. A release from `scripts/release.sh` has none; its sum is all there is to check.
