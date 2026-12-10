@@ -221,6 +221,10 @@ jobs:
           mkdir -p "$HOME/.cargo/bin"
           tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin"
       - name: Test the workspace and the scripts
+        # just build, above, built the CLI and the daemon the bench tests run; under cargo-nextest each
+        # test would otherwise run its own cargo build (crates/bench/tests/common/mod.rs).
+        env:
+          MOBIPILOT_TESTS_PREBUILT: "1"
         run: just test-fast scripts-test
       - name: Build the Android agent, check its codec and build the Compose fixture
         # Only when the diff touches what builds them; the daemon embeds the agent in the build above.
@@ -339,6 +343,7 @@ jobs:
         # runner's signed bundle and the Android agent, which the Linux job builds.
         env:
           SKIP_AGENT_BUILD: "1"
+          MOBIPILOT_TESTS_PREBUILT: "1"
         run: just test-fast scripts-test
       - name: Build the Apple-side fixtures
         # Only when the diff touches what builds them. Without MOBIPILOT_IOS_TEAM the device builds skip.

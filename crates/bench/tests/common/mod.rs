@@ -223,13 +223,23 @@ pub fn or_dash(value: &Value) -> String {
 }
 
 /// The `mobipilot` CLI, built with its daemon beside this crate's binary on
-/// first use: `cargo test --workspace` has built both already.
+/// first use: `cargo test --workspace` has built both already. With
+/// `MOBIPILOT_TESTS_PREBUILT` set, and both binaries there, it builds nothing:
+/// CI builds the workspace before the tests, and under cargo-nextest, which
+/// runs each test in a process of its own, every test would otherwise run
+/// `cargo build` (0.2 to 0.6 s each, 179 times in this crate).
 pub fn mobipilot() -> PathBuf {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
     BIN.get_or_init(|| {
         let dir = Path::new(env!("CARGO_BIN_EXE_mobipilot-bench"))
             .parent()
             .expect("the harness binary lives in a directory");
+        if std::env::var_os("MOBIPILOT_TESTS_PREBUILT").is_some()
+            && dir.join("mobipilot").exists()
+            && dir.join("mobipilot-daemon").exists()
+        {
+            return dir.join("mobipilot");
+        }
         let mut cargo = Command::new(env!("CARGO"));
         cargo
             .args([
