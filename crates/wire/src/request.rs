@@ -109,6 +109,7 @@ pub enum Command {
     Get(Get),
     Wait(Wait),
     Screenshot(Screenshot),
+    Ocr(Ocr),
     Click(Click),
     Fill(Fill),
     #[serde(rename = "type")]
@@ -121,7 +122,7 @@ pub enum Command {
 
 impl Command {
     /// Every action's name, as a line's `action` gives it.
-    pub const ACTIONS: [&'static str; 22] = [
+    pub const ACTIONS: [&'static str; 23] = [
         "status",
         "devices",
         "device_release",
@@ -137,6 +138,7 @@ impl Command {
         "get",
         "wait",
         "screenshot",
+        "ocr",
         "click",
         "fill",
         "type",
@@ -164,6 +166,7 @@ impl Command {
             Command::Get(_) => "get",
             Command::Wait(_) => "wait",
             Command::Screenshot(_) => "screenshot",
+            Command::Ocr(_) => "ocr",
             Command::Click(_) => "click",
             Command::Fill(_) => "fill",
             Command::Type(_) => "type",
@@ -618,6 +621,31 @@ impl Default for Screenshot {
             inline: false,
         }
     }
+}
+
+/// `ocr`: reads the text on the screen from a screenshot, each item with
+/// its box in device points. Slow, so only when asked for.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase")]
+pub struct Ocr {
+    /// `fast` or `accurate`; `accurate` without it.
+    #[serde(
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub level: Option<String>,
+    /// Read only this part of the screen, `X,Y,W,H` in device points; cheaper
+    /// than the whole screen.
+    #[serde(
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub region: Option<String>,
 }
 
 /// `click`: taps an element or a point, and replies once the tap's first

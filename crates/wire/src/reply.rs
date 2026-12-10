@@ -710,6 +710,39 @@ pub struct Points {
     pub height: f64,
 }
 
+/// `ocr`: the text read from a screenshot, with its boxes in device points.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Ocr {
+    /// The text found, top to bottom.
+    pub items: Vec<OcrItem>,
+    /// The screen's size in points, which the boxes are in.
+    pub points: Points,
+    /// `fast` or `accurate`.
+    pub level: String,
+    /// How long the screenshot took, in milliseconds.
+    pub capture_ms: f64,
+    /// How long the recognition took, in milliseconds.
+    pub recognize_ms: f64,
+}
+
+/// One line of text and where it is, in device points from the top left.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(deny_unknown_fields)]
+pub struct OcrItem {
+    pub text: String,
+    /// 0 to 1.
+    pub confidence: f64,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    /// The box's center, `[x, y]`, which `tap --points` takes.
+    pub center: [f64; 2],
+}
+
 /// `click`: where the tap went and what it set off, from its dispatch.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]

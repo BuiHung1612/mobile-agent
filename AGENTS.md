@@ -36,6 +36,14 @@ The daemon remains shared to avoid multiplying connections and memory. Device se
 - Use `role=textbox text=Email` to distinguish an input from its label. Use `nth=2 role=button text==Delete` for the second targetable match, or `text=Delete#2`. Indices follow the current tree and do not survive reordering. `text==Delete#2` is a literal exact label.
 - Coordinate taps are explicit: `tap --points 120,240`. For screenshot coordinates, first take `screenshot`, then `tap --pixels 126,251`. Pixel coordinates refer to this session's last screenshot dimensions, including downscaling, not the panel's native pixels. A changed screen size requires a fresh screenshot. Never reuse coordinates across a keyboard/layout change.
 
+## OCR: only when the tree has nothing to read
+
+`mobipilot ocr` takes a screenshot and reads its text with Apple's Vision framework, so the daemon's host must be a Mac (`ocr_unavailable` elsewhere); any device that screenshots works. Use it when `snapshot -i` shows no usable controls: a canvas, a game, a WebView, custom-drawn UI. Where the tree works, use `snapshot`; there is no automatic fallback, you decide when to call `ocr`.
+
+- It is slow: a tree read is 10 to 50 ms, `ocr` is hundreds of milliseconds (measured on a Mac, 2000 px image of a dense screen: `accurate` about 280 ms warm and 560 ms cold, `fast` about 115 ms, half the screen about half). It never runs inside `snapshot`, `click`, `batch` expectations or any other command.
+- `--level accurate` is the default: `fast` found 66 of 113 lines on the dense screen and none at all from a 1000 px image, so use it only for large text. `--region X,Y,W,H` (device points) reads part of the screen and costs less.
+- Each line is `"text" box x,y,w,h center cx,cy` in DEVICE POINTS, not screenshot pixels, whatever size the image had: `tap --points CX,CY` takes the center as printed. Boxes are not elements; a tap on one lands on whatever is there, so verify the result as for any coordinate tap, and re-run `ocr` after the screen changes.
+
 ## Text and keyboards
 
 - `fill TARGET TEXT` replaces; `type [TARGET] TEXT` enters keys at the caret and replaces selected text; it appends only when the caret is at the end. Read-back warnings, `verified=false` or missing verification are not a pass. A field that formats or filters text may correctly trigger `text_mismatch`; inspect it before continuing.
@@ -59,7 +67,7 @@ A frame stream tells the daemon the screen changed, from pixels instead of the a
 - **Android** takes frames from scrcpy's server when its jar is installed (`brew install scrcpy`); `MOBIPILOT_ANDROID_FRAMES=off` turns them off, no jar means off. **iPhone** takes them from the camera when macOS has given the terminal the Camera permission, else from polled screenshots: `MOBIPILOT_IOS_FRAMES=auto|camera|screenshots`. Set the variable before the daemon starts, or `shutdown` and run again.
 - **What on gives, measured:** a click reports that the screen changed sooner than the tree does: Android 159 ms against 784 ms (Micelle), 72 against 97 ms (launcher); iPhone SE 48 to 231 ms against 457 to 594 ms. On Android with scrcpy that is all it gives: the quiet window of `wait --settle`, `scroll` and a click's watch counts from the tree alone, because packets keep coming after the content stops moving. It did not make a command or the screen stable sooner, and fewer clicks said "no change" when the screen had changed (0 against 2 of 48; before that fix 2 against 4).
 - **What on costs:** nothing measured on Android once the jar is there (no case ran longer than with frames off, 96 steps). On an iPhone the camera path needs the Camera permission and showed no gain over polled screenshots (54 against 29 pictures a second, 4 clicks per case).
-- **Not measured:** screens whose tree does not change, such as a canvas, a game or a WebView, where frames may be the only signal; a whole task's time; the stream's CPU and battery use. On such a screen do not take a returned `settle` or a missing `no change` as proof: read the screenshot or `wait --text`.
+- **Not measured:** screens whose tree does not change, such as a canvas, a game or a WebView, where frames may be the only signal; a whole task's time; the stream's CPU and battery use. On such a screen do not take a returned `settle` or a missing `no change` as proof: read the screenshot, `ocr` or `wait --text`.
 - **Choose:** leave frames on (the default) when the jar or permission is there. Turn them off to rule out the stream when a screen reads oddly, or when you want the same numbers on a host without it. A result is data; confirm a state change with `snapshot`, `get` or `wait --text`, not with a frame signal.
 
 ## Fewer turns: batch and expect

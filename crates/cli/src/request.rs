@@ -250,6 +250,10 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             }
             wire::Command::Screenshot(args)
         }
+        Command::Ocr(ocr) => wire::Command::Ocr(wire::Ocr {
+            level: ocr.level.clone(),
+            region: ocr.region.clone(),
+        }),
         Command::Wait(wait) => {
             let mut args = wire::Wait {
                 timeout: wait.timeout.into(),

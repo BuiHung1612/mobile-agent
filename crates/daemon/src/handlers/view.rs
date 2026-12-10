@@ -15,6 +15,7 @@ use super::aim::{self, Aim};
 use super::{Call, millis, origin, settle_max, timeout, verdict_json, verdict_warning};
 use crate::driver::CaptureRequest;
 use crate::listing::{self, Answer};
+use crate::ocr;
 use crate::signals::{LastChanges, ended_by};
 use crate::wire::code::{self, IO_ERROR};
 use crate::wire::{Failure, Param, Success, arg, needed};
@@ -903,43 +904,7 @@ pub(super) fn screenshot(target: &mut Attached, call: &Call, args: &::wire::Scre
     let max_dimension =
         u32::try_from(arg("maxDimension", &args.max_dimension)?).unwrap_or(u32::MAX);
     let quality = u8::try_from(arg("quality", &args.quality)?).unwrap_or(u8::MAX);
-    // The driver's own screenshot when it takes one, the screen as it is
-    // at any size; else the mirror's latest frame.
-    let shot = match target.capture.as_mut() {
-        Some(capture) => {
-            let quality = quality.clamp(1, 100);
-            let image = capture.screenshot(&CaptureRequest {
-                max_dimension: max_dimension.max(1),
-                quality,
-            })?;
-            Shot {
-                data: image.data,
-                format: image.format,
-                width: image.width,
-                height: image.height,
-                quality,
-                seq: None,
-                age: Duration::ZERO,
-                source: "capture",
-            }
-        }
-        None => {
-            let frame = target.mirror.frame(&FrameRequest {
-                max_dimension: Some(max_dimension),
-                quality: Some(quality),
-            })?;
-            Shot {
-                data: frame.data,
-                format: "jpeg",
-                width: frame.width,
-                height: frame.height,
-                quality: frame.quality,
-                seq: Some(frame.seq),
-                age: frame.age,
-                source: "frame",
-            }
-        }
-    };
+    let shot = shoot(target, max_dimension, quality)?;
     // The path names the file; without one, a new file in the temporary
     // directory, unless the image goes in the reply alone (design D6 of
     // mcp-server).
@@ -1001,6 +966,128 @@ pub(super) fn screenshot(target: &mut Attached, call: &Call, args: &::wire::Scre
         .into();
     }
     Ok(Success::new(data))
+}
+
+/// The longest edge, in pixels, of the image `ocr` reads: the screen's own
+/// size on most phones, more detail than `screenshot`'s default for small
+/// text.
+const OCR_MAX_DIMENSION: u32 = 2000;
+
+pub(super) fn ocr(target: &mut Attached, _call: &Call, args: &::wire::Ocr) -> Outcome {
+    let accurate = match args.level.as_deref() {
+        None | Some("accurate") => true,
+        Some("fast") => false,
+        Some(other) => {
+            return Err(Failure::new(
+                code::INVALID_ARGUMENT,
+                format!("--level takes fast or accurate, not {other:?}"),
+            ));
+        }
+    };
+    let screen = target.display.size()?;
+    let screen = (screen.width, screen.height);
+    let region = args
+        .region
+        .as_deref()
+        .map(|text| parse_region(text, screen))
+        .transpose()?;
+    let started = Instant::now();
+    let shot = shoot(target, OCR_MAX_DIMENSION, 90)?;
+    let captured = started.elapsed();
+    let started = Instant::now();
+    let items = ocr::recognize(&shot.data, accurate, region, screen).map_err(|failed| match failed {
+        ocr::Failed::Unavailable => Failure::new(
+            code::OCR_UNAVAILABLE,
+            "ocr needs Apple's Vision framework, so the daemon's host must be a Mac; read the screenshot instead",
+        ),
+        ocr::Failed::Engine(message) => Failure::new(code::OCR_FAILED, format!("ocr failed: {message}")),
+    })?;
+    let recognized = started.elapsed();
+    Ok(Success::new(json!({
+        "items": items.iter().map(|item| json!({
+            "text": item.text,
+            "confidence": item.confidence,
+            "x": item.rect.x,
+            "y": item.rect.y,
+            "width": item.rect.width,
+            "height": item.rect.height,
+            "center": [item.rect.x + item.rect.width / 2.0, item.rect.y + item.rect.height / 2.0],
+        })).collect::<Vec<_>>(),
+        "points": {"width": screen.0, "height": screen.1},
+        "level": if accurate { "accurate" } else { "fast" },
+        "captureMs": millis(captured),
+        "recognizeMs": millis(recognized),
+    })))
+}
+
+/// `X,Y,W,H` in device points as the fractions of the screen Vision takes.
+fn parse_region(text: &str, screen: (f64, f64)) -> Result<ocr::Fractions, Failure> {
+    let bad = || {
+        Failure::new(
+            code::INVALID_ARGUMENT,
+            format!(
+                "--region takes X,Y,W,H inside the {}x{}-point screen, not {text:?}",
+                screen.0, screen.1
+            ),
+        )
+    };
+    let numbers: Vec<f64> = text
+        .split(',')
+        .map(|part| part.trim().parse().map_err(|_| bad()))
+        .collect::<Result<_, _>>()?;
+    let [x, y, width, height] = numbers[..] else {
+        return Err(bad());
+    };
+    ocr::region_fractions(
+        ocr::Rect {
+            x,
+            y,
+            width,
+            height,
+        },
+        screen,
+    )
+    .ok_or_else(bad)
+}
+
+/// The screen as an image: the driver's own screenshot when it takes one,
+/// else the mirror's latest frame.
+fn shoot(target: &mut Attached, max_dimension: u32, quality: u8) -> Result<Shot, Failure> {
+    Ok(match target.capture.as_mut() {
+        Some(capture) => {
+            let quality = quality.clamp(1, 100);
+            let image = capture.screenshot(&CaptureRequest {
+                max_dimension: max_dimension.max(1),
+                quality,
+            })?;
+            Shot {
+                data: image.data,
+                format: image.format,
+                width: image.width,
+                height: image.height,
+                quality,
+                seq: None,
+                age: Duration::ZERO,
+                source: "capture",
+            }
+        }
+        None => {
+            let frame = target.mirror.frame(&FrameRequest {
+                max_dimension: Some(max_dimension),
+                quality: Some(quality),
+            })?;
+            Shot {
+                data: frame.data,
+                format: "jpeg",
+                width: frame.width,
+                height: frame.height,
+                quality: frame.quality,
+                seq: Some(frame.seq),
+                age: frame.age,
+                source: "frame",
+            }
+        }
+    })
 }
 
 /// An encoded screenshot, from the driver or the latest frame.

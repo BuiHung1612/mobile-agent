@@ -1544,6 +1544,8 @@ source and reports the agent's paths, as a real emulator does.
 | `unknown_action` | the daemon has no such action |
 | `no_target` | no target (of the platform) is connected |
 | `platform_not_built` | `--platform` names a platform whose driver this daemon was built without (see Features) and no target answers; the message names the cargo feature |
+| `ocr_unavailable` | `ocr` on a daemon whose host is not a Mac (Apple's Vision framework is the only engine) |
+| `ocr_failed` | `ocr`: Vision refused the screenshot; the message says why |
 | `ambiguous_target` | several targets and no choice; `data.candidates` |
 | `target_not_found` | `device` names no connected target; `data.candidates` |
 | `target_claimed` | another session holds the target; `data.holder` |

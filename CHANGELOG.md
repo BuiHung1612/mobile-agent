@@ -5,6 +5,7 @@ The changes to mobile-agent, newest first, by release and, within a release, by 
 ## Unreleased
 
 - **attach uses the viable team**: with `MOBIPILOT_IOS_TEAM` unset and several teams in the keychain, attach took none (`no_signing_identity`, "3 signing teams found") although `doctor` and `agent-ios/build.sh` named the one team with a viable profile; attach now takes that team, and with several viable teams lists only those (measured: an iPhone SE that had lost its runner attached over Wi-Fi with no variable set, the runner installed from the bundle, 10.2 s).
+- **ocr**: `mobipilot ocr` (and the MCP tool) reads the text on the screen from a screenshot with Apple's Vision framework, each line with its box and center in device points for `tap --points`. Opt-in and slow (see `AGENTS.md`); macOS hosts only, `ocr_unavailable` elsewhere.
 
 ## 0.1.0-alpha.6 — 2026-12-10
 

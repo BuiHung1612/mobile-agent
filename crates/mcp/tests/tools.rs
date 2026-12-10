@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use support::{APP, Client, ERAS, Raw, TestEnv, ends_with_ref, is_error, ok, ref_of, text};
 
 /// The tools, sorted by name.
-const TOOLS: [&str; 21] = [
+const TOOLS: [&str; 22] = [
     "batch",
     "capabilities",
     "click",
@@ -28,6 +28,7 @@ const TOOLS: [&str; 21] = [
     "get",
     "help",
     "link",
+    "ocr",
     "open",
     "press",
     "screenshot",
@@ -40,13 +41,14 @@ const TOOLS: [&str; 21] = [
 ];
 
 /// The tools that change nothing on the device (design D4).
-const READ_ONLY: [&str; 10] = [
+const READ_ONLY: [&str; 11] = [
     "capabilities",
     "devices",
     "diff_snapshot",
     "doctor",
     "get",
     "help",
+    "ocr",
     "screenshot",
     "snapshot",
     "status",
@@ -72,6 +74,7 @@ fn actions() -> Vec<(&'static str, Arc<JsonObject>)> {
         ("open", schema::<wire::Open>()),
         ("press", schema::<wire::Press>()),
         ("screenshot", schema::<wire::Screenshot>()),
+        ("ocr", schema::<wire::Ocr>()),
         ("scroll", schema::<wire::Scroll>()),
         ("snapshot", schema::<wire::Snapshot>()),
         ("status", schema::<wire::Status>()),

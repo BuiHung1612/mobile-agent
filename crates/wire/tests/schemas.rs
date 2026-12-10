@@ -19,7 +19,7 @@ fn of<T: JsonSchema>() -> Schema {
     schema_for!(T)
 }
 
-const REQUESTS: [Expected; 22] = [
+const REQUESTS: [Expected; 23] = [
     Expected {
         action: "device_release",
         schema: of::<wire::DeviceRelease>,
@@ -118,6 +118,12 @@ const REQUESTS: [Expected; 22] = [
         action: "screenshot",
         schema: of::<wire::Screenshot>,
         parameters: &["path", "quality", "maxDimension", "inline"],
+        required: &[],
+    },
+    Expected {
+        action: "ocr",
+        schema: of::<wire::Ocr>,
+        parameters: &["level", "region"],
         required: &[],
     },
     Expected {
@@ -237,7 +243,7 @@ fn every_request_schema_is_a_flat_object_of_typed_and_described_parameters() {
 
 #[test]
 fn every_reply_schema_is_an_object() {
-    let replies: [(&str, Schema); 22] = [
+    let replies: [(&str, Schema); 23] = [
         ("device_release", of::<wire::reply::DeviceRelease>()),
         ("status", of::<wire::reply::Status>()),
         ("devices", of::<wire::reply::Devices>()),
@@ -253,6 +259,7 @@ fn every_reply_schema_is_an_object() {
         ("get", of::<wire::reply::Get>()),
         ("wait", of::<wire::reply::Wait>()),
         ("screenshot", of::<wire::reply::Screenshot>()),
+        ("ocr", of::<wire::reply::Ocr>()),
         ("click", of::<wire::reply::Click>()),
         ("fill", of::<wire::reply::Fill>()),
         ("type", of::<wire::reply::TypeText>()),

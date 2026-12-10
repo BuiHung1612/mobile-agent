@@ -375,6 +375,26 @@ Examples:
   mobipilot screenshot --max-dimension 600 --quality 70")]
     Screenshot(ScreenshotArgs),
 
+    /// Read the text on the screen, with each box in device points (slow, opt-in)
+    #[command(after_help = "\
+For a screen whose accessibility tree is missing or useless: a canvas, a
+game, a WebView, custom-drawn UI. Takes a screenshot and reads it with
+Apple's Vision framework, so the daemon's host must be a Mac; any device
+that screenshots works. It is slow, hundreds of milliseconds to seconds
+against tens for snapshot, and runs only when you call it. Never use it
+instead of snapshot where the tree works.
+
+Each line prints its box as x,y,w,h and its center in device points, so
+tap --points X,Y takes the center as it is. --region reads only part of the
+screen, which is cheaper. --level fast trades accuracy for speed.
+
+Examples:
+  mobipilot ocr
+  mobipilot ocr --level fast
+  mobipilot ocr --region 0,600,402,274
+  mobipilot tap --points 201,712")]
+    Ocr(OcrArgs),
+
     /// Wait for an element, for text, for some milliseconds, for the screen to settle or to change
     #[command(after_help = "\
 Element, text and change waits end at --timeout: the session's default
@@ -792,6 +812,16 @@ pub struct ScreenshotArgs {
     /// Longest edge in pixels [default: 1000]
     #[arg(long, value_name = "PX")]
     pub max_dimension: Option<u32>,
+}
+
+#[derive(Args, Debug)]
+pub struct OcrArgs {
+    /// fast or accurate [default: accurate]
+    #[arg(long, value_name = "LEVEL")]
+    pub level: Option<String>,
+    /// Read only X,Y,W,H of the screen, in device points
+    #[arg(long, value_name = "X,Y,W,H", allow_hyphen_values = true)]
+    pub region: Option<String>,
 }
 
 #[derive(Args, Debug)]
