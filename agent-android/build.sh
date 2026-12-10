@@ -14,7 +14,8 @@
 # ANDROID_HOME  Android SDK root, default $HOME/Library/Android/sdk. Needs
 #               platforms/android-36 and build-tools; d8 comes from the newest build-tools.
 # KOTLIN_HOME   Kotlin compiler home, default the install behind kotlinc on PATH.
-#               kotlinc, kotlin-stdlib.jar and annotations-13.0.jar come from it.
+#               kotlinc, kotlin-stdlib.jar and annotations-13.0.jar come from it
+#               (a Homebrew install's libexec directory is found by itself).
 # SHRINK        0 skips R8 and dexes the unshrunk classes and stdlib with d8.
 set -euo pipefail
 
@@ -63,6 +64,10 @@ else
   fi
   kotlin_home="$(dirname "$(dirname "$kotlinc_path")")"
 fi
+# Homebrew keeps the compiler in <cellar>/<version>/libexec, with only a
+# launcher in <cellar>/<version>/bin.
+[[ -f $kotlin_home/lib/kotlin-stdlib.jar || ! -f $kotlin_home/libexec/lib/kotlin-stdlib.jar ]] ||
+  kotlin_home="$kotlin_home/libexec"
 kotlinc="$kotlin_home/bin/kotlinc"
 stdlib="$kotlin_home/lib/kotlin-stdlib.jar"
 # The stdlib refers to JetBrains annotations, which R8 must see to resolve.
