@@ -5,6 +5,8 @@ The changes to mobile-agent, newest first, by release and, within a release, by 
 ## Unreleased
 
 - **attach uses the viable team**: with `MOBIPILOT_IOS_TEAM` unset and several teams in the keychain, attach took none (`no_signing_identity`, "3 signing teams found") although `doctor` and `agent-ios/build.sh` named the one team with a viable profile; attach now takes that team, and with several viable teams lists only those (measured: an iPhone SE that had lost its runner attached over Wi-Fi with no variable set, the runner installed from the bundle, 10.2 s).
+- **ocr**: `mobipilot ocr` (and the MCP tool) reads the text on the screen from a screenshot with Apple's Vision framework, each line with its box and center in device points for `tap --points`. Opt-in and slow (see `AGENTS.md`); macOS hosts only, `ocr_unavailable` elsewhere.
+- **iPhone captures and waits**: an on-demand CoreDevice screenshot refused because the frame poller's capture was running (error 25003) is tried again up to 4 times and the poller no longer reopens its connection for it; CoreDevice errors show their description, code and domain instead of archived bytes; the CLI's wait for the daemon counts `MOBIPILOT_DEFAULT_TIMEOUT`, so a first attach over 30 s can be waited out, and its 30 s failure says the attach may still be running.
 
 ## 0.1.0-alpha.6 — 2026-12-10
 

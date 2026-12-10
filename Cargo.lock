@@ -1207,6 +1207,9 @@ dependencies = [
  "mobipilot-protocol",
  "mobipilot-simulator",
  "mobipilot-wire",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
  "serde_json",
  "xxhash-rust",
 ]

@@ -216,6 +216,7 @@ fn human_success(action: &str, data: &Value, out: &mut String) {
                 }
             }
         }
+        "ocr" => ocr(data, out),
         "wait" if str_of(data, "waited") == "settle" => settle(data, out),
         "wait" if str_of(data, "waited") == "change" => change(data, out),
         "wait" if data["element"].is_object() => found(data, out),
@@ -297,6 +298,34 @@ fn resolution(data: &Value) -> Option<String> {
     let resolved = data.get("resolved")?;
     let (stale, twin) = (resolved["stale"].as_str()?, resolved["ref"].as_str()?);
     Some(format!("{stale} now {twin}"))
+}
+
+/// An OCR's lines, one per text: its box `x,y,w,h` and its center in device
+/// points, the center being what `tap --points` takes.
+fn ocr(data: &Value, out: &mut String) {
+    let items = data["items"].as_array().map_or(&[][..], Vec::as_slice);
+    let _ = writeln!(
+        out,
+        "✓ {} text(s) read in {:.0} ms ({}, screenshot {:.0} ms); boxes and centers are device points",
+        items.len(),
+        data["recognizeMs"].as_f64().unwrap_or(0.0),
+        str_of(data, "level"),
+        data["captureMs"].as_f64().unwrap_or(0.0),
+    );
+    let n = |item: &Value, key: &str| item[key].as_f64().unwrap_or(0.0).round();
+    for item in items {
+        let _ = writeln!(
+            out,
+            "{:?} box {},{},{},{} center {},{}",
+            str_of(item, "text"),
+            n(item, "x"),
+            n(item, "y"),
+            n(item, "width"),
+            n(item, "height"),
+            item["center"][0].as_f64().unwrap_or(0.0).round(),
+            item["center"][1].as_f64().unwrap_or(0.0).round(),
+        );
+    }
 }
 
 /// A screenshot's image size beside the screen's, which a click takes
@@ -1174,6 +1203,21 @@ mod tests {
                              "value": null, "enabled": true, "bounds": [0.0, 0.0, 8.0, 8.0]});
         assert_eq!(found("selector", unnamed), "✓ Found image\n");
         assert_eq!(found("selector", Value::Null), "✓ Done\n");
+    }
+
+    /// An ocr line gives the box and the center in points, for `tap --points`.
+    #[test]
+    fn an_ocr_line_gives_the_box_and_the_center_in_points() {
+        let read = ok(json!({
+            "items": [{"text": "Sign in", "confidence": 0.9, "x": 100.4, "y": 700.0,
+                       "width": 60.0, "height": 20.0, "center": [130.4, 710.0]}],
+            "points": {"width": 402.0, "height": 874.0},
+            "level": "accurate", "captureMs": 80.0, "recognizeMs": 280.0,
+        }));
+        assert_eq!(
+            human("ocr", &read).0,
+            "✓ 1 text(s) read in 280 ms (accurate, screenshot 80 ms); boxes and centers are device points\n\"Sign in\" box 100,700,60,20 center 130,710\n"
+        );
     }
 
     /// Design D5: a screenshot's line says the image's pixels beside the

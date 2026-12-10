@@ -300,6 +300,10 @@ fn null_is_a_parameter_not_given() {
                 ("inline", json!(true)),
             ][..],
         ),
+        (
+            "ocr",
+            &[("level", json!("fast")), ("region", json!("0,0,10,10"))][..],
+        ),
         ("close", &[("keep", json!(true))][..]),
         (
             "click",

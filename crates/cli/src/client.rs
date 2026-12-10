@@ -164,10 +164,13 @@ fn waits_by_default(request: &Map<String, Value>) -> bool {
     }
 }
 
-/// How long to wait for the reply to `request`: its own timeout or wait
-/// plus a margin, at least 30 s.
+/// How long to wait for the reply to `request`: its own timeout or wait,
+/// or the default timeout it carries (`MOBIPILOT_DEFAULT_TIMEOUT`), plus a
+/// margin, at least 30 s. The default counts because a first command on a
+/// physical iPhone attaches it first, which took over 30 s over Wi-Fi, and
+/// the command waits for that.
 fn read_timeout(request: &Map<String, Value>) -> Duration {
-    let own = ["timeout", "ms"]
+    let own = ["timeout", "ms", "defaultTimeout"]
         .iter()
         .filter_map(|key| request.get(*key).and_then(Value::as_u64))
         .max()
@@ -216,7 +219,10 @@ fn attempt(socket: &Path, line: &str, timeout: Duration, data: Data) -> Attempt 
         Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
             Attempt::Failed(Failure::new(
                 DAEMON_TIMEOUT,
-                format!("the daemon did not answer within {} s", timeout.as_secs()),
+                format!(
+                    "the daemon did not answer within {} s; a first command on a physical iPhone attaches it first, which can take over 30 s over Wi-Fi, and the daemon goes on with the attach and then runs the command: look at the screen before repeating an action, or set MOBIPILOT_DEFAULT_TIMEOUT (in ms) to wait longer",
+                    timeout.as_secs()
+                ),
             ))
         }
         Err(e) if matches!(e.kind(), ErrorKind::ConnectionReset | ErrorKind::BrokenPipe) => {
@@ -660,6 +666,42 @@ mod lean {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A slow attach, as a daemon that does not answer: the failure says the
+    /// attach may still be running, and the default timeout lengthens the
+    /// wait for it.
+    #[test]
+    fn a_daemon_that_does_not_answer_in_time_is_called_attaching_and_a_default_timeout_waits_longer()
+     {
+        let dir = std::env::temp_dir().join(format!("mp-slow-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join("s.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        let holder = std::thread::spawn(move || {
+            let held = listener.accept().map(|(stream, _)| stream);
+            std::thread::sleep(Duration::from_millis(400));
+            drop(held);
+        });
+        let Attempt::Failed(failure) =
+            attempt(&socket, "{}\n", Duration::from_millis(100), Data::Whole)
+        else {
+            panic!("the daemon's silence is a failure");
+        };
+        assert_eq!(failure.code, DAEMON_TIMEOUT);
+        assert!(
+            failure.message.contains("attach")
+                && failure.message.contains("MOBIPILOT_DEFAULT_TIMEOUT"),
+            "{}",
+            failure.message
+        );
+        holder.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let request = json!({"action": "snapshot", "defaultTimeout": 90_000});
+        assert_eq!(
+            read_timeout(request.as_object().unwrap()),
+            Duration::from_secs(100)
+        );
+    }
 
     #[test]
     fn waits_get_their_own_timeout_plus_a_margin_and_other_commands_30_s() {

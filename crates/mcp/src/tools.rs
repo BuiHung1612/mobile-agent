@@ -155,7 +155,7 @@ pub struct Tool {
 pub const IF_CHANGED: &str = "ifChanged";
 
 /// The tools, sorted by name, the order `tools/list` gives them in.
-pub const TOOLS: [Tool; 21] = [
+pub const TOOLS: [Tool; 22] = [
     Tool {
         name: "batch",
         action: "batch",
@@ -263,6 +263,15 @@ pub const TOOLS: [Tool; 21] = [
         parameters: schema::<wire::Link>,
         reply: Some(reply_schema::<wire::reply::Link>),
         changes: &[Change::Force, Change::After],
+    },
+    Tool {
+        name: "ocr",
+        action: "ocr",
+        description: "Read the text on the screen from a screenshot, each line with its box and center in device points (what `click` takes as x and y). Slow, hundreds of ms to seconds, and macOS hosts only: for a screen whose tree is missing or useless (canvas, game, WebView), never in place of `snapshot`. `level` is `fast` or `accurate` (default); `region` is `X,Y,W,H` in points to read part of the screen, which is cheaper.",
+        effect: Effect::Reads,
+        parameters: schema::<wire::Ocr>,
+        reply: Some(reply_schema::<wire::reply::Ocr>),
+        changes: &[],
     },
     Tool {
         name: "open",

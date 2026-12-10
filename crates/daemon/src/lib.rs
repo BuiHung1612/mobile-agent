@@ -16,6 +16,7 @@ pub mod fake;
 mod handlers;
 mod keys;
 pub mod listing;
+pub mod ocr;
 pub mod paths;
 mod registry;
 mod server;

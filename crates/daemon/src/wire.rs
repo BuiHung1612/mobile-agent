@@ -77,6 +77,10 @@ pub mod code {
     pub const NO_HANDLER: &str = "no_handler";
     /// `link --expect-noop`: the link changed the screen.
     pub const UNEXPECTED_CHANGE: &str = "unexpected_change";
+    /// `ocr` on a daemon whose host has no OCR engine (only macOS has one).
+    pub const OCR_UNAVAILABLE: &str = "ocr_unavailable";
+    /// `ocr`: the engine failed on the screenshot.
+    pub const OCR_FAILED: &str = "ocr_failed";
     /// The daemon failed unexpectedly.
     pub const INTERNAL: &str = "internal";
 }

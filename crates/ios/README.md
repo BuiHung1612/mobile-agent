@@ -526,7 +526,7 @@ where CoreDevice's screen capture served, through CoreDevice's, kept for
 the next screenshots and listed among the connections open, the other tried
 when one fails: the device's PNG at the native size, or decoded, scaled to
 `max_dimension` and encoded as JPEG (the Simulator pipeline's encoder) or
-PNG; a failure of both is the first one's. `Frames::frame_paths` says which
+PNG; a failure of both is the first one's. The phone takes one screenshot at a time whatever connection asks, so an on-demand CoreDevice capture that meets a poller's is refused as error 25003, "a screenshot capture is already in progress"; it is tried again up to 4 times, 150 ms times the try apart, and the poller does not count that refusal as a closed connection. CoreDevice errors read as their `NSLocalizedDescription`, code and domain, not the archived `userInfo` bytes (`host::describe`). `Frames::frame_paths` says which
 path serves: screenshots; the display stream off, the display service's
 `getmediasupportinfo` listing no media features on iOS 26.6.2, which
 refuses the stream until iOS 27, and a later addition where it lists some;

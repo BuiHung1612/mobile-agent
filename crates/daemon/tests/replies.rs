@@ -129,6 +129,24 @@ fn every_action_s_reply_on_a_fake_target_parses_into_its_reply_type() {
     ] {
         success!(ask(request), reply::Screenshot);
     }
+    // ocr: bad arguments are refused before any screenshot, and the fake's
+    // placeholder bytes are no picture, so the engine's refusal (macOS) or
+    // the missing engine (elsewhere) is a typed failure, never a panic.
+    for request in [
+        json!({"action": "ocr", "level": "slow"}),
+        json!({"action": "ocr", "region": "0,0,10"}),
+        json!({"action": "ocr", "region": "0,0,99999,10"}),
+    ] {
+        failure!(ask(request), "invalid_argument");
+    }
+    failure!(
+        ask(json!({"action": "ocr"})),
+        if cfg!(target_os = "macos") {
+            "ocr_failed"
+        } else {
+            "ocr_unavailable"
+        }
+    );
     for request in [
         json!({"action": "swipe", "direction": "left"}),
         json!({"action": "swipe", "from": [200, 700], "to": [200, 600], "duration": 100}),

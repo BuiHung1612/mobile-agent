@@ -44,6 +44,8 @@
   {"argv": ["screenshot"], "line": {"action": "screenshot", "id": "r123456", "session": "default"}},
   {"argv": ["screenshot", "login.jpg", "--quality", "70", "--max-dimension", "600"], "line": {"action": "screenshot", "id": "r123456", "maxDimension": 600, "path": "/work/login.jpg", "quality": 70, "session": "default"}},
   {"argv": ["screenshot", "--quality", "80", "--max-dimension", "1000"], "line": {"action": "screenshot", "id": "r123456", "maxDimension": 1000, "quality": 80, "session": "default"}},
+  {"argv": ["ocr"], "line": {"action": "ocr", "id": "r123456", "session": "default"}},
+  {"argv": ["ocr", "--level", "fast", "--region", "0,600,402,274"], "line": {"action": "ocr", "id": "r123456", "level": "fast", "region": "0,600,402,274", "session": "default"}},
   {"argv": ["wait", "500"], "line": {"action": "wait", "id": "r123456", "ms": 500, "session": "default"}},
   {"argv": ["wait", "@e5", "--state", "hidden", "--timeout", "4000"], "line": {"action": "wait", "id": "r123456", "session": "default", "state": "hidden", "target": "@e5", "timeout": 4000}},
   {"argv": ["wait", "#x", "--state", "visible"], "line": {"action": "wait", "id": "r123456", "session": "default", "state": "visible", "target": "#x"}},
