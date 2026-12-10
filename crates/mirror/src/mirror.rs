@@ -172,6 +172,10 @@ pub struct MirrorConfig {
     /// the screen is quiet when the tree is, since the packets keep coming
     /// after the content has stopped moving. True by default.
     pub frames_extend_quiet: bool,
+    /// The longest quiet window a settle wait on this target uses, whatever
+    /// the wait asks for; `None` for no limit, the default. Only a fake
+    /// target sets it, whose screen has no animation to wait out.
+    pub quiet_cap: Option<Duration>,
 }
 
 impl Default for MirrorConfig {
@@ -184,6 +188,7 @@ impl Default for MirrorConfig {
             overscroll: DEFAULT_OVERSCROLL,
             slow_frames: None,
             frames_extend_quiet: true,
+            quiet_cap: None,
         }
     }
 }
@@ -1347,6 +1352,7 @@ impl Mirror {
         let every = self.config.min_reread_interval;
         let slow = self.config.slow_frames.filter(|_| !blind);
         let quiet = slow.map_or(options.quiet, |slow| options.quiet.max(slow.quiet()));
+        let quiet = self.config.quiet_cap.map_or(quiet, |cap| quiet.min(cap));
         let mut probes = (blind
             && options.signals.tree()
             && self.config.probe_anchors > 0

@@ -37,7 +37,10 @@
 //! (`MOBIPILOT_FAKE_ACTIVATION_MS`) holds input until the input session
 //! has been active that long, as a Simulator's dtuhidd session does, and a
 //! stop (`MOBIPILOT_FAKE_STOP_MS`) makes detaching a target take that
-//! long, as stopping the Android agent does. A fling
+//! long, as stopping the Android agent does, and a quiet cap
+//! (`MOBIPILOT_FAKE_QUIET_MS`) limits the quiet window of every settle wait
+//! to that long, since a fake screen has no animation to wait out; unset or
+//! zero leaves the wait's own 200 ms. A fling
 //! (`MOBIPILOT_FAKE_FLING`) makes the fixture's list glide on after a
 //! stroke whose finger lifts moving, as far and as long as the platform's
 //! fling carries it, a tap on the list while it glides stopping it and
@@ -123,6 +126,10 @@ pub(crate) struct Timing {
     pub home_returns: u32,
     /// How long each read of the tree takes.
     pub read_cost: Duration,
+    /// The longest quiet window a settle wait on a fake target uses; zero
+    /// for the wait's own, as on a real device. A fake screen has no
+    /// animation to wait out, so a test can shorten the wait.
+    pub quiet: Duration,
 }
 
 /// How a fake's keyboard comes up once a field takes the focus.
@@ -501,6 +508,13 @@ impl FakeDriver {
     /// start.
     pub fn with_activation(mut self, activation: Duration) -> FakeDriver {
         self.timing.activation = activation;
+        self
+    }
+
+    /// These targets, their settle waits using a quiet window of at most
+    /// `quiet`; zero leaves the wait's own.
+    pub fn with_quiet(mut self, quiet: Duration) -> FakeDriver {
+        self.timing.quiet = quiet;
         self
     }
 

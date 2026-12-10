@@ -25,6 +25,10 @@ pub struct FakeDevices {
     /// How long detaching a fake target takes (`MOBIPILOT_FAKE_STOP_MS`),
     /// as stopping the Android agent takes its time.
     pub stop_ms: u32,
+    /// The longest quiet window a settle wait on a fake target uses
+    /// (`MOBIPILOT_FAKE_QUIET_MS`); 0 leaves the wait's own 200 ms, as a
+    /// benchmark measures it.
+    pub quiet_ms: u32,
     pub program: PathBuf,
 }
 
@@ -53,12 +57,21 @@ impl FakeDevices {
             fake: fake.to_owned(),
             latency_ms,
             stop_ms: 0,
+            quiet_ms: 0,
         }
     }
 
     /// These fake targets, each taking `stop_ms` to detach.
     pub fn stopping(mut self, stop_ms: u32) -> Self {
         self.stop_ms = stop_ms;
+        self
+    }
+
+    /// These fake targets, their settle waits using a quiet window of at
+    /// most `quiet_ms`: a fake screen has no animation to wait out, so a
+    /// test that is not measuring the wait can shorten it.
+    pub fn quiet(mut self, quiet_ms: u32) -> Self {
+        self.quiet_ms = quiet_ms;
         self
     }
 
@@ -87,6 +100,7 @@ impl FakeDevices {
             self.latency_ms.to_string().into(),
         );
         set("MOBIPILOT_FAKE_STOP_MS", self.stop_ms.to_string().into());
+        set("MOBIPILOT_FAKE_QUIET_MS", self.quiet_ms.to_string().into());
         env
     }
 

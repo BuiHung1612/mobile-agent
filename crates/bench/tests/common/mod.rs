@@ -291,8 +291,12 @@ pub fn mobipilot_daemon() -> PathBuf {
 /// Test wrapper that builds the CLI before creating the shared fake environment.
 pub struct FakeDevices(bench::fake_devices::FakeDevices);
 impl FakeDevices {
+    /// Fake targets that show a change at once and wait out a settle's quiet
+    /// window for 20 ms at most: the tests that use this one check what a
+    /// command does, not how long its settle takes, and the fake screen has
+    /// no animation to wait out. `slow` keeps the real window.
     pub fn new(fake: &str) -> Self {
-        Self(bench::fake_devices::FakeDevices::new(mobipilot(), fake))
+        Self(bench::fake_devices::FakeDevices::new(mobipilot(), fake).quiet(20))
     }
     pub fn slow(fake: &str, latency_ms: u32) -> Self {
         Self(bench::fake_devices::FakeDevices::slow(
