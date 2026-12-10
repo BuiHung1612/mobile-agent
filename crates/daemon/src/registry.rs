@@ -192,7 +192,7 @@ impl Registry {
             return Err(not_built(selection).unwrap_or_else(|| {
                 Failure::new(
                     code::NO_TARGET,
-                    "no target is connected; start an emulator or boot a Simulator, then run devices",
+                    "no target is connected; start an emulator or boot a Simulator, or wake and unlock an iPhone (a sleeping phone leaves the list over Wi-Fi), then run devices",
                 )
             }));
         }

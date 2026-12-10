@@ -805,7 +805,7 @@ fn iphones_check(probe: &dyn Probe) -> Check {
             NAME,
             Status::Warn,
             "no iPhone is attached over USB or Wi-Fi",
-            "connect one over USB, unlocked; devices lists it in its readiness state",
+            "connect one over USB, unlocked, or wake and unlock a paired one on Wi-Fi (a sleeping phone leaves the list); devices lists it in its readiness state",
         );
     }
     let text = |phone: &Value, key: &str| phone[key].as_str().unwrap_or_default().to_owned();
