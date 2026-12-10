@@ -888,6 +888,7 @@ pub(crate) fn attach(
         slide,
         home_returns,
         read_cost,
+        quiet,
     } = timing;
     let FromDriver {
         runner,
@@ -959,6 +960,7 @@ pub(crate) fn attach(
         // A fake iPhone's frames come as slowly as a physical one's.
         config: MirrorConfig {
             slow_frames: subscribed.map(|_| SlowFrames::every(CAPTURE_INTERVAL)),
+            quiet_cap: (!quiet.is_zero()).then_some(quiet),
             ..MirrorConfig::default()
         },
         capture: None,

@@ -13,7 +13,7 @@ version = "0.1.0-alpha.1"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
-repository = "https://github.com/BuiHung1612/mobile-agent"
+repository = "https://github.com/BuiHung1612/mobipilot"
 # crates.io alone, the registry about.toml names, so that cargo-about leaves
 # the workspace's own crates out of the third-party notices.
 publish = ["crates-io"]

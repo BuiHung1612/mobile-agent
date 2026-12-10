@@ -5,7 +5,7 @@
 # Usage: scripts/install.sh [tag]      BIN_DIR=~/.local/bin by default
 set -euo pipefail
 
-repo=BuiHung1612/mobile-agent
+repo=BuiHung1612/mobipilot
 bin=${BIN_DIR:-$HOME/.local/bin}
 [ "$(uname -sm)" = "Darwin arm64" ] || { echo "only macOS on Apple silicon has a prebuilt binary; build from source" >&2; exit 1; }
 

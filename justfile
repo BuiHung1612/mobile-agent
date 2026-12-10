@@ -27,6 +27,11 @@ build:
 test:
     cargo test --workspace
 
+# The same tests under cargo-nextest, which runs the test binaries side by side; nextest has no doctests, so cargo test runs them
+test-fast:
+    cargo nextest run --workspace --no-fail-fast
+    cargo test --workspace --doc
+
 # Run clippy on all targets with warnings denied
 lint:
     cargo clippy --workspace --all-targets -- -D warnings

@@ -409,6 +409,9 @@ pub struct Registration<'a> {
     pub fake_activation: Duration,
     /// How long detaching a fake target takes.
     pub fake_stop: Duration,
+    /// The longest quiet window a settle wait on a fake target uses; zero
+    /// leaves the wait's own.
+    pub fake_quiet: Duration,
     /// Whether fake targets' lists glide on after a stroke whose finger
     /// lifts moving.
     pub fake_fling: bool,
@@ -463,6 +466,7 @@ pub fn registered(registration: &Registration<'_>) -> Result<Vec<Arc<dyn Driver>
                 .with_splash(registration.fake_splash)
                 .with_activation(registration.fake_activation)
                 .with_stop(registration.fake_stop)
+                .with_quiet(registration.fake_quiet)
                 .with_fling(registration.fake_fling)
                 .with_typing(registration.fake_typing)
                 .with_emulator_controller(registration.emulator_controller),
@@ -622,6 +626,7 @@ mod tests {
                 fake_splash: Duration::ZERO,
                 fake_activation: Duration::ZERO,
                 fake_stop: Duration::ZERO,
+                fake_quiet: Duration::ZERO,
                 fake_fling: false,
                 fake_typing: Typing::Whole,
                 drivers,

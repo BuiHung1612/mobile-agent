@@ -84,6 +84,9 @@ pub struct Options {
     pub fake_activation: Duration,
     /// How long detaching a fake target takes.
     pub fake_stop: Duration,
+    /// The longest quiet window a settle wait on a fake target uses
+    /// (`MOBIPILOT_FAKE_QUIET_MS`); zero leaves the wait's own.
+    pub fake_quiet: Duration,
     /// Whether fake targets' lists glide on after a stroke whose finger
     /// lifts moving.
     pub fake_fling: bool,
@@ -193,6 +196,7 @@ impl Options {
             "fake activation",
         )?;
         let fake_stop = fake_time(stop, "MOBIPILOT_FAKE_STOP_MS", "fake stop")?;
+        let fake_quiet = fake_time(None, "MOBIPILOT_FAKE_QUIET_MS", "fake quiet window")?;
         let fake_fling = fling
             || env("MOBIPILOT_FAKE_FLING").is_some_and(|text| {
                 matches!(
@@ -218,6 +222,7 @@ impl Options {
             fake_splash,
             fake_activation,
             fake_stop,
+            fake_quiet,
             fake_fling,
             fake_typing,
             drivers: drivers.or_else(|| env("MOBIPILOT_DRIVERS")),
@@ -384,6 +389,7 @@ pub fn run(options: Options) -> Result<Exit, String> {
         fake_splash: options.fake_splash,
         fake_activation: options.fake_activation,
         fake_stop: options.fake_stop,
+        fake_quiet: options.fake_quiet,
         fake_fling: options.fake_fling,
         fake_typing: options.fake_typing,
         drivers: options.drivers.as_deref(),
