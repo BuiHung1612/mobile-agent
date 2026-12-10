@@ -73,7 +73,18 @@ By hand, the entry is the path `which mobipilot-mcp` prints as the command: `cla
 
 Linux is Android-only and has no prebuilt binary in this fork; build it from source.
 
-A physical iPhone also needs a signed runner app and a few phone settings: `docs/ios-setup.md` walks through it, from the signing choice (`agent-ios/build.sh --list`) to the error codes.
+### Physical iPhone: sign and install the runner
+
+Only a **physical iPhone** needs this. The iOS Simulator and Android need nothing installed by you: the Simulator is read from the Mac, and Android's small agent is pushed for you.
+
+An iPhone can only be read by an XCTest runner app running on the phone, and iOS only installs an app signed for that phone. A runner signed by someone else cannot be shared, so **the release does not contain it**: you build and sign it once, with your own Apple development certificate. It takes a clone of this repository, Xcode with the iPhoneOS SDK, and an Apple ID signed in at Xcode > Settings > Accounts.
+
+1. On the phone: Developer Mode on (Settings > Privacy & Security), the Mac trusted over the cable, the phone unlocked.
+2. From a clone: `agent-ios/build.sh --list` shows which team, certificate and profile it would use and builds nothing; `agent-ios/build.sh` builds and signs the runner into `agent-ios/dist/`. With several teams in your keychain it asks you to choose with `MOBIPILOT_IOS_TEAM=<team id>` instead of guessing.
+3. Installed with Homebrew (no clone beside the binary)? Point the daemon at the bundle you just built: `export MOBIPILOT_IOS_RUNNER_APP=<clone>/agent-ios/dist/MobipilotRunner-Runner.app`.
+4. `mobipilot doctor` (read-only) reports `ios-signing`, `ios-runner` and `ios-devices`. The first `mobipilot --device <udid> snapshot -i` then **installs the runner on the phone** (`dev.mobipilot.runner`) and starts it.
+
+A free personal Apple ID has no profile for the runner until Xcode makes one, and Apple limits free profiles to 7 days (Apple's rule, not measured here); a paid team's profile lasts about a year. Wi-Fi works after a one-time cable setup, and a phone that sleeps leaves the list until it is unlocked. All of it, with the error codes and fixes, is in `docs/ios-setup.md`.
 
 ## Cutting a release
 
