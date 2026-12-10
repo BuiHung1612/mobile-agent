@@ -107,6 +107,17 @@ Read in the code, not run:
 5. Latency of a snapshot, a click and a screenshot through jktcp (one acknowledged segment at a time, MTU 16000) against the cable, tunnel stability over minutes, and across the phone's sleep and the Mac's network change. [not verified]
 6. iOS versions other than 18.5 and phones other than the iPhone SE (2020). [not verified]
 
+## Device session, 2026-12-10 (iPhone SE 2020, iOS 18.5, Wi-Fi only, no cable)
+
+Design A, from a clean attach on the merged `measure`, runner 0.3.0 signed with a development team's wildcard profile and installed through the Network entry.
+
+- **Items 1 to 4 above work.** The runner received `runner_env`, bound the tunnel's device-side address, the host reached it through the software tunnel, and the installation proxy and AFC installed it over the Network provider. `status` showed `runner ready, 0 restarts`, a tunnel of 80 services opened in 0.3 to 1.1 s, and usbmuxd listed only a `Network` entry. [measured]
+- **Stability, short:** 30 loops of `press home`, `open` Settings and `snapshot` (90 commands), 0 failures, 0 runner restarts. [measured, one phone, about 3 minutes]
+- **Latency over Wi-Fi:** `press` median 105 ms (p90 151, max 417); `open` median 1003 ms (p90 1448, max 3781); `screenshot` 1.2 to 7 s (3 samples, one 20 s failure after a long idle). [measured] `snapshot` median 6 ms is mostly the daemon's cached listing and says nothing about a tree read over Wi-Fi. [measured, not comparable]
+- **Cold start after a long idle:** the first three commands failed or stalled (`press` timeout at 22 s, `open` `not_trusted` at 16 s, `snapshot` 14.7 s), then everything worked. Likely the phone had slept; not checked. [inferred]
+- **Not verified:** that port 27183 is closed to the LAN (a `nc` probe read closed, but the lockdown port used as a control also read closed, so the probe proves nothing); sleep and roaming; the cable comparison; frames (screenshots only); other iOS versions and models.
+- **Signing note.** A personal team had no profile for `dev.mobipilot.runner`; the build used another team's wildcard profile that lists the phone. Duplicate keychain certificates of the same name make `build.sh` fail with "ambiguous" (it matches by name).
+
 ## Sources
 
 Stage 2 added `crates/ios/src/{runner,macos/runner,macos/tunnel,macos/driver,macos/fake,macos/fake_runner}.rs`, `agent-ios/src/{lib,server}.rs` and `agent-ios/shim/Runner.m`, and `idevice` 0.1.68's `src/services/core_device_proxy.rs` (`tunnel_info`, `create_software_tunnel`), `src/tunnel.rs` (`TunnelInfo`) and `src/services/dvt/xctest/mod.rs` (`TestConfig::runner_env`, `build_launch_env`).
