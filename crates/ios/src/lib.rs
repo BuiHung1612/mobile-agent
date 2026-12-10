@@ -29,6 +29,7 @@ mod model;
 mod readiness;
 mod runner;
 mod services;
+mod signing;
 mod touch;
 
 #[cfg(target_os = "macos")]
@@ -59,6 +60,7 @@ pub use model::{
 };
 pub use readiness::{Need, Readiness};
 pub use services::{NEEDED, Needed};
+pub use signing::{Analysis as SigningAnalysis, Candidate as SigningCandidate, host_signing};
 pub use touch::{REPORT_EVERY, REST, TAP_HOLD};
 
 #[cfg(target_os = "macos")]

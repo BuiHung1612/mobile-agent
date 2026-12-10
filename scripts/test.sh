@@ -56,6 +56,9 @@
 #      workflow, a script, the justfile, a code file deleted or moved into
 #      docs/, and a diff that changes nothing; it names the paths that made
 #      the change code, and fails on a commit that does not exist.
+# 11. The iPhone runner's signing choice (agent-ios/signing.py) picks the one
+#      viable team and refuses to guess among several, on fixture profiles
+#      and keychain listings (see the section's comment).
 #
 # The values below are placeholders, and the shapes the publish scan refuses
 # (a machine's model identifier, a sampler's top field, a device identifier,
@@ -664,6 +667,122 @@ expect "the artifacts answer is true for a diff that changes nothing" same "$scr
 classify_head 0000000000000000000000000000000000000000
 expect "the classifier fails on a commit that does not exist" test "$status" != 0
 expect "the classifier prints no answer for a commit that does not exist" test ! -s "$scratch/out.txt"
+
+# 11. The iPhone runner's signing choice (agent-ios/signing.py, through
+# agent-ios/build.sh --list), on fixture profiles and keychain listings, never
+# the host's: one viable team is picked; two are refused and listed; a
+# duplicate certificate name is told apart by its hash; an expired profile, an
+# App ID of another app, a profile without the device and a certificate the
+# keychain does not list are skipped; wildcards are accepted and an exact App
+# ID wins; nothing viable prints the one-time Xcode step.
+cat > "$scratch/mkfix.py" <<'PY'
+import datetime, hashlib, json, os, plistlib, sys
+spec = json.load(open(sys.argv[1]))
+out = sys.argv[2]
+os.makedirs(out + "/profiles", exist_ok=True)
+lines = []
+for i, (label, cn, listed) in enumerate(spec["certs"], 1):
+    if listed:
+        lines.append('  %d) %s "%s"' % (i, hashlib.sha1(label.encode()).hexdigest().upper(), cn))
+open(out + "/identities.txt", "w").write("\n".join(lines) + "\n     %d valid identities found\n" % len(lines))
+for n, p in enumerate(spec["profiles"]):
+    team = p["team"]
+    plistlib.dump({
+        "Name": p["name"], "TeamIdentifier": [team],
+        "ExpirationDate": datetime.datetime.fromisoformat(p.get("expires", "2027-06-01T00:00:00")),
+        "ProvisionedDevices": p.get("devices", ["FAKE-IOS-DEVICE-1"]),
+        "DeveloperCertificates": [c.encode() for c in p["certs"]],
+        "Entitlements": {"application-identifier": team + "." + p.get("app", "*"), "get-task-allow": True},
+    }, open("%s/profiles/%d.mobileprovision" % (out, n), "wb"))
+PY
+sha1_of() { printf '%s' "$1" | python3 -c 'import hashlib,sys; print(hashlib.sha1(sys.stdin.buffer.read()).hexdigest().upper())'; }
+# pick <name> <spec json> [VAR=value...]: signing.py on the fixtures; stdout in
+# out.txt, stderr in err.txt, status in $status.
+pick() {
+  local dir="$scratch/sign-$1"
+  printf '%s' "$2" > "$dir.json"
+  python3 "$scratch/mkfix.py" "$dir.json" "$dir"
+  shift 2
+  status=0
+  env MOBIPILOT_SIGNING_PROFILES="$dir/profiles" MOBIPILOT_SIGNING_IDENTITIES="$dir/identities.txt" \
+    MOBIPILOT_SIGNING_NOW=2026-12-01T00:00:00 MOBIPILOT_IOS_TEAM= MOBIPILOT_IOS_PROFILE= MOBIPILOT_IOS_IDENTITY= MOBIPILOT_IOS_DEVICE= \
+    "$@" "$root/agent-ios/signing.py" > "$scratch/out.txt" 2> "$scratch/err.txt" || status=$?
+}
+# picked <team> [<profile name>]: the last pick chose the team, and the profile when given.
+picked() {
+  [ "$status" = 0 ] && awk -F'\t' -v team="$1" -v name="${2:-}" '$1 == team && (name == "" || $4 == name) { found = 1 } END { exit !found }' "$scratch/out.txt"
+}
+# said <text...>: the last pick's stderr holds each text.
+said() {
+  local text
+  for text in "$@"; do grep -q -F -- "$text" "$scratch/err.txt" || return 1; done
+}
+alpha='"team": "TEAMPLACE1"'
+beta='"team": "TEAMPLACE2"'
+cert_a='["certa", "Apple Development: Placeholder One (PLACEHOLD1)", true]'
+cert_b='["certb", "Apple Development: Placeholder Two (PLACEHOLD2)", true]'
+
+pick one "{\"certs\": [$cert_a], \"profiles\": [{$alpha, \"name\": \"iOS Team Provisioning Profile: *\", \"certs\": [\"certa\"]}]}"
+expect "one viable wildcard profile is picked without any variable" picked TEAMPLACE1 "iOS Team Provisioning Profile: *"
+expect "the pick carries the certificate's hash" grep -q "	$(sha1_of certa)	" "$scratch/out.txt"
+expect "the pick is announced by certificate name, without the full hash" \
+  sh -c "grep -q -F 'signing with team TEAMPLACE1' '$scratch/err.txt' && ! grep -q '$(sha1_of certa)' '$scratch/err.txt'"
+
+two="{\"certs\": [$cert_a, $cert_b], \"profiles\": [{$alpha, \"name\": \"profile one\", \"certs\": [\"certa\"]}, {$beta, \"name\": \"profile two\", \"certs\": [\"certb\"]}]}"
+pick two "$two"
+expect "two viable teams are refused with status 2 and no pick" sh -c "test $status = 2 && test ! -s '$scratch/out.txt'"
+expect "the refusal says to set MOBIPILOT_IOS_TEAM and lists both teams with certificate name, profile and expiry" \
+  said "refusing to guess" "MOBIPILOT_IOS_TEAM" "TEAMPLACE1" "TEAMPLACE2" "Placeholder Two" "profile two" "expires 2027-06-01"
+pick two "$two" MOBIPILOT_IOS_TEAM=TEAMPLACE2
+expect "MOBIPILOT_IOS_TEAM chooses among two teams" picked TEAMPLACE2
+pick two "$two" MOBIPILOT_IOS_PROFILE="profile one"
+expect "MOBIPILOT_IOS_PROFILE chooses among two teams" picked TEAMPLACE1
+pick two "$two" MOBIPILOT_IOS_TEAM=TEAMPLACE9
+expect "a choice that matches no viable candidate lists the viable ones" sh -c "test $status = 3"
+expect "the listing after an unmatched choice names the viable teams" said "matches" "TEAMPLACE1"
+
+dup='["certa", "Apple Development: Placeholder One (PLACEHOLD1)", true], ["certa2", "Apple Development: Placeholder One (PLACEHOLD1)", true]'
+pick dup "{\"certs\": [$dup], \"profiles\": [{$alpha, \"name\": \"p\", \"certs\": [\"certa2\"]}]}"
+expect "two certificates with one name are told apart by the profile's: the listed one's hash is used" \
+  grep -q "	$(sha1_of certa2)	" "$scratch/out.txt"
+pick dupx "{\"certs\": [[\"certa\", \"Apple Development: Placeholder One (PLACEHOLD1)\", false], [\"certa2\", \"Apple Development: Placeholder One (PLACEHOLD1)\", true]], \"profiles\": [{$alpha, \"name\": \"p\", \"certs\": [\"certa\", \"certa2\"]}]}"
+expect "a certificate the keychain does not list as valid is not used even when the profile holds it first" \
+  grep -q "	$(sha1_of certa2)	" "$scratch/out.txt"
+
+pick old "{\"certs\": [$cert_a], \"profiles\": [{$alpha, \"name\": \"old\", \"expires\": \"2026-11-30T00:00:00\", \"certs\": [\"certa\"]}, {$alpha, \"name\": \"new\", \"certs\": [\"certa\"]}]}"
+expect "an expired profile is skipped for the unexpired one" picked TEAMPLACE1 new
+pick onlyold "{\"certs\": [$cert_a], \"profiles\": [{$alpha, \"name\": \"old\", \"expires\": \"2026-11-30T00:00:00\", \"certs\": [\"certa\"]}]}"
+expect "with only an expired profile nothing is viable and the reason says expired" sh -c "test $status = 3"
+expect "the expired profile is named with its reason" said "skipped profile 'old'" "expired"
+
+pick other "{\"certs\": [$cert_a], \"profiles\": [{$alpha, \"name\": \"other app\", \"app\": \"com.example.other\", \"certs\": [\"certa\"]}, {$alpha, \"name\": \"mine\", \"app\": \"dev.mobipilot.*\", \"certs\": [\"certa\"]}]}"
+expect "a profile for another App ID is skipped, a prefix wildcard of the runner's id is accepted" picked TEAMPLACE1 mine
+pick exact "{\"certs\": [$cert_a], \"profiles\": [{$alpha, \"name\": \"wild\", \"certs\": [\"certa\"]}, {$alpha, \"name\": \"exact\", \"app\": \"dev.mobipilot.runner\", \"certs\": [\"certa\"]}]}"
+expect "within one team an exact App ID beats a wildcard" picked TEAMPLACE1 exact
+
+nodev="{\"certs\": [$cert_a, $cert_b], \"profiles\": [{$alpha, \"name\": \"no phone\", \"devices\": [\"FAKE-IOS-DEVICE-2\"], \"certs\": [\"certa\"]}, {$beta, \"name\": \"has phone\", \"certs\": [\"certb\"]}]}"
+pick nodev "$nodev" MOBIPILOT_IOS_DEVICE=FAKE-IOS-DEVICE-1
+expect "a profile without the device is skipped: the other team is the only candidate" picked TEAMPLACE2
+pick nodev "$nodev"
+expect "without a device both teams are viable and the choice is refused" test "$status" = 2
+status=0
+MOBIPILOT_SIGNING_PROFILES="$scratch/sign-nodev/profiles" MOBIPILOT_SIGNING_IDENTITIES="$scratch/sign-nodev/identities.txt" \
+  MOBIPILOT_SIGNING_NOW=2026-12-01T00:00:00 MOBIPILOT_IOS_TEAM= \
+  "$root/agent-ios/signing.py" --device FAKE-IOS-DEVICE-1 > "$scratch/out.txt" 2> "$scratch/err.txt" || status=$?
+expect "--device works like MOBIPILOT_IOS_DEVICE" picked TEAMPLACE2
+
+pick none '{"certs": [], "profiles": []}'
+expect "nothing viable exits 3" test "$status" = 3
+expect "the message gives the one-time Xcode step with the bundle identifier and the wildcard alternative" \
+  said "dev.mobipilot.runner" "Bundle Identifier" "wildcard"
+pick nocert "{\"certs\": [[\"certa\", \"Apple Development: Placeholder One (PLACEHOLD1)\", false]], \"profiles\": [{$alpha, \"name\": \"p\", \"certs\": [\"certa\"]}]}"
+expect "a profile whose certificates the keychain does not list as valid is skipped, saying so" said "valid identity"
+
+status=0
+MOBIPILOT_SIGNING_PROFILES="$scratch/sign-two/profiles" MOBIPILOT_SIGNING_IDENTITIES="$scratch/sign-two/identities.txt" \
+  MOBIPILOT_SIGNING_NOW=2026-12-01T00:00:00 "$root/agent-ios/build.sh" --list > "$scratch/out.txt" 2> "$scratch/err.txt" || status=$?
+expect "build.sh --list lists both candidates and builds nothing" \
+  sh -c "test $status = 0 && test \$(grep -c '^team ' '$scratch/out.txt') = 2"
 
 if [ "$failures" -gt 0 ]; then
   printf '%s of %s checks failed\n' "$failures" "$checks" >&2

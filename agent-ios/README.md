@@ -46,19 +46,21 @@ On the Mac:
 - Xcode 27.0 with the iPhoneOS SDK: its `XCTRunner.app` template, `clang`,
   `lipo`, `codesign`. Other Xcode versions were not tried.
 - The Rust target `aarch64-apple-ios`, which `rust-toolchain.toml` names.
-- A paid development team, and on the Mac its signing identity and
-  provisioning profile, both the maintainer's to set up, since nothing here
-  signs in to an account or registers a device:
+- A development team, and on the Mac its signing identity and an installed
+  provisioning profile (`docs/ios-setup.md` has the one-time steps; nothing
+  here signs in to an account or registers a device):
   - the development certificate, created in Xcode (Settings > Accounts >
     Manage Certificates) with the team's account, so that the login
     keychain holds a valid "Apple Development" identity
     (`security find-identity -v -p codesigning` lists it);
-  - an iOS App Development provisioning profile for the wildcard App ID
-    `dev.mobipilot.*` that includes the phone, downloaded through Xcode;
-    `build.sh` finds it by its name, `mobipilot development` unless
-    `MOBIPILOT_IOS_PROFILE` names another;
-  - `MOBIPILOT_IOS_TEAM` exported, the team's identifier, which no
-    tracked file holds.
+  - a development profile that allows `dev.mobipilot.runner` (a wildcard
+    such as Xcode's "iOS Team Provisioning Profile: *", or one for the
+    exact id), that holds that certificate and lists the phone;
+  - nothing to export: `signing.py` picks the team, profile and certificate
+    (by SHA-1) from those, `build.sh --list` shows them, and with several
+    viable teams it refuses and lists them until `MOBIPILOT_IOS_TEAM`
+    (optionally `MOBIPILOT_IOS_PROFILE`, `MOBIPILOT_IOS_IDENTITY`) names
+    one. No tracked file holds the team.
 
 On the phone, each step the person holding it takes:
 
@@ -79,9 +81,9 @@ to mount (`crates/ios`, Transport).
 ## Building and signing
 
 ```sh
-export MOBIPILOT_IOS_TEAM=<team>
+agent-ios/build.sh --list   # the viable team/profile/certificate candidates; builds nothing
 agent-ios/build.sh          # prints dist/MobipilotRunner-Runner.app's path
-just agent-ios-build        # the same, skipped without the team or the iPhoneOS SDK
+just agent-ios-build        # the same, skipped without the iPhoneOS SDK or a viable profile
 ```
 
 `build.sh` runs four steps:
@@ -127,7 +129,7 @@ iPhoneOS SDK, the template, the identity or the profile is missing. A
 release build from scratch took 17.5 s on the maintainer's Mac and an
 incremental one 1.7 s. `out/` and `dist/` are git-ignored: the signed bundle
 embeds the profile, which names the team and its devices. `just
-agent-ios-build` skips with a message without `MOBIPILOT_IOS_TEAM`,
+agent-ios-build` skips with a message without a viable signing profile,
 without the iPhoneOS SDK, or with `SKIP_AGENT_BUILD=1`, and `just validate`
 runs it after `agent-build`.
 

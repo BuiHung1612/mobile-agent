@@ -303,7 +303,7 @@ pub fn run_checks(probe: &dyn Probe) -> Report {
             reason,
         ));
     } else {
-        checks.push(signing_check(probe));
+        checks.push(signing_check(probe, &daemon));
         checks.push(runner_check(probe, &daemon));
         checks.push(iphones_check(probe));
     }
@@ -554,16 +554,118 @@ const NEEDS_MACOS: &str = "physical iPhones need macOS";
 /// development certificate and the team's identifier in the environment.
 const SIGNING_STEP: &str = "create the team's Apple Development certificate in Xcode (Settings > Accounts, Manage Certificates), then export MOBIPILOT_IOS_TEAM with the team's identifier";
 
-/// Whether this Mac can sign the iPhone runner: `MOBIPILOT_IOS_TEAM` set
-/// and a valid Apple Development identity in the keychain. Neither the team
-/// nor the identity is named; which team an identity belongs to each
-/// phone's readiness tells (`no_signing_identity`).
-fn signing_check(probe: &dyn Probe) -> Check {
+/// The one-time step when no installed profile can sign the runner: Xcode
+/// makes the profile of a personal team's App ID, no script can.
+const PROFILE_STEP: &str = "no viable provisioning profile for dev.mobipilot.runner: in Xcode create an empty iOS App with that bundle identifier for the team and run it once on the phone, or use a wildcard profile (\"iOS Team Provisioning Profile: *\"); agent-ios/build.sh --list shows why each profile was skipped (docs/ios-setup.md)";
+
+/// A way to sign the runner as the daemon's `iosSigning` reports it: team,
+/// certificate name, profile and expiry.
+struct Candidate {
+    team: String,
+    certificate: String,
+    profile: String,
+    expires: String,
+}
+
+impl Candidate {
+    fn describe(&self) -> String {
+        format!(
+            "{}: certificate {}, profile '{}', expires {}",
+            self.team, self.certificate, self.profile, self.expires
+        )
+    }
+}
+
+/// The candidates the daemon's `doctor` data lists; `None` when it does not
+/// say (no daemon, or one that does not register the iPhone driver).
+fn candidates(daemon: &Result<Value, String>) -> Option<Vec<Candidate>> {
+    let list = daemon.as_ref().ok()?["iosSigning"]["candidates"].as_array()?;
+    let text = |c: &Value, key: &str| c[key].as_str().unwrap_or_default().to_owned();
+    Some(
+        list.iter()
+            .map(|c| Candidate {
+                team: text(c, "team"),
+                certificate: text(c, "certificate"),
+                profile: text(c, "profile"),
+                expires: text(c, "expires"),
+            })
+            .collect(),
+    )
+}
+
+/// Whether this Mac can sign the iPhone runner. With the daemon's candidate
+/// analysis (installed development profiles against the keychain's valid
+/// identities, read-only, as `agent-ios/build.sh` applies it) the check says
+/// which team the build will use, or lists the teams to choose from; without
+/// it, `MOBIPILOT_IOS_TEAM` set and a valid Apple Development identity in
+/// the keychain. Which team an identity belongs to each phone's readiness
+/// tells (`no_signing_identity`).
+fn signing_check(probe: &dyn Probe, daemon: &Result<Value, String>) -> Check {
     const NAME: &str = "ios-signing";
     if probe.os() != "macos" {
         return check(NAME, Status::Skip, NEEDS_MACOS);
     }
-    if probe.env(TEAM).is_none_or(|team| team.trim().is_empty()) {
+    let team = probe.env(TEAM).filter(|team| !team.trim().is_empty());
+    if let Some(found) = candidates(daemon) {
+        let found: Vec<Candidate> = found
+            .into_iter()
+            .filter(|c| {
+                team.as_ref()
+                    .is_none_or(|t| t.trim().eq_ignore_ascii_case(&c.team))
+            })
+            .collect();
+        let mut teams: Vec<&str> = found.iter().map(|c| c.team.as_str()).collect();
+        teams.sort_unstable();
+        teams.dedup();
+        match (teams.len(), &team) {
+            (0, None) => {
+                return hinted(
+                    NAME,
+                    Status::Warn,
+                    "no signing team found: no installed development profile can sign the runner with a valid keychain identity",
+                    PROFILE_STEP,
+                );
+            }
+            (0, Some(team)) => {
+                return hinted(
+                    NAME,
+                    Status::Warn,
+                    format!(
+                        "{TEAM} names {}, which has no viable profile and identity to sign the runner",
+                        team.trim()
+                    ),
+                    PROFILE_STEP,
+                );
+            }
+            (1, None) => {
+                return check(
+                    NAME,
+                    Status::Ok,
+                    format!(
+                        "{TEAM} is not set; agent-ios/build.sh signs with the only viable team, {}",
+                        found[0].describe()
+                    ),
+                );
+            }
+            (n, None) if n > 1 => {
+                return hinted(
+                    NAME,
+                    Status::Warn,
+                    format!("{n} signing teams found, and agent-ios/build.sh does not guess"),
+                    format!(
+                        "set {TEAM} to one of: {} (and optionally MOBIPILOT_IOS_PROFILE, MOBIPILOT_IOS_IDENTITY)",
+                        found
+                            .iter()
+                            .map(Candidate::describe)
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    ),
+                );
+            }
+            _ => {}
+        }
+    }
+    if team.is_none() {
         return hinted(
             NAME,
             Status::Warn,

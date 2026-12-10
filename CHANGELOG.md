@@ -4,6 +4,8 @@ The changes to mobile-agent, newest first, by release and, within a release, by 
 
 ## Unreleased
 
+- **ios-signing**: `agent-ios/build.sh` no longer needs `MOBIPILOT_IOS_TEAM`, `MOBIPILOT_IOS_PROFILE` or a profile named `mobipilot development`: `agent-ios/signing.py` picks the one viable team from the installed development profiles (Xcode's `iOS Team Provisioning Profile: *` among them) and the keychain's valid identities, signs by certificate SHA-1 (two certificates with one name no longer fail as ambiguous), refuses to guess among several teams and lists them (exit 2), and prints the one-time Xcode step when nothing is viable (exit 3); `build.sh --list` shows the candidates and builds nothing; `just agent-ios-build` skips without a viable profile instead of without the team variable. `mobipilot doctor`'s `ios-signing` reports the same analysis (daemon `doctor` data gains `iosSigning`), and an unset team with several teams in the keychain is listed in the readiness reason. New guide `docs/ios-setup.md`. Tested on fixtures only: not verified with a real keychain, real profiles or a phone; the fixtures' own build scripts still default to the profile `mobipilot development`.
+
 ## 0.1.0-alpha.5 — 2026-12-10
 
 Changes since alpha.4, then the changes recorded since alpha.1 that earlier alphas shipped without a section here.

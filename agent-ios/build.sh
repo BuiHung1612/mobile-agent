@@ -5,7 +5,7 @@
 #   dist/MobipilotRunner-Runner.app       a copy of Xcode's XCTRunner.app
 #     MobipilotRunner-Runner              its executable, renamed and thinned to arm64
 #     Info.plist                            dev.mobipilot.runner, a launch screen, VERSION
-#     embedded.mobileprovision              the development profile, found by name
+#     embedded.mobileprovision              the development profile signing.py chose
 #     PlugIns/MobipilotRunner.xctest/
 #       MobipilotRunner                   shim/Runner.m and the agent's static library,
 #                                           one MH_BUNDLE linked by clang -bundle
@@ -23,13 +23,15 @@
 #   4. The installed development profile goes in, and codesign signs the test
 #      bundle, then the app with the team's entitlements.
 #
-# The team comes from MOBIPILOT_IOS_TEAM and never enters a tracked file: the
+# The team comes from the profile and never enters a tracked file: the
 # entitlements are written under out/, and the signed bundle, which embeds the
 # profile naming the team and its devices, under dist/; git ignores both.
 #
-# MOBIPILOT_IOS_TEAM      the development team (required)
-# MOBIPILOT_IOS_IDENTITY  the signing identity's name, default "Apple Development"
-# MOBIPILOT_IOS_PROFILE   the provisioning profile's name, default "mobipilot development"
+# All optional; with several viable teams build.sh refuses and lists them:
+# MOBIPILOT_IOS_TEAM      the development team
+# MOBIPILOT_IOS_IDENTITY  the certificate's SHA-1, or part of its name
+# MOBIPILOT_IOS_PROFILE   the provisioning profile's name
+# MOBIPILOT_IOS_DEVICE    keep only profiles that list this device
 #
 # Progress goes to stderr; the last line on stdout is the bundle's path.
 set -euo pipefail
@@ -57,11 +59,22 @@ version="$(<"$here/VERSION")"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] ||
   die "VERSION must hold one semantic version such as 0.2.0, found '$version'"
 
-team="${MOBIPILOT_IOS_TEAM:-}"
-[[ -n $team ]] ||
-  die "MOBIPILOT_IOS_TEAM is not set; export the development team the runner is signed for"
-identity="${MOBIPILOT_IOS_IDENTITY:-Apple Development}"
-profile_name="${MOBIPILOT_IOS_PROFILE:-mobipilot development}"
+# The team, certificate and profile come from signing.py (see its header): the
+# one viable team among the installed development profiles and the keychain's
+# valid identities, or a refusal that lists the candidates. --list shows them
+# and builds nothing; --device UDID (or MOBIPILOT_IOS_DEVICE) keeps only
+# profiles that list the phone.
+signing="$here/signing.py"
+case "${1:-}" in
+--list)
+  shift
+  exec "$signing" --list "$@"
+  ;;
+--device)
+  [[ -n ${2:-} ]] || die "--device needs a device identifier"
+  export MOBIPILOT_IOS_DEVICE="$2"
+  ;;
+esac
 
 xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1 ||
   die "no iPhoneOS SDK; install Xcode and select it with xcode-select"
@@ -70,24 +83,9 @@ platform="$developer/Platforms/iPhoneOS.platform/Developer/Library"
 template="$platform/Xcode/Agents/XCTRunner.app"
 [[ -d $template ]] || die "no XCTRunner.app template at $template"
 
-security find-identity -v -p codesigning | grep -qF "\"$identity" ||
-  die "no valid signing identity named '$identity' in the keychain; create the development certificate in Xcode with the team's account, or set MOBIPILOT_IOS_IDENTITY"
-
-# The profile, found by name among the installed ones: Xcode 16 and later keep
-# them under UserData, older ones under MobileDevice.
-profile=""
-for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
-  "$HOME/Library/MobileDevice/Provisioning Profiles"; do
-  for candidate in "$dir"/*.mobileprovision; do
-    [[ -f $candidate ]] || continue
-    if [[ "$(security cms -D -i "$candidate" 2>/dev/null | plutil -extract Name raw -o - - 2>/dev/null)" == "$profile_name" ]]; then
-      profile="$candidate"
-      break 2
-    fi
-  done
-done
-[[ -n $profile ]] ||
-  die "no installed provisioning profile named '$profile_name'; download it in Xcode (Settings > Accounts) or set MOBIPILOT_IOS_PROFILE"
+# Exit 2 (several teams) and 3 (none viable) have printed their reasons.
+choice="$("$signing")" || exit 1
+IFS=$'\t' read -r team identity profile profile_name _ <<<"$choice"
 
 mkdir -p "$out" "$(dirname "$app")"
 
@@ -159,7 +157,7 @@ cat >"$out/entitlements.plist" <<PLIST
 </plist>
 PLIST
 
-log "codesign: the test bundle, then the app, with '$identity' and '$profile_name'"
+log "codesign: the test bundle, then the app, with certificate ${identity:0:8} and '$profile_name'"
 codesign --force --sign "$identity" --timestamp=none "$xctest" 2>&1 | sed 's/^/    /' >&2
 codesign --force --sign "$identity" --timestamp=none --entitlements "$out/entitlements.plist" "$app" 2>&1 | sed 's/^/    /' >&2
 codesign --verify --deep --strict "$app" >&2

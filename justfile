@@ -70,9 +70,9 @@ scripts-test:
 agent-build:
     if [ "${SKIP_AGENT_BUILD:-}" = "1" ]; then echo "SKIP_AGENT_BUILD=1, skipping the Android agent build"; elif [ -f agent-android/build.sh ]; then agent-android/build.sh; else echo "agent-android/build.sh not present, skipping"; fi
 
-# Build and sign the iOS runner into agent-ios/dist, skipping with SKIP_AGENT_BUILD=1, without MOBIPILOT_IOS_TEAM or without the iPhoneOS SDK
+# Build and sign the iOS runner into agent-ios/dist, skipping with SKIP_AGENT_BUILD=1, without the iPhoneOS SDK or without a viable signing profile (agent-ios/build.sh --list shows them); several viable teams make it fail and list them
 agent-ios-build:
-    if [ "${SKIP_AGENT_BUILD:-}" = "1" ]; then echo "SKIP_AGENT_BUILD=1, skipping the iOS runner build"; elif [ -z "${MOBIPILOT_IOS_TEAM:-}" ]; then echo "MOBIPILOT_IOS_TEAM is not set, skipping the iOS runner build"; elif ! xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then echo "the iPhoneOS SDK is not present, skipping the iOS runner build"; else agent-ios/build.sh; fi
+    if [ "${SKIP_AGENT_BUILD:-}" = "1" ]; then echo "SKIP_AGENT_BUILD=1, skipping the iOS runner build"; elif ! xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then echo "the iPhoneOS SDK is not present, skipping the iOS runner build"; elif ! agent-ios/build.sh --list | grep -q '^team '; then echo "no viable iOS signing profile (see agent-ios/build.sh --list and docs/ios-setup.md), skipping the iOS runner build"; else agent-ios/build.sh; fi
 
 # Cross-check the Kotlin codec against the Rust golden frames and run the agent's host-side unit tests on the host JVM, skipping without kotlinc
 codec-test:

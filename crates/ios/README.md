@@ -13,6 +13,7 @@ the caller's process through the `idevice` crate: no root, no TUN
 interface, no helper process in another language, and no `devicectl`
 except as the disk image mount's fallback. The tree is read by the runner
 `agent-ios` builds (its README); this crate starts it and carries its calls.
+Setting up a phone, signing the runner and the error codes are in `docs/ios-setup.md`.
 
 `IosDriver` implements the driver traits, `Devices`, `Lifecycle`,
 `Session`, `Input` and `Frames`. They carry no `idevice` types, so the
@@ -31,6 +32,7 @@ src/
   readiness.rs     the readiness states, their codes and steps, and what each operation needs
   discovery.rs     usbmuxd's listing to one entry per device, lockdown's values to a device, its probe and its screen
   identity.rs      the host's signing identity for the runner, through security
+  signing.rs       the (profile, certificate, team) candidates `mobipilot doctor` reports, as agent-ios/signing.py chooses them
   bundle.rs        the app bundle an install takes, checked on the host
   services.rs      the RSD services the driver needs
   compat.rs        the supported iOS range, the input path's gate and the call-site table,
@@ -183,7 +185,7 @@ a Wi-Fi attach times out at the runner's hello.
 | Developer Mode off | `developer_mode_off` | `DeveloperModeStatus` in `com.apple.security.mac.amfi` is not true | Settings > Privacy & Security > Developer Mode, restart, confirm with the passcode |
 | disk image unmounted | `disk_image_unmounted` | the image mounter's `CopyDevices` lists no developer image, or RSD lists no `com.apple.dt.testmanagerd.remote` when the runner starts | connecting mounts the selected Xcode's, which needs this Mac online for Apple's signing server; `xcrun devicectl device info ddiServices --device <identifier>` mounts it by hand |
 | locked | `device_locked` | `PasswordProtected` is not false | unlock it, and set Auto-Lock to Never for long runs |
-| no signing identity | `no_signing_identity` | no valid Apple Development identity of the team `MOBIPILOT_IOS_TEAM` names in the keychain | create the development certificate in Xcode with the team's account and export the team's identifier |
+| no signing identity | `no_signing_identity` | no valid Apple Development identity of the team `MOBIPILOT_IOS_TEAM` names in the keychain; with the variable unset, one team in the keychain is taken and several are listed ("2 signing teams found; set MOBIPILOT_IOS_TEAM to one of: ...") | create the development certificate in Xcode with the team's account and export the team's identifier (`docs/ios-setup.md`) |
 | UI automation not approved | `automation_not_enabled` | a runner's start: XCTest logged "enabling automation mode" and no hello followed within 3 s, or the session ended after it | on the phone, approve "Enable UI Automation" with Touch ID or the passcode; XCTest waits 60 s for it |
 | ready | `ready` | none of the above | |
 
