@@ -4,6 +4,18 @@ The changes to mobile-agent, newest first, by release and, within a release, by 
 
 ## Unreleased
 
+## 0.1.0-alpha.6 — 2026-12-10
+
+The first release built, attested and verified by CI instead of on a maintainer's Mac, and a runner signing that picks its own team. Changes since alpha.5:
+
+- **release-ci** and **ios-signing**: below.
+- **sleeping iPhone**: when no target is connected, the error and `doctor` say that an iPhone that sleeps or locks leaves the Wi-Fi list, so the next step is to wake and unlock it (measured on one iPhone SE: about 6 minutes locked and the phone was gone from usbmuxd's list; after unlock it was listed at once, the first command took 6.7 s against 5.5 s for a cold attach, the next 1.2 s). Attach over Wi-Fi to an awake phone: 5.3 to 5.9 s cold, 24 screenshots in a row at 0.8 to 1.3 s.
+- **simulator reader build**: the reader's build directory is found by name from `OUT_DIR`, not at a fixed depth that depends on Cargo's version (as upstream #96).
+- **dependencies**: `clap` 4.6.10, `plist` 1.10.5, rust-toolchain 1.100.1.
+- **protected main** (repository setting, not code): `main` takes changes only through a pull request with `Audit`, `Linux` and `macOS (Xcode 26)` green, for admins too.
+
+Known limits: the release workflow's attestation, verification and publish steps ran for the first time with this release; a local `scripts/release.sh` release has no attestation; the iPhone measurements are one iPhone SE (2020) on iOS 18.5; Linux and Android on a real device were not exercised by hand for this release.
+
 - **release-ci**: `release.yml` (renamed from `fork-release.yml`) attests the tarball and the three binaries with build provenance, verifies the sum, the attestations and `--version` on another runner before publishing, verifies the published assets before the Homebrew tap is touched, and takes a `dry_run` input (default true) that publishes nothing; `scripts/verify-release.sh` is the check; `scripts/release.sh` is now documented as the local fallback with no attestation; `agent-android/build.sh` finds a Homebrew Kotlin's `libexec` without `KOTLIN_HOME`.
 
 - **ios-signing**: `agent-ios/build.sh` no longer needs `MOBIPILOT_IOS_TEAM`, `MOBIPILOT_IOS_PROFILE` or a profile named `mobipilot development`: `agent-ios/signing.py` picks the one viable team from the installed development profiles (Xcode's `iOS Team Provisioning Profile: *` among them) and the keychain's valid identities, signs by certificate SHA-1 (two certificates with one name no longer fail as ambiguous), refuses to guess among several teams and lists them (exit 2), and prints the one-time Xcode step when nothing is viable (exit 3); `build.sh --list` shows the candidates and builds nothing; `just agent-ios-build` skips without a viable profile instead of without the team variable. `mobipilot doctor`'s `ios-signing` reports the same analysis (daemon `doctor` data gains `iosSigning`), and an unset team with several teams in the keychain is listed in the readiness reason. New guide `docs/ios-setup.md`. Tested on fixtures only: not verified with a real keychain, real profiles or a phone; the fixtures' own build scripts still default to the profile `mobipilot development`.
