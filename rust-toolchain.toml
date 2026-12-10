@@ -1,5 +1,5 @@
 [toolchain]
-channel = "1.100.0"
+channel = "1.100.1"
 components = ["clippy", "rustfmt"]
 # The Simulator reader is cross-built for the iOS Simulator, and the device runner (spike S10)
 # for iOS devices; rustup installs the targets from here.
