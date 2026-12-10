@@ -39,7 +39,7 @@ brew install mobipilot        # mobipilot, mobipilot-daemon, mobipilot-mcp on PA
 mobipilot devices
 ```
 
-Or from the release, with [`gh`](https://cli.github.com) signed in (binaries are attached to each [release](https://github.com/BuiHung1612/mobile-agent/releases)):
+Or from the release, with [`gh`](https://cli.github.com) signed in (binaries are attached to each [release](https://github.com/BuiHung1612/mobipilot/releases)):
 
 ```sh
 scripts/install.sh            # newest release into ~/.local/bin (BIN_DIR to change)
@@ -95,7 +95,7 @@ gh workflow run release.yml -f tag=<tag> -f dry_run=true     # build, attest and
 gh workflow run release.yml -f tag=<tag> -f dry_run=false    # the same, then publish
 ```
 
-Check a downloaded release with `gh attestation verify mobipilot-aarch64-apple-darwin.tar.gz -R BuiHung1612/mobile-agent --signer-workflow BuiHung1612/mobile-agent/.github/workflows/release.yml` (see [docs/reference.md](docs/reference.md#install)). `scripts/release.sh` is only the local fallback and its releases carry no attestation.
+Check a downloaded release with `gh attestation verify mobipilot-aarch64-apple-darwin.tar.gz -R BuiHung1612/mobipilot --signer-workflow BuiHung1612/mobipilot/.github/workflows/release.yml` (see [docs/reference.md](docs/reference.md#install)). `scripts/release.sh` is only the local fallback and its releases carry no attestation.
 
 ## Build from source
 
