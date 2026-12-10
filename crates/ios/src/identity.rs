@@ -436,7 +436,46 @@ pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
 /// command ended after [`SECURITY_TIMEOUT`].
 pub fn host_identity() -> IdentityCheck {
     let team = std::env::var(TEAM_VARIABLE).ok();
-    identity_with(team.as_deref(), &Security::host())
+    let check = identity_with(team.as_deref(), &Security::host());
+    // Several teams in the keychain and none named: the teams with a viable
+    // profile decide, as they do for `agent-ios/build.sh` and `doctor`.
+    match check {
+        IdentityCheck::ChooseTeam { teams } => {
+            let viable = crate::signing::host_signing(None)
+                .map(|analysis| analysis.teams())
+                .unwrap_or_default();
+            match narrow_to_viable(teams, &viable) {
+                Narrowed::Team(team) => identity_with(Some(&team), &Security::host()),
+                Narrowed::Choose(teams) => IdentityCheck::ChooseTeam { teams },
+            }
+        }
+        other => other,
+    }
+}
+
+/// What the teams of the keychain come to once only those with a viable
+/// profile count.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Narrowed {
+    /// Exactly one team can sign the runner: take it.
+    Team(String),
+    /// The teams to choose from: the viable ones, else all of the keychain's.
+    Choose(Vec<String>),
+}
+
+/// The keychain's `teams` restricted to the `viable` ones (teams with an
+/// unexpired development profile that allows the runner).
+pub(crate) fn narrow_to_viable(teams: Vec<String>, viable: &[String]) -> Narrowed {
+    let both: Vec<String> = teams
+        .iter()
+        .filter(|team| viable.iter().any(|v| v.eq_ignore_ascii_case(team)))
+        .cloned()
+        .collect();
+    match both.len() {
+        0 => Narrowed::Choose(teams),
+        1 => Narrowed::Team(both.into_iter().next().unwrap_or_default()),
+        _ => Narrowed::Choose(both),
+    }
 }
 
 /// The signing identity for `team` through `security`: unreadable, naming
@@ -662,6 +701,46 @@ mod tests {
         );
         assert!(found.ok());
         assert_eq!(found.reason(), "");
+    }
+
+    #[test]
+    fn one_viable_team_among_several_in_the_keychain_is_taken() {
+        let teams = vec![
+            "TEAMPLACE1".to_owned(),
+            "TEAMPLACE2".to_owned(),
+            "TEAMPLACE3".to_owned(),
+        ];
+        assert_eq!(
+            narrow_to_viable(teams, &["teamplace2".to_owned()]),
+            Narrowed::Team("TEAMPLACE2".to_owned())
+        );
+    }
+
+    #[test]
+    fn several_viable_teams_are_listed_and_a_team_without_a_profile_is_left_out() {
+        let teams = vec![
+            "TEAMPLACE1".to_owned(),
+            "TEAMPLACE2".to_owned(),
+            "TEAMPLACE3".to_owned(),
+        ];
+        let viable = [
+            "TEAMPLACE1".to_owned(),
+            "TEAMPLACE3".to_owned(),
+            "OTHERTEAM".to_owned(),
+        ];
+        assert_eq!(
+            narrow_to_viable(teams, &viable),
+            Narrowed::Choose(vec!["TEAMPLACE1".to_owned(), "TEAMPLACE3".to_owned()])
+        );
+    }
+
+    #[test]
+    fn no_viable_team_leaves_the_keychains_teams_to_choose_from() {
+        let teams = vec!["TEAMPLACE1".to_owned(), "TEAMPLACE2".to_owned()];
+        assert_eq!(
+            narrow_to_viable(teams.clone(), &[]),
+            Narrowed::Choose(teams)
+        );
     }
 
     #[test]

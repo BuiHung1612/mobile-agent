@@ -4,6 +4,8 @@ The changes to mobile-agent, newest first, by release and, within a release, by 
 
 ## Unreleased
 
+- **attach uses the viable team**: with `MOBIPILOT_IOS_TEAM` unset and several teams in the keychain, attach took none (`no_signing_identity`, "3 signing teams found") although `doctor` and `agent-ios/build.sh` named the one team with a viable profile; attach now takes that team, and with several viable teams lists only those (measured: an iPhone SE that had lost its runner attached over Wi-Fi with no variable set, the runner installed from the bundle, 10.2 s).
+
 ## 0.1.0-alpha.6 — 2026-12-10
 
 The first release built, attested and verified by CI instead of on a maintainer's Mac, and a runner signing that picks its own team. Changes since alpha.5:
