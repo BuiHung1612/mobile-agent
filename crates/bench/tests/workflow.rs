@@ -550,7 +550,7 @@ fn a_change_to_documentation_alone_skips_the_heavy_ci_jobs_and_keeps_their_check
     assert_eq!(leg.at("env/XCODE_MAJOR").text(), "26");
     assert_eq!(leg.get("timeout-minutes").text(), "30");
     step_with(&macos, &["just build lint fmt-check"]);
-    step_with(&macos, &["just test scripts-test"]);
+    step_with(&macos, &["just test-fast scripts-test"]);
     step_with(
         &macos,
         &[
