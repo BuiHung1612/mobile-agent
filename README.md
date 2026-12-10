@@ -11,7 +11,7 @@ A daemon keeps a live mirror of each attached screen (windows, accessibility tre
 
 ## Fork notice
 
-Mobipilot is a renamed fork of [gesposito/mobile-agent](https://github.com/gesposito/mobile-agent). All of the design and the code are the original author's work; thank you for building it and releasing it under the MIT License. This fork renames it, to avoid a clash with the original, adds a CI build that publishes ready-made binaries, so that a machine installs them instead of compiling Rust, and the changes below. The fork follows its own course and takes nothing further from the original; its release flow is `.github/workflows/fork-release.yml`.
+Mobipilot is a renamed fork of [gesposito/mobile-agent](https://github.com/gesposito/mobile-agent). All of the design and the code are the original author's work; thank you for building it and releasing it under the MIT License. This fork renames it, to avoid a clash with the original, adds a CI build that publishes ready-made binaries, so that a machine installs them instead of compiling Rust, and the changes below. The fork follows its own course and takes nothing further from the original; its release flow is `.github/workflows/release.yml`.
 
 ### Changes from the original
 
@@ -75,10 +75,10 @@ Linux is Android-only and has no prebuilt binary in this fork; build it from sou
 
 ## Cutting a release
 
-Releases are dispatched, never triggered by a tag, so a commit is built once: CI builds and tests every push to main, and the release workflow (`.github/workflows/fork-release.yml`) refuses a commit CI has not passed on, builds the tarball, creates the tag on that commit and uploads the tarball and its checksum:
+Releases are dispatched, never triggered by a tag, so a commit is built once: CI builds and tests every push to main, and the release workflow (`.github/workflows/release.yml`) refuses a commit CI has not passed on, builds the tarball, creates the tag on that commit and uploads the tarball and its checksum:
 
 ```sh
-gh workflow run fork-release.yml -f tag=v0.1.0-alpha.4
+gh workflow run release.yml -f tag=v0.1.0-alpha.4
 ```
 
 ## Build from source

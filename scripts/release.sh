@@ -4,7 +4,7 @@
 #                   (the jar comes from a local build, else the release);
 #   anything else   builds the Android agent jar and attaches it to the
 #                   release (a draft, until the Mac publishes it).
-# Same gates as fork-release.yml: a clean tree, a pushed commit, CI passed.
+# Same gates as release.yml: a clean tree, a pushed commit, CI passed.
 #   scripts/release.sh v0.1.0-alpha.2 [--dry-run]
 set -euo pipefail
 

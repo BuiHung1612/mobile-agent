@@ -1,4 +1,4 @@
-name: Fork release
+name: Release
 
 # Builds the three binaries once, in CI, for a Mac with Apple silicon and
 # attaches them to a GitHub release, so that a machine installs them with
