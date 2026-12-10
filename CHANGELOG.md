@@ -4,6 +4,8 @@ The changes to mobile-agent, newest first, by release and, within a release, by 
 
 ## Unreleased
 
+- **release-ci**: `release.yml` (renamed from `fork-release.yml`) attests the tarball and the three binaries with build provenance, verifies the sum, the attestations and `--version` on another runner before publishing, verifies the published assets before the Homebrew tap is touched, and takes a `dry_run` input (default true) that publishes nothing; `scripts/verify-release.sh` is the check; `scripts/release.sh` is now documented as the local fallback with no attestation; `agent-android/build.sh` finds a Homebrew Kotlin's `libexec` without `KOTLIN_HOME`.
+
 ## 0.1.0-alpha.5 — 2026-12-10
 
 Changes since alpha.4, then the changes recorded since alpha.1 that earlier alphas shipped without a section here.

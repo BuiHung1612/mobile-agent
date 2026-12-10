@@ -27,7 +27,16 @@ Two ways on a Mac with Apple silicon, the first the shorter:
 
 **Homebrew.** `brew tap BuiHung1612/tap && brew install mobipilot` puts the three commands on `PATH`, and each release updates the formula. Register the MCP server with your client as Agent surfaces says, or as the README's Add it to your agent does, with `/opt/homebrew/bin/mobipilot-mcp` as the command.
 
-**The release's tarballs.** Each pre-release on the [releases page](https://github.com/BuiHung1612/mobile-agent/releases) holds a tarball per target, `mobipilot-<version>-<target>.tar.gz`, with `mobipilot`, `mobipilot-daemon`, `mobipilot-mcp`, `THIRD-PARTY-NOTICES.md` and the four files' `SHA256SUMS`, and beside it the tarball's own sum, `<tarball>.sha256`. This fork's releases are built by `.github/workflows/fork-release.yml`; they carry no attestation, and a release can be replaced.
+**The release's tarballs.** Each pre-release on the [releases page](https://github.com/BuiHung1612/mobile-agent/releases) holds a tarball per target, `mobipilot-<version>-<target>.tar.gz`, with `mobipilot`, `mobipilot-daemon`, `mobipilot-mcp`, `THIRD-PARTY-NOTICES.md` and the four files' `SHA256SUMS`, and beside it the tarball's own sum, `<tarball>.sha256`. This fork's releases are built by `.github/workflows/release.yml`, whose tarball is `mobipilot-aarch64-apple-darwin.tar.gz` (no version in its name, no `SHA256SUMS`). The tarball and its three binaries carry a build provenance attestation, which the workflow itself verified before publishing (`scripts/verify-release.sh`). To check one yourself, `gh` signed in:
+
+```sh
+gh release download v0.1.0-alpha.6 -R BuiHung1612/mobile-agent -p 'mobipilot-aarch64-apple-darwin.tar.gz*'
+shasum -a 256 -c mobipilot-aarch64-apple-darwin.tar.gz.sha256
+gh attestation verify mobipilot-aarch64-apple-darwin.tar.gz -R BuiHung1612/mobile-agent \
+  --signer-workflow BuiHung1612/mobile-agent/.github/workflows/release.yml --deny-self-hosted-runners
+```
+
+This proves the tarball was built by that workflow in this repository on a GitHub-hosted runner; it does not prove the source is free of defects. A release made with `scripts/release.sh` carries no attestation, and such a release can be replaced.
 
 | Target | Host | Drives |
 |---|---|---|
@@ -51,7 +60,7 @@ export PATH="$HOME/.local/bin:$PATH"       # and in the shell's profile; the CLI
 mobipilot --version                     # mobipilot 0.1.0-alpha.1 (<the commit's first 12 digits>)
 ```
 
-- This fork's pre-releases are built by `fork-release.yml` and carry no attestation: the tarball's sum is what to check.
+- This fork's pre-releases are built by `release.yml` and carry a build provenance attestation: check it with the `gh attestation verify` command above. A release from `scripts/release.sh` has none; its sum is all there is to check.
 - The binaries are signed ad hoc by the linker, not notarized. A browser marks what it downloads as quarantined, and macOS may then refuse to run them; `gh`, as above, and `curl -LO https://github.com/BuiHung1612/mobile-agent/releases/download/v$version/$name.tar.gz` mark nothing.
 - On the Mac, the Simulator and iPhone drivers need Xcode 26 or 27, selected with `xcode-select`, with an iOS Simulator runtime (Supported platforms); the Mac's binaries are built on GitHub's `xcode-27` image, with its Xcode 27, and the daemon carries the Simulator reader and the Android agent. A physical iPhone also needs the runner, built and signed for a development team from a checkout of the same version and named by an absolute path in `MOBIPILOT_IOS_RUNNER_APP` (Quick start; `agent-ios/README.md`). Android needs the SDK's `platform-tools` (Quick start).
 - Linux hosts drive Android only: the Simulator and iPhone drivers are stubs there (Supported platforms).

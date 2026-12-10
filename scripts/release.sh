@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
+# LOCAL FALLBACK. The primary release path is CI: `gh workflow run release.yml
+# -f tag=TAG -f dry_run=false`, which builds on GitHub's runners, attests the
+# tarball and the binaries and verifies them before publishing. A release made
+# by this script is built on a maintainer's machine and carries NO attestation:
+# `gh attestation verify` fails on it, and nothing but its sha256 vouches for it.
+#
 # Releases TAG from this machine, by what the machine can build:
 #   macOS arm64     builds the three binaries and publishes the release
 #                   (the jar comes from a local build, else the release);
 #   anything else   builds the Android agent jar and attaches it to the
 #                   release (a draft, until the Mac publishes it).
-# Same gates as fork-release.yml: a clean tree, a pushed commit, CI passed.
+# Same gates as release.yml: a clean tree, a pushed commit, CI passed.
 #   scripts/release.sh v0.1.0-alpha.2 [--dry-run]
 set -euo pipefail
 
@@ -20,6 +26,9 @@ sha=$(git rev-parse HEAD)
 repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 
 run() { echo "+ $*"; [ -n "$dry" ] || "$@"; }
+
+echo "note: CI (gh workflow run release.yml -f tag=$tag -f dry_run=false) is the primary release path;" >&2
+echo "      a release made here carries no build attestation." >&2
 
 [ -z "$(git status --porcelain)" ] || { echo "the working tree has uncommitted changes" >&2; exit 1; }
 git fetch -q origin main
