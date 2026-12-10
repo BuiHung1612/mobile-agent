@@ -52,6 +52,14 @@ pub fn daemon_bin() -> PathBuf {
         let dir = Path::new(SERVER)
             .parent()
             .expect("the server lives in a directory");
+        // Under cargo-nextest every test is a process, and each would run cargo build:
+        // one that rewrites the binary while another starts it makes that start fail with
+        // NotFound. CI builds the workspace first and sets MOBIPILOT_TESTS_PREBUILT.
+        if std::env::var_os("MOBIPILOT_TESTS_PREBUILT").is_some()
+            && dir.join("mobipilot-daemon").exists()
+        {
+            return dir.join("mobipilot-daemon");
+        }
         let mut cargo = Command::new(env!("CARGO"));
         cargo
             .args([
@@ -82,6 +90,13 @@ pub fn cli_bin() -> PathBuf {
         let dir = Path::new(SERVER)
             .parent()
             .expect("the server lives in a directory");
+        // Under cargo-nextest every test is a process, and each would run cargo build:
+        // one that rewrites the binary while another starts it makes that start fail with
+        // NotFound. CI builds the workspace first and sets MOBIPILOT_TESTS_PREBUILT.
+        if std::env::var_os("MOBIPILOT_TESTS_PREBUILT").is_some() && dir.join("mobipilot").exists()
+        {
+            return dir.join("mobipilot");
+        }
         let mut cargo = Command::new(env!("CARGO"));
         cargo
             .args([
