@@ -72,6 +72,11 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
                 new_simulator: *new_simulator,
                 device_type: device_type.clone(),
             }),
+            crate::args::DeviceWhat::Connect { .. } | crate::args::DeviceWhat::Pair { .. } => {
+                return Err(invalid(
+                    "device connect and pair ask the adb server on this host",
+                ));
+            }
         },
         Command::Close(close) => wire::Command::Close(wire::Close { keep: close.keep }),
         Command::Cancel => wire::Command::Cancel(wire::Cancel {}),

@@ -7,6 +7,7 @@ The changes to mobile-agent, newest first, by release and, within a release, by 
 - **logs, clipboard, location**: `mobipilot logs` (Android logcat, a Simulator's log since the attach), `clipboard` (iOS Simulator) and `location` (Android emulator, Simulator), also as MCP tools; `unsupported` where a platform has none.
 - **screenshot --diff**: compares the screen with a baseline image, fails with `screenshot_differs` past `--threshold` percent, `--ignore` areas, and writes a picture of the changes.
 - **device acquire** (roadmap D2): claims a free device, queueing first come first served with `--wait`, naming the holders when none is free; `--new-simulator` makes a Simulator for the session and deletes it when released or when the daemon exits.
+- **device connect, device pair**: pair and connect a phone's Wireless debugging address through the adb server, and on macOS explain a `No route to host` that is the missing Local Network permission of the app that started the server.
 
 ## 0.1.0-alpha.7 — 2026-12-10
 

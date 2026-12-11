@@ -41,6 +41,9 @@ fn error_hint(code: Option<&str>) -> &'static str {
         "invalid_argument" | "unknown_command" => {
             "Run help <command> and check required arguments, units and quoting."
         }
+        "adb_connect_failed" | "adb_pair_failed" => {
+            "Check the address on the phone's Wireless debugging screen: pairing and connecting use different ports."
+        }
         "permission_failed" => {
             "Check the explicit Simulator UDID, bundle identifier and supported simctl privacy service."
         }
@@ -225,6 +228,9 @@ fn human_success(action: &str, data: &Value, out: &mut String) {
                     str_of(&data["diff"], "image"),
                 );
             }
+        }
+        "device_connect" | "device_pair" => {
+            let _ = writeln!(out, "✓ {}", str_of(data, "message"));
         }
         "device_acquire" => {
             let waited = data["waitedMs"].as_f64().unwrap_or(0.0);

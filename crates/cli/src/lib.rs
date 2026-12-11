@@ -15,6 +15,7 @@ mod record;
 pub mod request;
 mod setup;
 mod trace;
+mod wireless;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -396,6 +397,15 @@ pub fn run(args: Vec<OsString>) -> i32 {
                 &privacy::run(permission, &settings),
             );
         }
+        args::Command::Device(device) => match &device.what {
+            args::DeviceWhat::Connect { address } => {
+                return finish(settings.json, "device_connect", &wireless::connect(address));
+            }
+            args::DeviceWhat::Pair { address, code } => {
+                return finish(settings.json, "device_pair", &wireless::pair(address, code));
+            }
+            _ => {}
+        },
         _ => {}
     }
     let pattern = match &cli.command {
