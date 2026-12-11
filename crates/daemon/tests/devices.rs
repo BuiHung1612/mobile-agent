@@ -90,6 +90,11 @@ fn cli_bin() -> PathBuf {
         let dir = Path::new(support::BIN)
             .parent()
             .expect("the daemon lives in a directory");
+        // Under cargo-nextest each test is a process; see crates/cli/tests/support/mod.rs.
+        if std::env::var_os("MOBIPILOT_TESTS_PREBUILT").is_some() && dir.join("mobipilot").exists()
+        {
+            return dir.join("mobipilot");
+        }
         let mut cargo = Command::new(env!("CARGO"));
         cargo
             .args(["build", "--quiet", "-p", "mobipilot", "--bin", "mobipilot"])
