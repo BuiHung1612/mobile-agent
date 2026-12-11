@@ -64,12 +64,16 @@ fn decode_png(bytes: &[u8]) -> Result<Rgb, String> {
     let pixels = match frame.color_type {
         png::ColorType::Rgb => data.to_vec(),
         png::ColorType::Rgba => data
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[1], p[2]])
             .collect(),
         png::ColorType::Grayscale => data.iter().flat_map(|&g| [g, g, g]).collect(),
         png::ColorType::GrayscaleAlpha => data
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[0], p[0]])
             .collect(),
         png::ColorType::Indexed => return Err("an indexed PNG was not expanded".into()),
