@@ -81,6 +81,14 @@ pub mod code {
     pub const OCR_UNAVAILABLE: &str = "ocr_unavailable";
     /// `ocr`: the engine failed on the screenshot.
     pub const OCR_FAILED: &str = "ocr_failed";
+    /// `logs`, `clipboard` or `location` on a target whose platform does not offer it.
+    pub const UNSUPPORTED: &str = "unsupported";
+    /// `screenshot --diff`: the screen changed more than the threshold allows, or is of another size than the baseline.
+    pub const SCREENSHOT_DIFFERS: &str = "screenshot_differs";
+    /// `device acquire`: every target of the selection is held by another session; `data.candidates` names the holders.
+    pub const NO_FREE_TARGET: &str = "no_free_target";
+    /// `device acquire --new-simulator` on a host or selection no driver can create a target for, or when creating it failed.
+    pub const LEASE_FAILED: &str = "lease_failed";
     /// The daemon failed unexpectedly.
     pub const INTERNAL: &str = "internal";
 }

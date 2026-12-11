@@ -46,6 +46,16 @@ The daemon remains shared to avoid multiplying connections and memory. Device se
 - The first `ocr` after boot or heavy load can take a minute (Vision compiles its model: 71 s once on an iPhone SE run), longer than the CLI's 30 s default; set `MOBIPILOT_DEFAULT_TIMEOUT` (ms). `ocr failed ... e5rtError` or `CRImageReaderError` means the Mac is overloaded or short of memory; wait and retry.
 - `press home` through `dtuhidd` is flaky on some iPhones (worked 2 of 3 times on an iPhone SE, iOS 18.5) and replies Done on dispatch alone; verify with a snapshot, or start the daemon with `MOBIPILOT_IOS_INPUT=runner`.
 
+## Logs, clipboard, location and visual checks
+
+- `logs [--crashes] [--app ID] [--grep TEXT] [--lines N]`: read this after an action that changed nothing, since the app may have died. Android reads logcat (`--crashes` is its crash buffer; `--app` takes a package). A Simulator gives its unified log since the attach, from a `log stream` the daemon keeps (`log show` took minutes on a loaded host); `--app` takes a process name. A physical iPhone has `unsupported`.
+- `clipboard [TEXT]` reads or sets the clipboard on an iOS Simulator only; Android has no shell command for it (API 36 answers "No shell command implementation") and a physical iPhone is `unsupported`. `location LAT,LON` sets an Android emulator's GPS through `adb emu geo fix` (not run against a real emulator yet) and a Simulator's through `simctl location`.
+- `screenshot --diff BASELINE.png [--threshold PCT] [--ignore X,Y,W,H]` takes the screenshot at the baseline's size and fails with `screenshot_differs` when more than PCT percent of the pixels (0.1 by default) differ by more than 24 levels in a channel; the message gives the box of the changes in device points, and a picture of them (red) is written beside the screenshot. Ignore a clock or an animation with `--ignore`. A baseline from another device, orientation or scale fails on size. Save one with `screenshot baseline.png`.
+
+## Many agents on one host: acquire a device
+
+`device acquire` claims the first booted device nobody holds (narrow it with `--platform` or `--device`) and prints its id; pass that id as `--device` afterwards. Without `--wait MS` it fails at once with `no_free_target`, naming each holder; with it, requests queue first come, first served. `device acquire --new-simulator [--type 'iPhone 16 Pro']` creates a Simulator named `mobipilot-lease-*`, boots it (up to 180 s) and claims it; `device release`, `close` or the daemon's exit delete it, and only a Simulator with that name is ever deleted. A daemon that crashes leaves its leased Simulators behind: `xcrun simctl delete` them. The queue and the claims are per daemon, so agents with private `MOBIPILOT_SOCKET_DIR`s do not see one another's claims. Booting Simulators is heavy: do not create several on a loaded host.
+
 ## Text and keyboards
 
 - `fill TARGET TEXT` replaces; `type [TARGET] TEXT` enters keys at the caret and replaces selected text; it appends only when the caret is at the end. Read-back warnings, `verified=false` or missing verification are not a pass. A field that formats or filters text may correctly trigger `text_mismatch`; inspect it before continuing.

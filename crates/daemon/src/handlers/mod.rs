@@ -5,6 +5,7 @@ mod act;
 mod aim;
 mod capabilities;
 mod link;
+mod tools;
 mod view;
 
 use std::sync::Arc;
@@ -55,6 +56,7 @@ pub(crate) fn handle(daemon: &Daemon, request: &Request) -> Outcome {
                     .release_claims(&request.session, &selection, args.stale);
             Ok(Success::new(json!({"released": released})))
         }
+        Command::DeviceAcquire(args) => device_acquire(daemon, request, args),
         Command::Close(args) => close(daemon, request, args.keep),
         Command::Cancel(_) => cancel(daemon, request),
         Command::SetTimeout(args) => set_timeout(daemon, &request.session, args),
@@ -68,6 +70,9 @@ pub(crate) fn handle(daemon: &Daemon, request: &Request) -> Outcome {
         Command::Wait(args) => run(daemon, request, args, view::wait),
         Command::Screenshot(args) => run(daemon, request, args, view::screenshot),
         Command::Ocr(args) => run(daemon, request, args, view::ocr),
+        Command::Logs(args) => run(daemon, request, args, tools::logs),
+        Command::Clipboard(args) => run(daemon, request, args, tools::clipboard),
+        Command::Location(args) => run(daemon, request, args, tools::location),
         Command::Click(args) => run(daemon, request, args, act::click),
         Command::Fill(args) => run(daemon, request, args, act::fill),
         Command::Type(args) => run(daemon, request, args, act::type_text),
@@ -105,6 +110,9 @@ pub(crate) fn run_on(target: &mut Attached, session: &str, request: &Request) ->
             Command::Wait(args) => view::wait(target, call, args),
             Command::Screenshot(args) => view::screenshot(target, call, args),
             Command::Ocr(args) => view::ocr(target, call, args),
+            Command::Logs(args) => tools::logs(target, call, args),
+            Command::Clipboard(args) => tools::clipboard(target, call, args),
+            Command::Location(args) => tools::location(target, call, args),
             Command::Click(args) => act::click(target, call, args),
             Command::Fill(args) => act::fill(target, call, args),
             Command::Type(args) => act::type_text(target, call, args),
@@ -1044,6 +1052,87 @@ fn shows(snapshot: &Snapshot, app: &str) -> bool {
 
 /// Closes the session's app and releases its target; with `keep`, releases
 /// the target and leaves the app running (design D9 of mcp-server).
+/// How often a request queueing in `device acquire` looks again.
+const ACQUIRE_POLL: Duration = Duration::from_millis(300);
+
+/// `device acquire`: claims a free target, queueing up to `wait`, or leases
+/// a Simulator of the session's own.
+fn device_acquire(daemon: &Daemon, request: &Request, args: &::wire::DeviceAcquire) -> Outcome {
+    let selection = selection(request)?;
+    let started = Instant::now();
+    let reply = |target: &TargetInfo, created: bool| {
+        Success::new(json!({
+            "id": target.id,
+            "platform": target.platform.id(),
+            "class": target.class.id(),
+            "name": target.name,
+            "created": created,
+            "waitedMs": millis(started.elapsed()),
+        }))
+    };
+    if args.new_simulator {
+        let label = format!(
+            "{}{}",
+            crate::driver::LEASE_PREFIX,
+            request
+                .session
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .take(12)
+                .chain(format!("-{}", started.elapsed().subsec_nanos()).chars())
+                .collect::<String>()
+        );
+        let options = crate::driver::LeaseOptions {
+            device_type: args.device_type.clone(),
+            label,
+        };
+        // The registry's lock is not held while a Simulator is made.
+        let drivers = daemon.registry().drivers();
+        for driver in drivers {
+            if let Some(platform) = selection.platform
+                && platform != Platform::Ios
+            {
+                break;
+            }
+            if let Some(target) = driver.lease(&options)? {
+                daemon
+                    .registry()
+                    .adopt_lease(driver, &target, &request.session)?;
+                return Ok(reply(&target, true));
+            }
+        }
+        return Err(Failure::new(
+            code::LEASE_FAILED,
+            "no driver of this daemon can make a target: --new-simulator needs the Simulator driver on a Mac, and no --platform android",
+        ));
+    }
+    let wait = Duration::from_millis(arg("wait", &args.wait)?.unwrap_or(0)).min(MAX_TIMEOUT);
+    let ticket = daemon.registry().enqueue(&selection);
+    let mut fresh = true;
+    loop {
+        {
+            let mut registry = daemon.registry();
+            match registry.try_acquire(&request.session, &selection, ticket, fresh) {
+                Ok(Some(target)) => {
+                    registry.dequeue(ticket);
+                    return Ok(reply(&target, false));
+                }
+                Ok(None) => {}
+                Err(failure) => {
+                    registry.dequeue(ticket);
+                    return Err(failure);
+                }
+            }
+            if started.elapsed() >= wait || daemon.stopping() {
+                registry.dequeue(ticket);
+                return Err(registry.busy(&selection));
+            }
+        }
+        fresh = false;
+        std::thread::sleep(ACQUIRE_POLL.min(wait.saturating_sub(started.elapsed())));
+    }
+}
+
 fn close(daemon: &Daemon, request: &Request, keep: bool) -> Outcome {
     // A target the daemon does not hold attached has no session with an app
     // to stop (the session's app lives in the attachment), so attaching it

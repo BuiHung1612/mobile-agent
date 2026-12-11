@@ -369,10 +369,19 @@ Examples:
 
     /// Save the latest frame as a JPEG
     #[command(after_help = "\
+--diff FILE compares the screen with a baseline, such as an earlier
+screenshot, taken at the baseline's size: it fails with screenshot_differs
+when more than --threshold percent of the pixels changed (0.1 by default),
+and writes a picture of the changes, red on the screen. --ignore X,Y,W,H
+leaves out a part in device points, such as the status bar's clock. For a
+canvas, a game or a WebView, where the tree says nothing.
+
 Examples:
   mobipilot screenshot
   mobipilot screenshot login.jpg
-  mobipilot screenshot --max-dimension 600 --quality 70")]
+  mobipilot screenshot --max-dimension 600 --quality 70
+  mobipilot screenshot baseline.png
+  mobipilot screenshot --diff baseline.png --ignore 0,0,402,54")]
     Screenshot(ScreenshotArgs),
 
     /// Read the text on the screen, with each box in device points (slow, opt-in)
@@ -394,6 +403,37 @@ Examples:
   mobipilot ocr --region 0,600,402,274
   mobipilot tap --points 201,712")]
     Ocr(OcrArgs),
+
+    /// Show the target's recent log lines (logcat, the Simulator's unified log)
+    #[command(after_help = "\
+Read this when an action seems to have done nothing: the app may have
+crashed. --crashes keeps to Android's crash buffer, or to the Simulator's
+error and fault lines. --app limits the lines to one Android package or
+Simulator process; --grep keeps lines containing a text. Newest lines
+last, 100 at most unless --lines says more. On a Simulator the lines are those since the target attached. A
+physical iPhone has no log reader here.
+
+Examples:
+  mobipilot logs --crashes
+  mobipilot logs --app com.example.app --grep timeout --lines 50")]
+    Logs(LogsArgs),
+
+    /// Read the target's clipboard, or set it to TEXT (iOS Simulator only)
+    #[command(after_help = "\
+Without TEXT the clipboard is read; with TEXT it is replaced and read back.
+Only on an iOS Simulator: Android has no shell command for the clipboard,
+and a physical iPhone is not supported.
+
+Examples:
+  mobipilot clipboard
+  mobipilot clipboard 'code 123456'")]
+    Clipboard(ClipboardArgs),
+
+    /// Set the target's GPS position (an Android emulator or a Simulator)
+    #[command(after_help = "\
+Examples:
+  mobipilot location 21.0278,105.8342")]
+    Location(LocationArgs),
 
     /// Wait for an element, for text, for some milliseconds, for the screen to settle or to change
     #[command(after_help = "\
@@ -581,6 +621,30 @@ pub enum DeviceWhat {
     Release {
         #[arg(long)]
         stale: bool,
+    },
+    /// Claim a free device for this session, queueing when none is free
+    #[command(after_help = "\
+Claims the first booted device nobody holds, narrowed by --platform or
+--device, and says which. Without --wait it fails at once with no_free_target
+and the holders; with it, requests queue first come, first served for up to
+that many ms. --new-simulator makes a Simulator of its own instead (--type
+names its device type, such as 'iPhone 16 Pro'; an existing iPhone's type
+without it), booted and claimed, and deleted when the session releases it
+(device release, close) or the daemon exits.
+
+Examples:
+  mobipilot --platform android device acquire --wait 60000
+  mobipilot device acquire --new-simulator")]
+    Acquire {
+        /// Queue up to MS milliseconds for a free device
+        #[arg(long, value_name = "MS")]
+        wait: Option<u64>,
+        /// Create a Simulator for this session
+        #[arg(long)]
+        new_simulator: bool,
+        /// With --new-simulator: the device type, such as 'iPhone 16 Pro'
+        #[arg(long = "type", value_name = "NAME", requires = "new_simulator")]
+        device_type: Option<String>,
     },
 }
 
@@ -812,6 +876,20 @@ pub struct ScreenshotArgs {
     /// Longest edge in pixels [default: 1000]
     #[arg(long, value_name = "PX")]
     pub max_dimension: Option<u32>,
+    /// Compare with this baseline image and fail when the screen differs
+    #[arg(long, value_name = "FILE")]
+    pub diff: Option<PathBuf>,
+    /// With --diff: the share of changed pixels, in percent, that passes [default: 0.1]
+    #[arg(long, value_name = "PERCENT", requires = "diff")]
+    pub threshold: Option<f64>,
+    /// With --diff: leave out X,Y,W,H of the screen in device points; repeatable
+    #[arg(
+        long,
+        value_name = "X,Y,W,H",
+        requires = "diff",
+        allow_hyphen_values = true
+    )]
+    pub ignore: Vec<String>,
 }
 
 #[derive(Args, Debug)]
@@ -822,6 +900,36 @@ pub struct OcrArgs {
     /// Read only X,Y,W,H of the screen, in device points
     #[arg(long, value_name = "X,Y,W,H", allow_hyphen_values = true)]
     pub region: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct LogsArgs {
+    /// Only this Android package or Simulator process
+    #[arg(long, value_name = "APP")]
+    pub app: Option<String>,
+    /// Only lines containing TEXT, case ignored
+    #[arg(long, value_name = "TEXT")]
+    pub grep: Option<String>,
+    /// The newest N lines [default: 100]
+    #[arg(long, value_name = "N")]
+    pub lines: Option<u64>,
+    /// Only crashes
+    #[arg(long)]
+    pub crashes: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct ClipboardArgs {
+    /// The text to set; without it the clipboard is read
+    #[arg(value_name = "TEXT", allow_hyphen_values = true)]
+    pub text: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct LocationArgs {
+    /// LAT,LON in decimal degrees
+    #[arg(value_name = "LAT,LON", allow_hyphen_values = true)]
+    pub position: String,
 }
 
 #[derive(Args, Debug)]

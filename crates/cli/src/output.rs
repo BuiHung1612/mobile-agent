@@ -215,8 +215,57 @@ fn human_success(action: &str, data: &Value, out: &mut String) {
                     let _ = writeln!(out, "✓ Screenshot saved to {path}");
                 }
             }
+            if data["diff"].is_object() {
+                let _ = writeln!(
+                    out,
+                    "✓ matches {}: {:.3}% of {} pixels changed (changes drawn in {})",
+                    str_of(&data["diff"], "baseline"),
+                    data["diff"]["changedPercent"].as_f64().unwrap_or(0.0),
+                    data["diff"]["comparedPixels"].as_u64().unwrap_or(0),
+                    str_of(&data["diff"], "image"),
+                );
+            }
+        }
+        "device_acquire" => {
+            let waited = data["waitedMs"].as_f64().unwrap_or(0.0);
+            let _ = writeln!(
+                out,
+                "✓ {} {} {} ({}){}",
+                if data["created"].as_bool().unwrap_or(false) {
+                    "Created and claimed"
+                } else {
+                    "Claimed"
+                },
+                str_of(data, "platform"),
+                str_of(data, "id"),
+                str_of(data, "name"),
+                if waited >= 1.0 {
+                    format!(", after queueing {waited:.0} ms")
+                } else {
+                    String::new()
+                },
+            );
         }
         "ocr" => ocr(data, out),
+        "logs" => {
+            for line in data["lines"].as_array().map_or(&[][..], Vec::as_slice) {
+                let _ = writeln!(out, "{}", line.as_str().unwrap_or_default());
+            }
+            if data["truncated"].as_bool().unwrap_or(false) {
+                let _ = writeln!(out, "(older lines left out; --lines asks for more)");
+            }
+        }
+        "clipboard" => {
+            let _ = writeln!(out, "{}", str_of(data, "text"));
+        }
+        "location" => {
+            let _ = writeln!(
+                out,
+                "✓ location {},{}",
+                data["latitude"].as_f64().unwrap_or(0.0),
+                data["longitude"].as_f64().unwrap_or(0.0)
+            );
+        }
         "wait" if str_of(data, "waited") == "settle" => settle(data, out),
         "wait" if str_of(data, "waited") == "change" => change(data, out),
         "wait" if data["element"].is_object() => found(data, out),
@@ -1233,6 +1282,21 @@ mod tests {
             human("screenshot", &shot).0,
             "✓ Screenshot saved to /tmp/shot.jpg (460x1000 of a 402x874-point screen; clicks use points, pixel-to-point scale x=0.8739, y=0.8740)\n"
         );
+    }
+
+    /// A screenshot compared with a baseline says how much changed.
+    #[test]
+    fn a_screenshot_with_a_diff_says_how_much_changed() {
+        let shot = ok(json!({
+            "path": "/tmp/s.jpg", "format": "jpeg", "width": 460, "height": 1000,
+            "quality": 80, "seq": 7, "ageMs": 3.5, "source": "frame",
+            "points": {"width": 402.0, "height": 874.0},
+            "diff": {"baseline": "b.png", "changedPercent": 0.0123, "changedPixels": 56,
+                     "comparedPixels": 460000, "bounds": null, "image": "/tmp/s.diff.png"},
+        }));
+        assert!(human("screenshot", &shot).0.ends_with(
+            "✓ matches b.png: 0.012% of 460000 pixels changed (changes drawn in /tmp/s.diff.png)\n"
+        ));
     }
 
     /// Design D2 of pass-4-fixes: an open whose first launch the target

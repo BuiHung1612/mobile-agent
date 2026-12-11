@@ -155,7 +155,7 @@ pub struct Tool {
 pub const IF_CHANGED: &str = "ifChanged";
 
 /// The tools, sorted by name, the order `tools/list` gives them in.
-pub const TOOLS: [Tool; 22] = [
+pub const TOOLS: [Tool; 26] = [
     Tool {
         name: "batch",
         action: "batch",
@@ -184,12 +184,30 @@ pub const TOOLS: [Tool; 22] = [
         changes: &[Change::After],
     },
     Tool {
+        name: "clipboard",
+        action: "clipboard",
+        description: "Read the target's clipboard, or set it with `text` and read it back. iOS Simulators only: Android has no shell command for it and a physical iPhone is not supported.",
+        effect: Effect::Acts,
+        parameters: schema::<wire::Clipboard>,
+        reply: Some(reply_schema::<wire::reply::Clipboard>),
+        changes: &[],
+    },
+    Tool {
         name: "close",
         action: "close",
         description: "Stop the app this session opened and release its target; with `keep`, release the target and leave the app running.",
         effect: Effect::Stops,
         parameters: schema::<wire::Close>,
         reply: Some(reply_schema::<wire::reply::Close>),
+        changes: &[],
+    },
+    Tool {
+        name: "device_acquire",
+        action: "device_acquire",
+        description: "Claim a free target for this session and say which: the first booted one nobody holds, narrowed by `platform` or `device`. With `wait` (ms) the request queues first come, first served until one frees up; without it, `no_free_target` names the holders. `newSimulator: true` creates a Simulator of this session's own (`deviceType`, such as `iPhone 16 Pro`), deleted when the session releases it. Call it first when several agents share a host.",
+        effect: Effect::Acts,
+        parameters: schema::<wire::DeviceAcquire>,
+        reply: Some(reply_schema::<wire::reply::DeviceAcquire>),
         changes: &[],
     },
     Tool {
@@ -263,6 +281,24 @@ pub const TOOLS: [Tool; 22] = [
         parameters: schema::<wire::Link>,
         reply: Some(reply_schema::<wire::reply::Link>),
         changes: &[Change::Force, Change::After],
+    },
+    Tool {
+        name: "location",
+        action: "location",
+        description: "Set the target's GPS position, `position` as `LAT,LON` in decimal degrees. Android emulators and Simulators only.",
+        effect: Effect::Acts,
+        parameters: schema::<wire::Location>,
+        reply: Some(reply_schema::<wire::reply::Location>),
+        changes: &[],
+    },
+    Tool {
+        name: "logs",
+        action: "logs",
+        description: "The target's recent log lines, newest last (Android logcat; a Simulator's unified log since the target attached). Read it when an action changed nothing: `crashes: true` shows whether the app died. `app` limits it to an Android package or Simulator process, `grep` to lines containing a text, `lines` (default 100) caps the count.",
+        effect: Effect::Reads,
+        parameters: schema::<wire::Logs>,
+        reply: Some(reply_schema::<wire::reply::Logs>),
+        changes: &[],
     },
     Tool {
         name: "ocr",

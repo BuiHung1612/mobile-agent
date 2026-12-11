@@ -15,11 +15,13 @@ use serde_json::{Value, json};
 use support::{APP, Client, ERAS, Raw, TestEnv, ends_with_ref, is_error, ok, ref_of, text};
 
 /// The tools, sorted by name.
-const TOOLS: [&str; 22] = [
+const TOOLS: [&str; 26] = [
     "batch",
     "capabilities",
     "click",
+    "clipboard",
     "close",
+    "device_acquire",
     "device_release",
     "devices",
     "diff_snapshot",
@@ -28,6 +30,8 @@ const TOOLS: [&str; 22] = [
     "get",
     "help",
     "link",
+    "location",
+    "logs",
     "ocr",
     "open",
     "press",
@@ -41,13 +45,14 @@ const TOOLS: [&str; 22] = [
 ];
 
 /// The tools that change nothing on the device (design D4).
-const READ_ONLY: [&str; 11] = [
+const READ_ONLY: [&str; 12] = [
     "capabilities",
     "devices",
     "diff_snapshot",
     "doctor",
     "get",
     "help",
+    "logs",
     "ocr",
     "screenshot",
     "snapshot",
@@ -66,6 +71,7 @@ fn actions() -> Vec<(&'static str, Arc<JsonObject>)> {
         ("click", schema::<wire::Click>()),
         ("close", schema::<wire::Close>()),
         ("device_release", schema::<wire::DeviceRelease>()),
+        ("device_acquire", schema::<wire::DeviceAcquire>()),
         ("devices", schema::<wire::Devices>()),
         ("diff_snapshot", schema::<wire::DiffSnapshot>()),
         ("doctor", schema::<wire::Doctor>()),
@@ -75,6 +81,9 @@ fn actions() -> Vec<(&'static str, Arc<JsonObject>)> {
         ("press", schema::<wire::Press>()),
         ("screenshot", schema::<wire::Screenshot>()),
         ("ocr", schema::<wire::Ocr>()),
+        ("logs", schema::<wire::Logs>()),
+        ("clipboard", schema::<wire::Clipboard>()),
+        ("location", schema::<wire::Location>()),
         ("scroll", schema::<wire::Scroll>()),
         ("snapshot", schema::<wire::Snapshot>()),
         ("status", schema::<wire::Status>()),

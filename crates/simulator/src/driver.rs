@@ -123,6 +123,13 @@ pub trait Tree {
     fn snapshot(&self, target: &str, options: &TreeOptions) -> Result<ForegroundTree>;
 }
 
+/// The device's general pasteboard.
+pub trait Clipboard {
+    /// Puts `text` on the pasteboard as plain text, which every user
+    /// application may then paste.
+    fn set_clipboard(&self, target: &str, text: &str) -> Result<()>;
+}
+
 /// A web page's content, which the accessibility tree does not carry.
 pub trait Web {
     /// The text of the web page in front, Safari's or an inspectable web

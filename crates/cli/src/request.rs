@@ -59,10 +59,20 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             })
         }
         Command::Devices => wire::Command::Devices(wire::Devices {}),
-        Command::Device(device) => {
-            let crate::args::DeviceWhat::Release { stale } = device.what;
-            wire::Command::DeviceRelease(wire::DeviceRelease { stale })
-        }
+        Command::Device(device) => match &device.what {
+            crate::args::DeviceWhat::Release { stale } => {
+                wire::Command::DeviceRelease(wire::DeviceRelease { stale: *stale })
+            }
+            crate::args::DeviceWhat::Acquire {
+                wait,
+                new_simulator,
+                device_type,
+            } => wire::Command::DeviceAcquire(wire::DeviceAcquire {
+                wait: (*wait).into(),
+                new_simulator: *new_simulator,
+                device_type: device_type.clone(),
+            }),
+        },
         Command::Close(close) => wire::Command::Close(wire::Close { keep: close.keep }),
         Command::Cancel => wire::Command::Cancel(wire::Cancel {}),
         Command::Status => wire::Command::Status(wire::Status {}),
@@ -248,11 +258,29 @@ pub fn build(command: &Command, cwd: &Path) -> Result<wire::Command, Failure> {
             if let Some(px) = shot.max_dimension {
                 args.max_dimension = u64::from(px).into();
             }
+            args.diff = shot
+                .diff
+                .as_ref()
+                .map(|path| cwd.join(path).to_string_lossy().into_owned());
+            args.threshold = shot.threshold.into();
+            args.ignore = shot.ignore.clone().into();
             wire::Command::Screenshot(args)
         }
         Command::Ocr(ocr) => wire::Command::Ocr(wire::Ocr {
             level: ocr.level.clone(),
             region: ocr.region.clone(),
+        }),
+        Command::Logs(logs) => wire::Command::Logs(wire::Logs {
+            app: logs.app.clone(),
+            grep: logs.grep.clone(),
+            lines: logs.lines.into(),
+            crashes: logs.crashes,
+        }),
+        Command::Clipboard(clipboard) => wire::Command::Clipboard(wire::Clipboard {
+            text: clipboard.text.clone(),
+        }),
+        Command::Location(location) => wire::Command::Location(wire::Location {
+            position: location.position.clone(),
         }),
         Command::Wait(wait) => {
             let mut args = wire::Wait {

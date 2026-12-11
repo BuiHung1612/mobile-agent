@@ -50,7 +50,7 @@ struct Args {
     #[arg(long, value_name = "SECONDS", default_value_t = 55, value_parser = clap::value_parser!(u64).range(3..))]
     call_timeout: u64,
 
-    /// The tools served: read-only (devices, status, capabilities, doctor, snapshot, diff_snapshot, get, wait, screenshot, ocr and help) or all
+    /// The tools served: read-only (devices, status, capabilities, doctor, snapshot, diff_snapshot, get, wait, screenshot, ocr, logs and help) or all
     #[arg(long, value_name = "PROFILE", value_enum, default_value = "all")]
     tools: Profile,
 

@@ -1544,6 +1544,10 @@ source and reports the agent's paths, as a real emulator does.
 | `unknown_action` | the daemon has no such action |
 | `no_target` | no target (of the platform) is connected |
 | `platform_not_built` | `--platform` names a platform whose driver this daemon was built without (see Features) and no target answers; the message names the cargo feature |
+| `unsupported` | `logs`, `clipboard` or `location` on a target whose platform does not offer it |
+| `screenshot_differs` | `screenshot --diff`: more pixels changed than the threshold allows, or the baseline is of another size |
+| `no_free_target` | `device acquire`: every target of the selection is held; `data.candidates` names the holders |
+| `lease_failed` | `device acquire --new-simulator`: no driver can create a target, or creating or booting it failed |
 | `ocr_unavailable` | `ocr` on a daemon whose host is not a Mac (Apple's Vision framework is the only engine) |
 | `ocr_failed` | `ocr`: Vision refused the screenshot; the message says why |
 | `ambiguous_target` | several targets and no choice; `data.candidates` |

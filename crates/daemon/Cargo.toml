@@ -32,7 +32,9 @@ mobipilot-mirror = { version = "0.1.0-alpha.1", path = "../mirror" }
 mobipilot-protocol = { version = "0.1.0-alpha.1", path = "../protocol" }
 mobipilot-simulator = { version = "0.1.0-alpha.1", path = "../simulator", optional = true }
 mobipilot-wire = { version = "0.1.0-alpha.1", path = "../wire" }
+png = "0.18.1"
 serde_json = "1.0.157"
+zune-jpeg = "0.5.15"
 
 # Vision, for `ocr`, reached through the Objective-C runtime as the Simulator driver reaches CoreSimulator.
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -72,6 +74,7 @@ required-features = ["ios"]
 
 [dev-dependencies]
 criterion = { version = "0.8.2", default-features = false }
+jpeg-encoder = "0.7.1"
 
 # The microbenchmarks of the JSON wire and a snapshot through the socket of a daemon on a fake target (benches/daemon.rs), run by mobipilot-bench micro; criterion's own harness is off.
 [[bench]]

@@ -35,9 +35,9 @@ use protocol::message::{ImageFormat, ScreenshotParams};
 use serde_json::{Map, Value, json};
 
 use crate::driver::{
-    AppControl, AttachOptions, Attachment, Capture, CaptureRequest, Driver, DriverError,
-    EmulatorController, Image, Launch, Launched, Platform, Report, Screen, Size, TargetClass,
-    TargetInfo, TargetReport, report_controller,
+    AppControl, AttachOptions, Attachment, Capture, CaptureRequest, DeviceTools, Driver,
+    DriverError, EmulatorController, Image, Launch, Launched, LogLines, LogQuery, Platform, Report,
+    Screen, Size, TargetClass, TargetInfo, TargetReport, report_controller,
 };
 use crate::wire::code::{APP_NOT_FOUND, IO_ERROR, NO_HANDLER};
 
@@ -236,6 +236,7 @@ impl Driver for AndroidDevices {
         // Created before anything else can fail, so the agent is stopped
         // on a failure below as on a detach.
         let stop = StopAgent(session.clone());
+        let device_for_tools = device.clone();
         let mut display = AndroidScreen {
             device: device.clone(),
             scale: session.scale(),
@@ -263,6 +264,11 @@ impl Driver for AndroidDevices {
             input_notes: None,
             input_session: None,
             web: None,
+            tools: Some(Box::new(Tools {
+                device: device_for_tools,
+                serial: target.id.clone(),
+                emulator,
+            })),
         })
     }
 }
@@ -395,6 +401,99 @@ pub(crate) fn launch_on(
             format!("am start could not open {app}: {failure}"),
         )),
         None => Ok(()),
+    }
+}
+
+/// Logs from logcat, and the GPS position of an emulator.
+struct Tools {
+    device: Device,
+    serial: String,
+    emulator: bool,
+}
+
+/// How many logcat lines to read before the query's filters apply.
+const LOGCAT_LINES: u32 = 5000;
+
+/// The shell command that prints logcat's lines for `query`. `app` must be a
+/// package name (checked by the caller), so it is safe in the command.
+fn logcat_command(query: &LogQuery) -> String {
+    let buffer = if query.crashes { " -b crash" } else { "" };
+    let read = format!("logcat -d -v threadtime{buffer} -t {LOGCAT_LINES}");
+    match &query.app {
+        // The package's pid when it runs, else the lines that name it.
+        Some(app) => format!(
+            "p=$(pidof -s {app}); if [ -n \"$p\" ]; then {read} --pid=$p; else {read} | grep -F {app}; fi"
+        ),
+        None => read,
+    }
+}
+
+fn is_package(app: &str) -> bool {
+    !app.is_empty()
+        && app
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+/// The `adb` to ask for an emulator's console command: the SDK's, else the
+/// one on the path. The adb protocol this driver speaks has no console.
+fn adb_binary() -> std::path::PathBuf {
+    for var in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
+        if let Some(root) = std::env::var_os(var) {
+            let adb = std::path::Path::new(&root).join("platform-tools/adb");
+            if adb.is_file() {
+                return adb;
+            }
+        }
+    }
+    "adb".into()
+}
+
+impl DeviceTools for Tools {
+    fn logs(&mut self, query: &LogQuery) -> Result<LogLines, DriverError> {
+        if let Some(app) = &query.app
+            && !is_package(app)
+        {
+            return Err(DriverError::new(
+                crate::wire::code::INVALID_ARGUMENT,
+                format!("--app takes an Android package such as com.example.app, not {app:?}"),
+            ));
+        }
+        let out = self
+            .device
+            .shell(&logcat_command(query))
+            .map_err(adb_error)?;
+        // grep exits 1, with no stderr, when no line names the package.
+        if !out.success() && !out.stderr.is_empty() {
+            return Err(DriverError::new(
+                ADB_FAILED,
+                format!("logcat failed: {}", out.stderr_text().trim()),
+            ));
+        }
+        Ok(query.finish(out.stdout_text().lines().map(str::to_owned), "logcat"))
+    }
+
+    fn location(&mut self, latitude: f64, longitude: f64) -> Result<(), DriverError> {
+        if !self.emulator {
+            return Err(DriverError::new(
+                crate::wire::code::UNSUPPORTED,
+                "location sets an emulator's GPS; a physical Android device takes no mock location from adb",
+            ));
+        }
+        // `geo fix` takes longitude first.
+        let out = std::process::Command::new(adb_binary())
+            .args(["-s", &self.serial, "emu", "geo", "fix"])
+            .args([longitude.to_string(), latitude.to_string()])
+            .output()
+            .map_err(|e| DriverError::new(ADB_FAILED, format!("cannot run adb emu: {e}")))?;
+        let said = String::from_utf8_lossy(&out.stdout);
+        if !out.status.success() || said.contains("KO") {
+            return Err(DriverError::new(
+                ADB_FAILED,
+                format!("adb emu geo fix failed: {}", said.trim()),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -765,6 +864,23 @@ pub(crate) fn deploy_error(error: DeployError) -> DriverError {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn logcat_reads_the_crash_buffer_and_a_package_by_pid_and_refuses_shell_text() {
+        let query = |app: Option<&str>, crashes| LogQuery {
+            app: app.map(str::to_owned),
+            crashes,
+            lines: 10,
+            ..LogQuery::default()
+        };
+        assert_eq!(
+            logcat_command(&query(None, true)),
+            "logcat -d -v threadtime -b crash -t 5000"
+        );
+        let by_app = logcat_command(&query(Some("com.example.app"), false));
+        assert!(by_app.contains("pidof -s com.example.app") && by_app.contains("--pid=$p"));
+        assert!(is_package("com.example.app_2") && !is_package("a; rm -rf /") && !is_package(""));
+    }
+
     use super::*;
     use android::agent::Conflict;
     use android::session::{Path, Paths};

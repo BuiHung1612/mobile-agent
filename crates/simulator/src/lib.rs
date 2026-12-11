@@ -35,7 +35,7 @@ mod unsupported;
 
 pub use cadence::Cadence;
 pub use compat::{CallSite, Compatibility, Row, Status, table};
-pub use driver::{Frames, Input, Lifecycle, Tree, Web};
+pub use driver::{Clipboard, Frames, Input, Lifecycle, Tree, Web};
 pub use error::{Error, Failure, Result, TreeFailure};
 pub use frames::FrameStream;
 pub use model::{

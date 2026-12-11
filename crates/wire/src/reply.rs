@@ -123,6 +123,22 @@ pub struct DeviceRelease {
     pub released: Vec<String>,
 }
 
+/// `device_acquire`: the target now claimed for the session.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DeviceAcquire {
+    pub id: String,
+    pub platform: String,
+    pub class: String,
+    pub name: String,
+    /// The target is a Simulator made for this session, deleted when it is
+    /// released.
+    pub created: bool,
+    /// How long the request queued, in milliseconds.
+    pub waited_ms: f64,
+}
+
 /// A target, as `devices` lists it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
@@ -699,6 +715,27 @@ pub struct Screenshot {
     /// With `inline`, the image's type: `image/jpeg` or `image/png`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mime_type: Option<String>,
+    /// With `diff`: how the screen compares with the baseline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diff: Option<ScreenshotDiff>,
+}
+
+/// `screenshot` with `diff`: the screen against a baseline image.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScreenshotDiff {
+    pub baseline: String,
+    /// The share of compared pixels that changed, in percent.
+    pub changed_percent: f64,
+    pub changed_pixels: u64,
+    /// The pixels compared: all but those in ignored areas.
+    pub compared_pixels: u64,
+    /// The smallest box holding every change, `[x, y, width, height]` in
+    /// device points; null when nothing changed.
+    pub bounds: Option<[f64; 4]>,
+    /// A PNG of the screen with the changes in red and ignored areas in blue.
+    pub image: String,
 }
 
 /// A size in points.
@@ -741,6 +778,38 @@ pub struct OcrItem {
     pub height: f64,
     /// The box's center, `[x, y]`, which `tap --points` takes.
     pub center: [f64; 2],
+}
+
+/// `logs`: recent log lines of the target, newest last.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Logs {
+    pub lines: Vec<String>,
+    /// Whether older lines matched and were left out for the line limit.
+    pub truncated: bool,
+    /// Where the lines came from, such as `logcat` or `log show`.
+    pub source: String,
+}
+
+/// `clipboard`: what the clipboard holds, or was set to.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Clipboard {
+    /// `get` or `set`.
+    pub action: String,
+    /// The clipboard's text after the command.
+    pub text: String,
+}
+
+/// `location`: the position the target now reports.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Location {
+    pub latitude: f64,
+    pub longitude: f64,
 }
 
 /// `click`: where the tap went and what it set off, from its dispatch.
@@ -1020,4 +1089,7 @@ pub struct Candidate {
     pub platform: String,
     pub class: String,
     pub name: String,
+    /// `no_free_target`: the session holding it; null when nobody does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holder: Option<String>,
 }

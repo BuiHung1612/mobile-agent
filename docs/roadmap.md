@@ -26,13 +26,13 @@ Ideas taken from a survey of similar projects (agent-device, mobile-mcp, Maestro
 ## D. Many agents on one host
 
 - [x] D1 Default session scoped to the git worktree and device (explicit sessions override it), `device release --stale` for missing session records or five minutes idle, and strict foreground `open --wait` bounded by `--timeout`. Dead clients are reclaimed by idle time, not process-exit detection: a CLI session survives its individual processes. CLI, MCP and fake-driver tests. (agent-device)
-- [ ] D2 Shared work queue over per-device sessions, dynamic ports, in-use detection, self-cleaning Simulator creation. (maestro-runner)
+- [x] D2 (partial) `device acquire`: a claim of the first free booted device, a FIFO queue with `--wait`, holders named in `no_free_target`, and `--new-simulator`, a Simulator made for the session and deleted on release or daemon exit. Ports need nothing: adb forwards take `tcp:0`, and the iPhone runner's port is on the device. Not done: in-use detection across daemons (claims are per daemon), reclaiming leased Simulators a crashed daemon left. Verified on a real Simulator (booting took 6 minutes on a host at load 500). (maestro-runner)
 - [x] D3 Simulator attach sets and reads back Reduce Motion on and password AutoFill off, writes only changed values, and reports applied/skipped/failed attempts in `doctor` and the attached result in `status`; `MOBIPILOT_SIMULATOR_PREFS=0` skips it. Fake defaults tests cover idempotence, skip and failure. Live Simulator behavior, including running apps' cached preferences, has not been verified. (maestro-runner)
 
 ## E. Later, low priority
 
 - [ ] E1 Session `note` command; per-app guidance cards; HTML/JSON report from `--trace`; RRR/ROR step-efficiency metrics.
-- [ ] E2 Clipboard, GPS and crash-log tools (mobile-mcp).
+- [x] E2 (partial) `logs`, `clipboard`, `location`. Clipboard is iOS Simulator only; GPS on an Android emulator is untested; no physical iPhone support. (mobile-mcp)
 - [ ] E3 `skills get` so an agent loads instructions matching the installed version.
 
 ## Avoid

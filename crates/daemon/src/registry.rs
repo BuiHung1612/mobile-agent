@@ -2,7 +2,7 @@
 //! command has used, which session holds which target, and each session's
 //! settings.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -99,6 +99,12 @@ pub(crate) struct Registry {
     workers: HashMap<String, Worker>,
     /// Target id to the session holding it.
     claims: HashMap<String, String>,
+    /// Requests queueing in `device acquire`, first come first.
+    waiters: VecDeque<(u64, Selection)>,
+    next_ticket: u64,
+    /// Targets made for a session, with the driver that deletes each once
+    /// nobody holds it.
+    leases: HashMap<String, Arc<dyn Driver>>,
     sessions: BTreeMap<String, SessionSettings>,
     /// Set once the workers were stopped, as the daemon exits.
     stopped: bool,
@@ -113,6 +119,9 @@ impl Registry {
             failures: Vec::new(),
             workers: HashMap::new(),
             claims: HashMap::new(),
+            waiters: VecDeque::new(),
+            next_ticket: 0,
+            leases: HashMap::new(),
             sessions: BTreeMap::new(),
             stopped: false,
         }
@@ -335,6 +344,7 @@ impl Registry {
         {
             self.claims.remove(target);
         }
+        self.dispose_unclaimed_leases();
     }
 
     pub fn touch(&mut self, session: &str) {
@@ -378,7 +388,151 @@ impl Registry {
             }
         });
         released.sort();
+        self.dispose_unclaimed_leases();
         released
+    }
+
+    /// Whether a target can take work: booted, or ready as its platform
+    /// calls it.
+    fn usable(target: &TargetInfo) -> bool {
+        matches!(target.state.as_str(), "booted" | "device" | "ready")
+    }
+
+    /// Joins the queue of `device acquire`; the ticket is this request's
+    /// place in it.
+    pub fn enqueue(&mut self, selection: &Selection) -> u64 {
+        self.next_ticket += 1;
+        self.waiters
+            .push_back((self.next_ticket, selection.clone()));
+        self.next_ticket
+    }
+
+    pub fn dequeue(&mut self, ticket: u64) {
+        self.waiters.retain(|(t, _)| *t != ticket);
+    }
+
+    /// Claims a free target for `session`: the one it holds already, else
+    /// the first usable target of the selection that nobody holds and no
+    /// earlier request in the queue could take. `None` when there is none;
+    /// the request may wait. `fresh` asks the drivers for the listing.
+    pub fn try_acquire(
+        &mut self,
+        session: &str,
+        selection: &Selection,
+        ticket: u64,
+        fresh: bool,
+    ) -> Result<Option<TargetInfo>, Failure> {
+        let targets = self.targets(fresh);
+        let fits = |sel: &Selection, t: &TargetInfo| {
+            sel.admits(t) && !sel.named(&[t]).is_empty() && Self::usable(t)
+        };
+        let admitted: Vec<&TargetInfo> = targets.iter().filter(|t| fits(selection, t)).collect();
+        if admitted.is_empty() {
+            return Err(Failure::new(
+                code::NO_TARGET,
+                format!(
+                    "no usable {} is connected; start an emulator or boot a Simulator, or run devices",
+                    selection.describe()
+                ),
+            ));
+        }
+        if let Some(held) = admitted
+            .iter()
+            .find(|t| self.claims.get(&t.id).is_some_and(|h| h == session))
+        {
+            let held = (**held).clone();
+            self.claim(&held, session, false)?;
+            return Ok(Some(held));
+        }
+        let ahead: Vec<&Selection> = self
+            .waiters
+            .iter()
+            .take_while(|(t, _)| *t != ticket)
+            .map(|(_, sel)| sel)
+            .collect();
+        let free = admitted
+            .into_iter()
+            .find(|t| !self.claims.contains_key(&t.id) && !ahead.iter().any(|sel| fits(sel, t)));
+        let Some(free) = free.cloned() else {
+            return Ok(None);
+        };
+        self.claim(&free, session, false)?;
+        Ok(Some(free))
+    }
+
+    /// The `no_free_target` failure for `selection`: who holds each usable
+    /// target of it.
+    pub fn busy(&self, selection: &Selection) -> Failure {
+        let held: Vec<serde_json::Value> = self
+            .known
+            .iter()
+            .filter(|t| selection.admits(t) && Self::usable(t))
+            .map(|t| json!({"id": t.id, "platform": t.platform.id(), "class": t.class.id(), "name": t.name, "holder": self.claims.get(&t.id)}))
+            .collect();
+        let lines: String = held
+            .iter()
+            .map(|h| {
+                format!(
+                    "\n  {}  held by {}",
+                    h["id"].as_str().unwrap_or(""),
+                    h["holder"].as_str().unwrap_or("nobody")
+                )
+            })
+            .collect();
+        Failure::new(
+            code::NO_FREE_TARGET,
+            format!(
+                "every {} is held by another session; wait with --wait MS, release one, or make a Simulator with --new-simulator:{lines}",
+                selection.describe()
+            ),
+        )
+        .with_data(json!({"candidates": held}))
+    }
+
+    /// The drivers, to lease a target without the registry's lock held:
+    /// creating a Simulator takes tens of seconds.
+    pub fn drivers(&self) -> Vec<Arc<dyn Driver>> {
+        self.drivers.clone()
+    }
+
+    /// Records a target `driver` leased, claimed for `session`.
+    pub fn adopt_lease(
+        &mut self,
+        driver: Arc<dyn Driver>,
+        target: &TargetInfo,
+        session: &str,
+    ) -> Result<(), Failure> {
+        self.known.push(target.clone());
+        self.leases.insert(target.id.clone(), driver);
+        self.claim(target, session, false)
+    }
+
+    /// Deletes the leased targets nobody holds: stops each one's worker,
+    /// then a thread of its own waits for it and asks the driver, which can
+    /// take seconds.
+    fn dispose_unclaimed_leases(&mut self) {
+        let gone: Vec<String> = self
+            .leases
+            .keys()
+            .filter(|id| !self.claims.contains_key(*id))
+            .cloned()
+            .collect();
+        for id in gone {
+            let Some(driver) = self.leases.remove(&id) else {
+                continue;
+            };
+            self.known.retain(|t| t.id != id);
+            let worker = self.workers.remove(&id);
+            if let Some(worker) = &worker {
+                worker.signal_stop();
+            }
+            std::thread::spawn(move || {
+                if let Some(worker) = worker {
+                    worker.join(Instant::now() + STOP_WAIT);
+                }
+                let _ = driver.dispose(&id);
+            });
+        }
     }
 
     /// The session holding `target`.
@@ -475,6 +629,10 @@ impl Registry {
             .filter_map(|(target, worker)| (!worker.join(deadline)).then_some(target))
             .collect();
         unstopped.sort();
+        // Nothing holds a leased target once the daemon is gone.
+        for (id, driver) in self.leases.drain() {
+            let _ = driver.dispose(&id);
+        }
         unstopped
     }
 }
@@ -486,6 +644,111 @@ mod tests {
     use crate::fake::FakeDriver;
     use crate::wire::Success;
     use crate::worker::Label;
+
+    fn fakes(spec: &str) -> Registry {
+        Registry::new(vec![
+            Arc::new(FakeDriver::parse(spec).unwrap()) as Arc<dyn Driver>
+        ])
+    }
+
+    #[test]
+    fn acquire_gives_a_free_target_the_same_one_again_and_names_the_holders_when_none_is_free() {
+        let mut registry = fakes("android:A1,android:A2");
+        let any = Selection::default();
+        let (t1, t2, t3) = (
+            registry.enqueue(&any),
+            registry.enqueue(&any),
+            registry.enqueue(&any),
+        );
+        let a = registry
+            .try_acquire("alice", &any, t1, true)
+            .unwrap()
+            .unwrap();
+        registry.dequeue(t1);
+        let b = registry
+            .try_acquire("bob", &any, t2, false)
+            .unwrap()
+            .unwrap();
+        registry.dequeue(t2);
+        assert_ne!(a.id, b.id);
+        // Alice asking again gets what she holds.
+        let again = registry
+            .try_acquire("alice", &any, t1, false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(again.id, a.id);
+        // Carol finds both held; the failure names the holders.
+        assert!(
+            registry
+                .try_acquire("carol", &any, t3, false)
+                .unwrap()
+                .is_none()
+        );
+        let busy = registry.busy(&any);
+        assert_eq!(busy.code, code::NO_FREE_TARGET);
+        assert!(busy.message.contains("held by alice") && busy.message.contains("held by bob"));
+    }
+
+    #[test]
+    fn a_later_request_leaves_a_freed_target_to_an_earlier_one_that_fits_it() {
+        let mut registry = fakes("android:A1");
+        let any = Selection::default();
+        let first = registry.enqueue(&any);
+        registry
+            .try_acquire("alice", &any, first, true)
+            .unwrap()
+            .unwrap();
+        registry.dequeue(first);
+        let (bob, carol) = (registry.enqueue(&any), registry.enqueue(&any));
+        registry.release("A1", "alice");
+        // Carol is later than Bob, so the free target is not hers.
+        assert!(
+            registry
+                .try_acquire("carol", &any, carol, false)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            registry
+                .try_acquire("bob", &any, bob, false)
+                .unwrap()
+                .is_some()
+        );
+        registry.dequeue(bob);
+        assert!(
+            registry
+                .try_acquire("carol", &any, carol, false)
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_leased_simulator_is_listed_claimed_and_deleted_when_released() {
+        let driver = Arc::new(FakeDriver::parse("ios").unwrap());
+        let mut registry = Registry::new(vec![driver.clone() as Arc<dyn Driver>]);
+        let options = crate::driver::LeaseOptions {
+            device_type: None,
+            label: "mobipilot-lease-test".into(),
+        };
+        let target = driver
+            .lease(&options)
+            .unwrap()
+            .expect("a fake Simulator leases");
+        registry
+            .adopt_lease(driver.clone() as Arc<dyn Driver>, &target, "alice")
+            .unwrap();
+        assert_eq!(registry.holder(&target.id), Some("alice"));
+        assert!(driver.discover().unwrap().iter().any(|t| t.id == target.id));
+        registry.release(&target.id, "alice");
+        // The deletion runs on a thread of its own.
+        let gone = (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            !driver.discover().unwrap().iter().any(|t| t.id == target.id)
+        });
+        assert!(gone, "the leased Simulator is deleted once released");
+        assert!(registry.leases.is_empty());
+    }
 
     #[test]
     fn stale_release_keeps_fresh_and_busy_claims_and_releases_gone_or_idle_sessions() {
