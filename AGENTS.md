@@ -56,6 +56,10 @@ The daemon remains shared to avoid multiplying connections and memory. Device se
 
 `device acquire` claims the first booted device nobody holds (narrow it with `--platform` or `--device`) and prints its id; pass that id as `--device` afterwards. Without `--wait MS` it fails at once with `no_free_target`, naming each holder; with it, requests queue first come, first served. `device acquire --new-simulator [--type 'iPhone 16 Pro']` creates a Simulator named `mobipilot-lease-*`, boots it (up to 180 s) and claims it; `device release`, `close` or the daemon's exit delete it, and only a Simulator with that name is ever deleted. A daemon that crashes leaves its leased Simulators behind: `xcrun simctl delete` them. The queue and the claims are per daemon, so agents with private `MOBIPILOT_SOCKET_DIR`s do not see one another's claims. Booting Simulators is heavy: do not create several on a loaded host.
 
+## Wireless Android
+
+`device pair HOST:PORT CODE` and `device connect HOST:PORT` (the IP address and port from the phone's Wireless debugging screen; pairing and connecting use different ports) ask the adb server on this host, which never gets started for you. On macOS the server has the Local Network permission of the app that started it, and `No route to host` while `nc` reaches the phone means that app has none: allow your terminal app in System Settings > Privacy & Security > Local Network, `adb kill-server`, and connect from that terminal. Do not run `adb` from another app (an agent's shell, an editor) meanwhile, since the first adb command starts the server under that app. The daemon never starts an adb server.
+
 ## Text and keyboards
 
 - `fill TARGET TEXT` replaces; `type [TARGET] TEXT` enters keys at the caret and replaces selected text; it appends only when the caret is at the end. Read-back warnings, `verified=false` or missing verification are not a pass. A field that formats or filters text may correctly trigger `text_mismatch`; inspect it before continuing.

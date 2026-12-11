@@ -646,6 +646,18 @@ Examples:
         #[arg(long = "type", value_name = "NAME", requires = "new_simulator")]
         device_type: Option<String>,
     },
+    /// Connect the adb server to a phone's Wireless debugging address
+    Connect {
+        /// HOST:PORT from the phone's Wireless debugging screen, as an IP address
+        address: String,
+    },
+    /// Pair with a phone first: its pairing address and six-digit code
+    Pair {
+        /// The pairing HOST:PORT, not the connect one
+        address: String,
+        /// The six digits the phone shows
+        code: String,
+    },
 }
 
 #[derive(Args, Debug)]
