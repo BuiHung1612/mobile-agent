@@ -6,7 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::cadence::Cadence;
-use crate::driver::{Frames, Input, Lifecycle, Tree, Web};
+use crate::driver::{Clipboard, Frames, Input, Lifecycle, Tree, Web};
 use crate::error::{Error, Result};
 use crate::frames::FrameStream;
 use crate::model::{
@@ -170,6 +170,12 @@ impl Input for SimulatorDriver {
 
 impl Tree for SimulatorDriver {
     fn snapshot(&self, _target: &str, _options: &TreeOptions) -> Result<ForegroundTree> {
+        match *self {}
+    }
+}
+
+impl Clipboard for SimulatorDriver {
+    fn set_clipboard(&self, _target: &str, _text: &str) -> Result<()> {
         match *self {}
     }
 }

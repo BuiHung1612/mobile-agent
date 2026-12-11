@@ -205,6 +205,8 @@ pub(crate) struct Attached {
     pub input_session: Option<Box<dyn InputSession>>,
     /// Reads the page a browser on the target shows, if it can.
     pub web: Option<Box<dyn crate::driver::WebPages>>,
+    /// Logs, clipboard and location, if the driver offers them.
+    pub tools: Option<Box<dyn crate::driver::DeviceTools>>,
     /// The screen, for gestures no element anchors; read as it is when a
     /// command needs it.
     pub display: Box<dyn Screen>,
@@ -243,6 +245,7 @@ impl Attached {
             input_notes: attachment.input_notes,
             input_session: attachment.input_session,
             web: attachment.web,
+            tools: attachment.tools,
             display: attachment.display,
             frames,
             sessions: HashMap::new(),

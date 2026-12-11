@@ -13,7 +13,7 @@ use simulator_reader::codes;
 
 use crate::cadence::Cadence;
 use crate::compat::{self, Compatibility, Row, Status};
-use crate::driver::{Frames, Input, Lifecycle, Tree, Web};
+use crate::driver::{Clipboard, Frames, Input, Lifecycle, Tree, Web};
 use crate::error::{Error, Failure, Result, TreeFailure};
 use crate::frames::FrameStream;
 use crate::gesture;
@@ -1057,6 +1057,14 @@ impl Tree for SimulatorDriver {
                 message: "the read named no process in front".into(),
             })
         })
+    }
+}
+
+impl Clipboard for SimulatorDriver {
+    fn set_clipboard(&self, target: &str, text: &str) -> Result<()> {
+        let device = self.target(target)?;
+        self.allow_paste(&device)?;
+        pasteboard::copy(&device.device, text)
     }
 }
 

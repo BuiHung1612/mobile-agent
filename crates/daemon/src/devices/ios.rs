@@ -402,6 +402,7 @@ fn attach(driver: Arc<IosDriver>, udid: &str) -> Result<Attachment, DriverError>
         input_notes: None,
         input_session: None,
         web: None,
+        tools: None,
     })
 }
 

@@ -97,6 +97,7 @@ pub enum Command {
     Status(Status),
     Devices(Devices),
     DeviceRelease(DeviceRelease),
+    DeviceAcquire(DeviceAcquire),
     Close(Close),
     Cancel(Cancel),
     SetTimeout(SetTimeout),
@@ -110,6 +111,9 @@ pub enum Command {
     Wait(Wait),
     Screenshot(Screenshot),
     Ocr(Ocr),
+    Logs(Logs),
+    Clipboard(Clipboard),
+    Location(Location),
     Click(Click),
     Fill(Fill),
     #[serde(rename = "type")]
@@ -122,10 +126,11 @@ pub enum Command {
 
 impl Command {
     /// Every action's name, as a line's `action` gives it.
-    pub const ACTIONS: [&'static str; 23] = [
+    pub const ACTIONS: [&'static str; 27] = [
         "status",
         "devices",
         "device_release",
+        "device_acquire",
         "close",
         "cancel",
         "set_timeout",
@@ -139,6 +144,9 @@ impl Command {
         "wait",
         "screenshot",
         "ocr",
+        "logs",
+        "clipboard",
+        "location",
         "click",
         "fill",
         "type",
@@ -154,6 +162,7 @@ impl Command {
             Command::Status(_) => "status",
             Command::Devices(_) => "devices",
             Command::DeviceRelease(_) => "device_release",
+            Command::DeviceAcquire(_) => "device_acquire",
             Command::Close(_) => "close",
             Command::Cancel(_) => "cancel",
             Command::SetTimeout(_) => "set_timeout",
@@ -167,6 +176,9 @@ impl Command {
             Command::Wait(_) => "wait",
             Command::Screenshot(_) => "screenshot",
             Command::Ocr(_) => "ocr",
+            Command::Logs(_) => "logs",
+            Command::Clipboard(_) => "clipboard",
+            Command::Location(_) => "location",
             Command::Click(_) => "click",
             Command::Fill(_) => "fill",
             Command::Type(_) => "type",
@@ -201,6 +213,37 @@ pub struct DeviceRelease {
     )]
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
     pub stale: bool,
+}
+
+/// `device_acquire`: claims a free target for the session, queueing behind
+/// earlier requests when none is free, or creates a Simulator of its own.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceAcquire {
+    /// How long to queue for a free target, in milliseconds; without it,
+    /// fail at once when none is free.
+    #[serde(default, skip_serializing_if = "Param::is_none")]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub wait: Param<Option<u64>>,
+    /// Create a Simulator for this session, booted and claimed, and delete
+    /// it when the session releases it or the daemon exits.
+    #[serde(
+        default,
+        deserialize_with = "param::flag",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub new_simulator: bool,
+    /// With `newSimulator`: the device type, such as `iPhone 16 Pro`; that of
+    /// an existing iPhone Simulator without it.
+    #[serde(
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub device_type: Option<String>,
 }
 
 /// `close`: stops the app the session opened and releases its target, or
@@ -610,6 +653,32 @@ pub struct Screenshot {
     )]
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
     pub inline: bool,
+    /// Compare the screen with this baseline image (a PNG or a JPEG, such
+    /// as an earlier screenshot): the screenshot is taken at the baseline's
+    /// size, and the command fails with `screenshot_differs` when more than
+    /// `threshold` percent of the pixels changed. A picture of the changes
+    /// is written beside the screenshot.
+    #[serde(
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub diff: Option<String>,
+    /// With `diff`: the share of changed pixels, in percent, that still
+    /// passes; 0.1 without it.
+    #[serde(default, skip_serializing_if = "Param::is_none")]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub threshold: Param<Option<f64>>,
+    /// With `diff`: parts of the screen to leave out, each `X,Y,W,H` in
+    /// device points, such as the status bar's clock.
+    #[serde(
+        default,
+        deserialize_with = "param::list",
+        skip_serializing_if = "Param::is_empty"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub ignore: Param<Vec<String>>,
 }
 
 impl Default for Screenshot {
@@ -619,6 +688,9 @@ impl Default for Screenshot {
             quality: param::whole::<QUALITY>(),
             max_dimension: param::whole::<MAX_DIMENSION>(),
             inline: false,
+            diff: None,
+            threshold: Param::default(),
+            ignore: Param::default(),
         }
     }
 }
@@ -646,6 +718,74 @@ pub struct Ocr {
     )]
     #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
     pub region: Option<String>,
+}
+
+/// `logs`: the target's recent log lines, newest last: logcat on Android,
+/// the unified log on a Simulator.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase")]
+pub struct Logs {
+    /// Only this app's lines: an Android package or an iOS process name.
+    #[serde(
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub app: Option<String>,
+    /// Keep only lines containing this text, case ignored.
+    #[serde(
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub grep: Option<String>,
+    /// How many lines to return at most, the newest; 100 without it.
+    #[serde(default, skip_serializing_if = "Param::is_none")]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub lines: Param<Option<u64>>,
+    /// Only crashes: Android's crash buffer, a Simulator's fatal and error
+    /// lines. Use it after an action that left the screen unchanged, to see
+    /// whether the app died.
+    #[serde(
+        default,
+        deserialize_with = "param::flag",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub crashes: bool,
+}
+
+/// `clipboard`: reads the target's clipboard, or sets it to `text`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase")]
+pub struct Clipboard {
+    /// The text to put on the clipboard; without it, the clipboard is read.
+    #[serde(
+        default,
+        deserialize_with = "param::text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!skip_serializing_if))]
+    pub text: Option<String>,
+}
+
+/// `location`: sets the target's GPS position.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema), schemars(transform = crate::param::soft_wraps))]
+#[serde(rename_all = "camelCase")]
+pub struct Location {
+    /// `LAT,LON` in decimal degrees, such as `21.0278,105.8342`.
+    #[serde(
+        default,
+        deserialize_with = "param::needed",
+        skip_serializing_if = "String::is_empty"
+    )]
+    #[cfg_attr(feature = "schema", schemars(!default))]
+    pub position: String,
 }
 
 /// `click`: taps an element or a point, and replies once the tap's first

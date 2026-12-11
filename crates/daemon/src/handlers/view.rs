@@ -1,6 +1,6 @@
 //! What the screen shows: snapshots, diffs, element reads, waits and frames.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
@@ -14,10 +14,11 @@ use serde_json::{Map, Value, json};
 use super::aim::{self, Aim};
 use super::{Call, millis, origin, settle_max, timeout, verdict_json, verdict_warning};
 use crate::driver::CaptureRequest;
+use crate::imgdiff;
 use crate::listing::{self, Answer};
 use crate::ocr;
 use crate::signals::{LastChanges, ended_by};
-use crate::wire::code::{self, IO_ERROR};
+use crate::wire::code::{self, IO_ERROR, SCREENSHOT_DIFFERS};
 use crate::wire::{Failure, Param, Success, arg, needed};
 use crate::worker::{Attached, Outcome};
 
@@ -904,6 +905,11 @@ pub(super) fn screenshot(target: &mut Attached, call: &Call, args: &::wire::Scre
     let max_dimension =
         u32::try_from(arg("maxDimension", &args.max_dimension)?).unwrap_or(u32::MAX);
     let quality = u8::try_from(arg("quality", &args.quality)?).unwrap_or(u8::MAX);
+    let baseline = args.diff.as_deref().map(read_baseline).transpose()?;
+    // A comparison is only meaningful at the baseline's size.
+    let max_dimension = baseline
+        .as_ref()
+        .map_or(max_dimension, |base| base.width.max(base.height));
     let shot = shoot(target, max_dimension, quality)?;
     // The path names the file; without one, a new file in the temporary
     // directory, unless the image goes in the reply alone (design D6 of
@@ -965,7 +971,159 @@ pub(super) fn screenshot(target: &mut Attached, call: &Call, args: &::wire::Scre
         }
         .into();
     }
+    if let (Some(base), Some(name)) = (baseline, args.diff.as_deref()) {
+        let threshold = arg("threshold", &args.threshold)?.unwrap_or(DIFF_THRESHOLD);
+        if !(0.0..=100.0).contains(&threshold) {
+            return Err(Failure::new(
+                code::INVALID_ARGUMENT,
+                "--threshold is a percentage from 0 to 100",
+            ));
+        }
+        let ignore = arg("ignore", &args.ignore)?
+            .iter()
+            .map(|text| {
+                parse_area(
+                    text,
+                    (points.width, points.height),
+                    (shot.width, shot.height),
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let image = diff_image_path(path.as_deref());
+        let compared = compare_with(&base, &shot, name, threshold, &ignore, &image, points)?;
+        data["diff"] = compared;
+    }
     Ok(Success::new(data))
+}
+
+/// The share of changed pixels, in percent, that `screenshot --diff` passes
+/// without `--threshold`.
+const DIFF_THRESHOLD: f64 = 0.1;
+
+fn read_baseline(name: &str) -> Result<imgdiff::Rgb, Failure> {
+    let bytes = std::fs::read(name)
+        .map_err(|e| Failure::new(IO_ERROR, format!("cannot read the baseline {name}: {e}")))?;
+    imgdiff::decode(&bytes).map_err(|e| {
+        Failure::new(
+            code::INVALID_ARGUMENT,
+            format!("the baseline {name} is no usable image: {e}"),
+        )
+    })
+}
+
+/// `X,Y,W,H` in device points as the pixel area it covers in an image of
+/// `image` pixels showing a screen of `screen` points.
+fn parse_area(text: &str, screen: (f64, f64), image: (u32, u32)) -> Result<imgdiff::Area, Failure> {
+    let bad = || {
+        Failure::new(
+            code::INVALID_ARGUMENT,
+            format!(
+                "--ignore takes X,Y,W,H inside the {}x{}-point screen, not {text:?}",
+                screen.0, screen.1
+            ),
+        )
+    };
+    let numbers: Vec<f64> = text
+        .split(',')
+        .map(|part| part.trim().parse().map_err(|_| bad()))
+        .collect::<Result<_, _>>()?;
+    let [x, y, w, h] = numbers[..] else {
+        return Err(bad());
+    };
+    if x < 0.0
+        || y < 0.0
+        || w <= 0.0
+        || h <= 0.0
+        || x + w > screen.0 + 0.5
+        || y + h > screen.1 + 0.5
+    {
+        return Err(bad());
+    }
+    let (sx, sy) = (f64::from(image.0) / screen.0, f64::from(image.1) / screen.1);
+    // Rounded outward, so an ignored area is never smaller than asked.
+    let (x0, y0) = ((x * sx).floor() as u32, (y * sy).floor() as u32);
+    let (x1, y1) = (((x + w) * sx).ceil() as u32, ((y + h) * sy).ceil() as u32);
+    Ok((x0, y0, x1 - x0, y1 - y0))
+}
+
+/// Where the picture of the changes goes: beside the screenshot, else in
+/// the temporary directory.
+fn diff_image_path(shot: Option<&Path>) -> PathBuf {
+    match shot {
+        Some(path) => path.with_extension("diff.png"),
+        None => {
+            let stamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |since| since.as_millis());
+            std::env::temp_dir().join(format!("mobipilot-diff-{stamp}.png"))
+        }
+    }
+}
+
+/// Compares `shot` with `base`: the reply's `diff` when at most `threshold`
+/// percent changed, else the `screenshot_differs` failure.
+fn compare_with(
+    base: &imgdiff::Rgb,
+    shot: &Shot,
+    name: &str,
+    threshold: f64,
+    ignore: &[imgdiff::Area],
+    image: &Path,
+    points: crate::driver::Size,
+) -> Result<Value, Failure> {
+    let now = imgdiff::decode(&shot.data)
+        .map_err(|e| Failure::internal(format!("cannot read the screenshot back: {e}")))?;
+    if (base.width, base.height) != (now.width, now.height) {
+        return Err(Failure::new(
+            SCREENSHOT_DIFFERS,
+            format!(
+                "the baseline {name} is {}x{} pixels and the screen {}x{} at the same longest edge: it is of another device, orientation or scale",
+                base.width, base.height, now.width, now.height
+            ),
+        ));
+    }
+    let (diff, overlay) = imgdiff::compare(base, &now, ignore);
+    let png = imgdiff::encode_png(&overlay).map_err(Failure::internal)?;
+    std::fs::write(image, png)
+        .map_err(|e| Failure::new(IO_ERROR, format!("cannot write {}: {e}", image.display())))?;
+    let (sx, sy) = (
+        points.width / f64::from(now.width),
+        points.height / f64::from(now.height),
+    );
+    let bounds = diff.bounds.map(|(x, y, w, h)| {
+        [
+            f64::from(x) * sx,
+            f64::from(y) * sy,
+            f64::from(w) * sx,
+            f64::from(h) * sy,
+        ]
+        .map(|v| (v * 10.0).round() / 10.0)
+    });
+    let percent = diff.percent();
+    if percent > threshold {
+        let at = bounds.map_or(String::new(), |b| {
+            format!(
+                ", inside the box {},{},{},{} in device points",
+                b[0], b[1], b[2], b[3]
+            )
+        });
+        return Err(Failure::new(
+            SCREENSHOT_DIFFERS,
+            format!(
+                "the screen differs from {name}: {percent:.2}% of {} pixels changed (limit {threshold}%){at}; the changes are in {}",
+                diff.compared,
+                image.display()
+            ),
+        ));
+    }
+    Ok(json!({
+        "baseline": name,
+        "changedPercent": percent,
+        "changedPixels": diff.changed,
+        "comparedPixels": diff.compared,
+        "bounds": bounds,
+        "image": image.to_string_lossy(),
+    }))
 }
 
 /// The longest edge, in pixels, of the image `ocr` reads: the screen's own

@@ -298,11 +298,33 @@ fn null_is_a_parameter_not_given() {
                 ("quality", json!(5)),
                 ("maxDimension", json!(5)),
                 ("inline", json!(true)),
+                ("diff", json!("/tmp/base.png")),
+                ("threshold", json!(0.5)),
+                ("ignore", json!(["0,0,10,10"])),
             ][..],
         ),
         (
             "ocr",
             &[("level", json!("fast")), ("region", json!("0,0,10,10"))][..],
+        ),
+        (
+            "logs",
+            &[
+                ("app", json!("a")),
+                ("grep", json!("e")),
+                ("lines", json!(5)),
+                ("crashes", json!(true)),
+            ][..],
+        ),
+        ("clipboard", &[("text", json!("a"))][..]),
+        ("location", &[("position", json!("1,2"))][..]),
+        (
+            "device_acquire",
+            &[
+                ("wait", json!(5)),
+                ("newSimulator", json!(true)),
+                ("deviceType", json!("a")),
+            ][..],
         ),
         ("close", &[("keep", json!(true))][..]),
         (

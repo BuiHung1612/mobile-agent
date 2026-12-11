@@ -55,7 +55,35 @@ pub trait Driver: Send + Sync {
     /// iPhone driver keeps the host's signing identity (design D26 of
     /// physical-ios); the others keep nothing.
     fn forget(&self) {}
+
+    /// Makes a target for one session, booted and ready, when the driver
+    /// can: the Simulator driver creates a Simulator. `None` for a driver
+    /// that cannot. The caller deletes it with [`Driver::dispose`].
+    fn lease(&self, options: &LeaseOptions) -> Result<Option<TargetInfo>, DriverError> {
+        let _ = options;
+        Ok(None)
+    }
+
+    /// Deletes a target [`Driver::lease`] made.
+    fn dispose(&self, id: &str) -> Result<(), DriverError> {
+        let _ = id;
+        Ok(())
+    }
 }
+
+/// What a leased target is made like.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LeaseOptions {
+    /// The device type's name, such as `iPhone 16 Pro`; the driver's choice
+    /// without it.
+    pub device_type: Option<String>,
+    /// A name for the target: `mobipilot-lease-` and what tells it apart.
+    pub label: String,
+}
+
+/// The name prefix of every target a driver leases, which the driver
+/// checks before it deletes one.
+pub const LEASE_PREFIX: &str = "mobipilot-lease-";
 
 /// A target's operating system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -184,6 +212,8 @@ pub struct Attachment {
     /// The text of the page a browser on the target shows, if the driver
     /// can read it.
     pub web: Option<Box<dyn WebPages>>,
+    /// Logs, clipboard and location, where the driver can reach them.
+    pub tools: Option<Box<dyn DeviceTools>>,
 }
 
 /// A browser page as `get page` returns it.
@@ -201,6 +231,79 @@ pub struct WebPage {
 /// Reads the visible page of the target's browser.
 pub trait WebPages: Send {
     fn page(&self) -> Result<WebPage, DriverError>;
+}
+
+/// What `logs` asks of a target.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LogQuery {
+    pub app: Option<String>,
+    pub grep: Option<String>,
+    /// At most this many lines, the newest.
+    pub lines: usize,
+    pub crashes: bool,
+}
+
+/// Log lines, oldest first.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LogLines {
+    pub lines: Vec<String>,
+    /// Older lines matched and were dropped for the line limit.
+    pub truncated: bool,
+    /// What produced them, such as `logcat`.
+    pub source: &'static str,
+}
+
+impl LogQuery {
+    /// Applies `grep` and the line limit to `raw`, a driver's lines.
+    pub fn finish(&self, raw: impl IntoIterator<Item = String>, source: &'static str) -> LogLines {
+        let needle = self.grep.as_ref().map(|text| text.to_lowercase());
+        let mut lines: Vec<String> = raw
+            .into_iter()
+            .filter(|line| !line.trim().is_empty())
+            .filter(|line| {
+                needle
+                    .as_ref()
+                    .is_none_or(|n| line.to_lowercase().contains(n))
+            })
+            .collect();
+        let truncated = lines.len() > self.lines;
+        if truncated {
+            lines.drain(..lines.len() - self.lines);
+        }
+        LogLines {
+            lines,
+            truncated,
+            source,
+        }
+    }
+}
+
+/// Reads logs and sets the clipboard and the GPS position, each only where
+/// the target's platform allows; the rest fail with `unsupported`.
+pub trait DeviceTools: Send {
+    fn logs(&mut self, query: &LogQuery) -> Result<LogLines, DriverError> {
+        let _ = query;
+        Err(unsupported("logs"))
+    }
+
+    /// Sets the clipboard to `set`, then reads it back; reads it without.
+    fn clipboard(&mut self, set: Option<&str>) -> Result<String, DriverError> {
+        let _ = set;
+        Err(unsupported("clipboard"))
+    }
+
+    fn location(&mut self, latitude: f64, longitude: f64) -> Result<(), DriverError> {
+        let _ = (latitude, longitude);
+        Err(unsupported("location"))
+    }
+}
+
+/// The failure of a tool this target's driver does not offer.
+pub fn unsupported(tool: &str) -> DriverError {
+    DriverError::new(
+        crate::wire::code::UNSUPPORTED,
+        format!("{tool} is not supported on this target"),
+    )
 }
 
 /// A target's input session, which activates before input goes in.

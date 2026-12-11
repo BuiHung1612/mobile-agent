@@ -38,6 +38,97 @@ macro_rules! failure {
 }
 
 #[test]
+fn logs_clipboard_and_location_on_a_fake_target_parse_into_their_reply_types() {
+    let _dir = TempDir::new();
+    let daemon = Daemon::start("android");
+    let ask = |request: Value| daemon.request(request);
+    success!(ask(json!({"action": "open", "app": APP})), reply::Open);
+    // logs, clipboard, location: the fake keeps them in memory.
+    let logs = success!(ask(json!({"action": "logs", "crashes": true})), reply::Logs);
+    assert_eq!(
+        logs["data"]["lines"].as_array().map(Vec::len),
+        Some(1),
+        "{logs}"
+    );
+    let logs = success!(
+        ask(json!({"action": "logs", "grep": "TIMEOUT", "lines": 5})),
+        reply::Logs
+    );
+    assert_eq!(
+        logs["data"]["lines"].as_array().map(Vec::len),
+        Some(1),
+        "{logs}"
+    );
+    let logs = success!(ask(json!({"action": "logs", "lines": 1})), reply::Logs);
+    assert_eq!(logs["data"]["truncated"], true, "{logs}");
+    failure!(
+        ask(json!({"action": "logs", "lines": 0})),
+        "invalid_argument"
+    );
+    let set = success!(
+        ask(json!({"action": "clipboard", "text": "code 123"})),
+        reply::Clipboard
+    );
+    assert_eq!(set["data"]["action"], "set", "{set}");
+    let got = success!(ask(json!({"action": "clipboard"})), reply::Clipboard);
+    assert_eq!(got["data"]["text"], "code 123", "{got}");
+    success!(
+        ask(json!({"action": "location", "position": "21.03,105.83"})),
+        reply::Location
+    );
+    for position in ["", "21", "99,0", "x,y"] {
+        failure!(
+            ask(json!({"action": "location", "position": position})),
+            "invalid_argument"
+        );
+    }
+}
+
+#[test]
+fn device_acquire_claims_a_free_target_and_names_the_holder_when_none_is_free() {
+    let _dir = TempDir::new();
+    let daemon = Daemon::start("android,ios");
+    let ask = |request: Value| daemon.request(request);
+    let got = success!(
+        ask(json!({"action": "device_acquire", "platform": "android", "session": "alice"})),
+        reply::DeviceAcquire
+    );
+    assert_eq!(got["data"]["created"], false, "{got}");
+    // The same session asking again keeps its target; another finds none free.
+    success!(
+        ask(json!({"action": "device_acquire", "platform": "android", "session": "alice"})),
+        reply::DeviceAcquire
+    );
+    let busy = failure!(
+        ask(json!({"action": "device_acquire", "platform": "android", "session": "bob"})),
+        "no_free_target"
+    );
+    assert!(
+        busy["error"].as_str().unwrap_or("").contains("alice"),
+        "{busy}"
+    );
+    // Queueing for a target that stays held ends at the wait.
+    failure!(
+        ask(
+            json!({"action": "device_acquire", "platform": "android", "session": "bob", "wait": 400})
+        ),
+        "no_free_target"
+    );
+    // A Simulator of its own, which releasing deletes.
+    let made = success!(
+        ask(json!({"action": "device_acquire", "newSimulator": true, "session": "bob"})),
+        reply::DeviceAcquire
+    );
+    assert_eq!(made["data"]["created"], true, "{made}");
+    failure!(
+        ask(
+            json!({"action": "device_acquire", "newSimulator": true, "platform": "android", "session": "bob"})
+        ),
+        "lease_failed"
+    );
+}
+
+#[test]
 fn every_action_s_reply_on_a_fake_target_parses_into_its_reply_type() {
     let dir = TempDir::new();
     let daemon = Daemon::start("android");

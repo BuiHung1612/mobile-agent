@@ -83,8 +83,8 @@ use serde_json::{Map, Value};
 
 use crate::devices;
 use crate::driver::{
-    AttachOptions, Attachment, Driver, DriverError, EmulatorController, Platform, Report,
-    TargetClass, TargetInfo, TargetReport, report_controller,
+    AttachOptions, Attachment, Driver, DriverError, EmulatorController, LeaseOptions, Platform,
+    Report, TargetClass, TargetInfo, TargetReport, report_controller,
 };
 
 /// What a fake physical iPhone borrows from the iPhone driver, its operating
@@ -316,6 +316,18 @@ impl PartialEq for Reads {
 
 impl Eq for Reads {}
 
+/// The Simulators a fake driver leased, shared by the driver's clones.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Leased(Arc<Mutex<Vec<TargetInfo>>>);
+
+impl PartialEq for Leased {
+    fn eq(&self, other: &Leased) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Leased {}
+
 /// The runner of one attach of a fake iPhone.
 #[derive(Debug)]
 pub(crate) struct FakeRunner {
@@ -384,6 +396,8 @@ pub struct FakeDriver {
     lost_runner: Option<Duration>,
     /// The reads of their trees the targets were asked for.
     reads: Reads,
+    /// Simulators leased, as `device acquire --new-simulator` makes them.
+    leased: Leased,
 }
 
 impl FakeDriver {
@@ -481,6 +495,7 @@ impl FakeDriver {
             runners: Runners::default(),
             lost_runner: None,
             reads: Reads::default(),
+            leased: Leased::default(),
         })
     }
 
@@ -694,7 +709,42 @@ impl Driver for FakeDriver {
     }
 
     fn discover(&self) -> Result<Vec<TargetInfo>, DriverError> {
-        Ok(self.targets.clone())
+        let mut all = self.targets.clone();
+        all.extend(
+            self.leased
+                .0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone(),
+        );
+        Ok(all)
+    }
+
+    fn lease(&self, options: &LeaseOptions) -> Result<Option<TargetInfo>, DriverError> {
+        let Some(template) = self
+            .targets
+            .iter()
+            .find(|t| t.class == TargetClass::Simulator)
+        else {
+            return Ok(None);
+        };
+        let mut leased = self.leased.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let target = TargetInfo {
+            id: format!("FAKE-LEASE-{}", leased.len() + 1),
+            name: options.label.clone(),
+            ..template.clone()
+        };
+        leased.push(target.clone());
+        Ok(Some(target))
+    }
+
+    fn dispose(&self, id: &str) -> Result<(), DriverError> {
+        self.leased
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|t| t.id != id);
+        Ok(())
     }
 
     fn attach(
@@ -743,7 +793,47 @@ impl Driver for FakeDriver {
         {
             attachment.report = Some(Arc::new(AgentPath) as Arc<dyn Report>);
         }
+        // A physical iPhone offers none of them, as the real driver.
+        if target.class != TargetClass::IosDevice {
+            attachment.tools = Some(Box::new(FakeTools::default()));
+        }
         Ok(attachment)
+    }
+}
+
+/// A fake target's logs, clipboard and position, kept in memory.
+#[derive(Default)]
+struct FakeTools {
+    clipboard: String,
+    location: Option<(f64, f64)>,
+}
+
+impl crate::driver::DeviceTools for FakeTools {
+    fn logs(
+        &mut self,
+        query: &crate::driver::LogQuery,
+    ) -> Result<crate::driver::LogLines, DriverError> {
+        let mut raw = vec![
+            "12-01 10:00:00.000 I Fixture: started".to_owned(),
+            "12-01 10:00:01.000 E Fixture: request timeout".to_owned(),
+            "12-01 10:00:02.000 F Fixture: FATAL EXCEPTION in main".to_owned(),
+        ];
+        if query.crashes {
+            raw.retain(|line| line.contains("FATAL"));
+        }
+        Ok(query.finish(raw, "fake"))
+    }
+
+    fn clipboard(&mut self, set: Option<&str>) -> Result<String, DriverError> {
+        if let Some(text) = set {
+            self.clipboard = text.to_owned();
+        }
+        Ok(self.clipboard.clone())
+    }
+
+    fn location(&mut self, latitude: f64, longitude: f64) -> Result<(), DriverError> {
+        self.location = Some((latitude, longitude));
+        Ok(())
     }
 }
 

@@ -47,17 +47,18 @@ use protocol::message::{Rotation, TextMethod as WireMethod};
 use protocol::snapshot::{NodeFlags, Snapshot, WindowType};
 use serde_json::{Map, Value, json};
 use simulator::{
-    Button, Cadence, Compatibility, DeviceInfo, DeviceState, Dispatch, ForegroundTree,
-    FrameOptions, FrameStream, Frames as _, ImageFormat, Input as _, Key, LaunchOptions,
-    Lifecycle as _, Modifiers, ReaderStatus, ScreenshotOptions, SimulatorDriver, Status, Swipe,
-    TargetStatus, TextMethod, TransportKind, Tree as _, TreeOptions, Web as _,
+    Button, Cadence, Clipboard as _, Compatibility, DeviceInfo, DeviceState, Dispatch,
+    ForegroundTree, FrameOptions, FrameStream, Frames as _, ImageFormat, Input as _, Key,
+    LaunchOptions, Lifecycle as _, Modifiers, ReaderStatus, ScreenshotOptions, SimulatorDriver,
+    Status, Swipe, TargetStatus, TextMethod, TransportKind, Tree as _, TreeOptions, Web as _,
 };
 
 use super::tree::{find, has_focused_field, node_center};
 use crate::driver::{
-    AppControl, AttachOptions, Attachment, Capture, CaptureRequest, CompatibilityRow, Driver,
-    DriverError, FixedScreen, Image, InputNotes, InputSession, Launch, Launched, Platform, Report,
-    Size, TargetClass, TargetInfo, TargetReport, WebPage, WebPages,
+    AppControl, AttachOptions, Attachment, Capture, CaptureRequest, CompatibilityRow, DeviceTools,
+    Driver, DriverError, FixedScreen, Image, InputNotes, InputSession, LEASE_PREFIX, Launch,
+    Launched, LeaseOptions, LogLines, LogQuery, Platform, Report, Size, TargetClass, TargetInfo,
+    TargetReport, WebPage, WebPages,
 };
 use crate::handlers::millis;
 use crate::wire::code::{APP_NOT_FOUND, NO_HANDLER, UNKNOWN_KEY};
@@ -155,6 +156,55 @@ impl Driver for SimulatorDevices {
             .filter(|device| is_target(device.state))
             .map(target_info)
             .collect())
+    }
+
+    fn lease(&self, options: &LeaseOptions) -> Result<Option<TargetInfo>, DriverError> {
+        let (type_id, type_name, runtime) = lease_template(options.device_type.as_deref())?;
+        let label = &options.label;
+        let udid = simctl_text(&["create", label, &type_id, &runtime])?
+            .trim()
+            .to_owned();
+        let booted = simctl_text(&["boot", &udid]).and_then(|_| boot_finished(&udid));
+        if let Err(error) = booted {
+            // A Simulator that cannot boot is deleted, not left behind.
+            let _ = simctl_text(&["delete", &udid]);
+            return Err(error);
+        }
+        Ok(Some(TargetInfo {
+            id: udid,
+            platform: Platform::Ios,
+            class: TargetClass::Simulator,
+            name: label.clone(),
+            model: Some(type_name),
+            os: Some(runtime),
+            state: "booted".to_owned(),
+            advice: None,
+            transport: None,
+            driver: NAME.to_owned(),
+        }))
+    }
+
+    fn dispose(&self, id: &str) -> Result<(), DriverError> {
+        // Only what this module made: its name says so.
+        let listing = simctl_text(&["list", "-j", "devices"])?;
+        let made = serde_json::from_str::<Value>(&listing)
+            .ok()
+            .and_then(|v| {
+                v["devices"].as_object()?.values().find_map(|list| {
+                    list.as_array()?.iter().find_map(|d| {
+                        (d["udid"] == id).then(|| d["name"].as_str().unwrap_or("").to_owned())
+                    })
+                })
+            })
+            .is_some_and(|name| name.starts_with(LEASE_PREFIX));
+        if !made {
+            return Err(DriverError::new(
+                crate::wire::code::LEASE_FAILED,
+                format!("{id} is not a Simulator this daemon made, so it is not deleted"),
+            ));
+        }
+        let _ = simctl_text(&["shutdown", id]);
+        simctl_text(&["delete", id]).map(drop)
     }
 
     fn attach(
@@ -366,7 +416,15 @@ fn attach(
             udid: udid.clone(),
             shared,
         })),
-        web: Some(Box::new(Pages { driver, udid })),
+        web: Some(Box::new(Pages {
+            driver: Arc::clone(&driver),
+            udid: udid.clone(),
+        })),
+        tools: Some(Box::new(Tools {
+            tail: LogTail::start(&udid),
+            driver,
+            udid,
+        })),
     })
 }
 
@@ -854,6 +912,295 @@ impl WebPages for Pages {
     }
 }
 
+/// `xcrun simctl ARGS`: its stdout, or the failure with its stderr.
+fn simctl_text(args: &[&str]) -> Result<String, DriverError> {
+    let out = Command::new("xcrun")
+        .arg("simctl")
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| {
+            DriverError::new(
+                crate::wire::code::LEASE_FAILED,
+                format!("cannot run xcrun simctl: {e}"),
+            )
+        })?;
+    if !out.status.success() {
+        return Err(DriverError::new(
+            crate::wire::code::LEASE_FAILED,
+            format!(
+                "simctl {} failed: {}",
+                args.first().copied().unwrap_or(""),
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// How long a leased Simulator gets to finish booting; a loaded host took
+/// over six minutes, which is a failure to report, not to wait out.
+const LEASE_BOOT: Duration = Duration::from_secs(180);
+
+/// Waits for `simctl bootstatus -b` up to [`LEASE_BOOT`], killing it after.
+fn boot_finished(udid: &str) -> Result<(), DriverError> {
+    let lease_failed = |what: String| DriverError::new(crate::wire::code::LEASE_FAILED, what);
+    let mut child = Command::new("xcrun")
+        .args(["simctl", "bootstatus", udid, "-b"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| lease_failed(format!("cannot run xcrun simctl bootstatus: {e}")))?;
+    let deadline = Instant::now() + LEASE_BOOT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => return Ok(()),
+            Ok(Some(status)) => {
+                return Err(lease_failed(format!(
+                    "the Simulator's boot failed: {status}"
+                )));
+            }
+            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(500)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(lease_failed(format!(
+                    "the Simulator did not finish booting within {} s; the host is overloaded",
+                    LEASE_BOOT.as_secs()
+                )));
+            }
+            Err(e) => return Err(lease_failed(e.to_string())),
+        }
+    }
+}
+
+/// The device type (identifier and name) and runtime (identifier) a leased
+/// Simulator is made of: the type `wanted` names, else that of an iPhone
+/// Simulator that exists; the runtime of a booted iPhone, which is known to
+/// work, else the newest one an iPhone has.
+fn lease_template(wanted: Option<&str>) -> Result<(String, String, String), DriverError> {
+    let none = |what: &str| {
+        DriverError::new(
+            crate::wire::code::LEASE_FAILED,
+            format!(
+                "no iPhone Simulator exists to copy {what} from; pass --type and create one in Xcode"
+            ),
+        )
+    };
+    let listing: Value =
+        serde_json::from_str(&simctl_text(&["list", "-j", "devices", "available"])?)
+            .map_err(|e| DriverError::new(crate::wire::code::LEASE_FAILED, e.to_string()))?;
+    // (runtime, device) of every iPhone, booted ones and newer runtimes first.
+    let mut phones: Vec<(String, Value)> = listing["devices"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .flat_map(|(runtime, list)| {
+            list.as_array()
+                .into_iter()
+                .flatten()
+                .filter(|d| {
+                    d["deviceTypeIdentifier"]
+                        .as_str()
+                        .is_some_and(|id| id.contains("iPhone"))
+                })
+                .map(move |d| (runtime.clone(), d.clone()))
+        })
+        .collect();
+    phones.sort_by(|a, b| {
+        let booted = |d: &Value| d["state"] == "Booted";
+        booted(&b.1).cmp(&booted(&a.1)).then(b.0.cmp(&a.0))
+    });
+    let (runtime, phone) = phones.first().ok_or_else(|| none("a runtime"))?;
+    let runtime = runtime.clone();
+    let types: Value = serde_json::from_str(&simctl_text(&["list", "-j", "devicetypes"])?)
+        .map_err(|e| DriverError::new(crate::wire::code::LEASE_FAILED, e.to_string()))?;
+    let types = types["devicetypes"].as_array().cloned().unwrap_or_default();
+    let (type_id, type_name) = match wanted {
+        Some(name) => types
+            .iter()
+            .find(|t| {
+                t["name"]
+                    .as_str()
+                    .is_some_and(|n| n.eq_ignore_ascii_case(name))
+                    || t["identifier"] == name
+            })
+            .map(|t| {
+                (
+                    t["identifier"].as_str().unwrap_or("").to_owned(),
+                    t["name"].as_str().unwrap_or("").to_owned(),
+                )
+            })
+            .ok_or_else(|| {
+                DriverError::new(
+                    crate::wire::code::LEASE_FAILED,
+                    format!(
+                        "no device type named {name:?}; xcrun simctl list devicetypes names them"
+                    ),
+                )
+            })?,
+        None => {
+            let id = phone["deviceTypeIdentifier"]
+                .as_str()
+                .ok_or_else(|| none("a device type"))?;
+            let name = types
+                .iter()
+                .find(|t| t["identifier"] == id)
+                .and_then(|t| t["name"].as_str())
+                .unwrap_or(id);
+            (id.to_owned(), name.to_owned())
+        }
+    };
+    Ok((type_id, type_name, runtime))
+}
+
+/// Logs, clipboard and location through `xcrun simctl`.
+struct Tools {
+    driver: Arc<SimulatorDriver>,
+    udid: String,
+    tail: LogTail,
+}
+
+/// How many log lines the tail keeps.
+const LOG_KEEP: usize = 5000;
+
+/// The Simulator's unified log from the attach on, the newest lines kept.
+/// `log show` took minutes to read the last ten seconds on a host with a
+/// large log store, so a `log stream` runs beside the attachment instead.
+struct LogTail {
+    lines: Arc<Mutex<std::collections::VecDeque<String>>>,
+    child: Option<std::process::Child>,
+}
+
+impl LogTail {
+    fn start(udid: &str) -> LogTail {
+        use std::io::BufRead as _;
+        let lines = Arc::new(Mutex::new(std::collections::VecDeque::new()));
+        let child = Command::new("xcrun")
+            .args([
+                "simctl", "spawn", udid, "log", "stream", "--style", "compact",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()
+            .map(|mut child| {
+                if let Some(out) = child.stdout.take() {
+                    let lines = Arc::clone(&lines);
+                    thread::spawn(move || {
+                        for line in std::io::BufReader::new(out).lines().map_while(Result::ok) {
+                            let mut lines = lines.lock().unwrap_or_else(PoisonError::into_inner);
+                            if lines.len() == LOG_KEEP {
+                                lines.pop_front();
+                            }
+                            lines.push_back(line);
+                        }
+                    });
+                }
+                child
+            });
+        LogTail { lines, child }
+    }
+
+    fn snapshot(&self) -> Vec<String> {
+        let lines = self.lines.lock().unwrap_or_else(PoisonError::into_inner);
+        lines.iter().cloned().collect()
+    }
+}
+
+impl Drop for LogTail {
+    fn drop(&mut self) {
+        if let Some(child) = &mut self.child {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+/// Whether a compact-style log line is an error or a fault: its type column,
+/// after the date and the time, is `E` or `F`.
+fn is_crash_line(line: &str) -> bool {
+    matches!(line.split_whitespace().nth(2), Some("E" | "F"))
+}
+
+impl Tools {
+    /// Runs `xcrun simctl ARGS`, feeding it `stdin`; its stdout on success.
+    fn simctl(&self, args: &[&str], stdin: Option<&str>) -> Result<String, DriverError> {
+        use std::io::Write as _;
+        let fail = |what: String| DriverError::new(crate::wire::code::INTERNAL, what);
+        let mut child = Command::new("xcrun")
+            .arg("simctl")
+            .args(args)
+            .stdin(if stdin.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| fail(format!("cannot run xcrun simctl: {e}")))?;
+        if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
+            pipe.write_all(text.as_bytes())
+                .map_err(|e| fail(format!("simctl {}: {e}", args[0])))?;
+        }
+        let out = child
+            .wait_with_output()
+            .map_err(|e| fail(format!("simctl {}: {e}", args[0])))?;
+        if !out.status.success() {
+            return Err(fail(format!(
+                "simctl {} failed: {}",
+                args[0],
+                String::from_utf8_lossy(&out.stderr).trim()
+            )));
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+}
+
+impl DeviceTools for Tools {
+    fn logs(&mut self, query: &LogQuery) -> Result<LogLines, DriverError> {
+        if self.tail.child.is_none() {
+            return Err(DriverError::new(
+                crate::wire::code::INTERNAL,
+                "cannot run xcrun simctl spawn ... log stream",
+            ));
+        }
+        let process = query.app.as_ref().map(|app| format!("{app}["));
+        let raw = self.tail.snapshot().into_iter().filter(|line| {
+            process.as_ref().is_none_or(|p| line.contains(p.as_str()))
+                && (!query.crashes || is_crash_line(line))
+        });
+        Ok(query.finish(raw, "log stream since the attach"))
+    }
+
+    fn clipboard(&mut self, set: Option<&str>) -> Result<String, DriverError> {
+        if let Some(text) = set {
+            // `simctl pbcopy` goes to a bridge that ignores it once the
+            // guest's dtpasteboardd runs; the driver sets it there.
+            self.driver
+                .set_clipboard(&self.udid, text)
+                .map_err(|e| error(&e))?;
+        }
+        self.simctl(&["pbpaste", &self.udid], None)
+    }
+
+    fn location(&mut self, latitude: f64, longitude: f64) -> Result<(), DriverError> {
+        self.simctl(
+            &[
+                "location",
+                &self.udid,
+                "set",
+                &format!("{latitude},{longitude}"),
+            ],
+            None,
+        )
+        .map(drop)
+    }
+}
+
 struct StatusReport {
     driver: Arc<SimulatorDriver>,
     udid: String,
@@ -1198,6 +1545,17 @@ mod tests {
         assert_eq!(none.code, crate::wire::code::NO_HANDLER);
         let other = super::open_url_error(&refused("NSPOSIXErrorDomain", 3));
         assert_ne!(other.code, crate::wire::code::NO_HANDLER);
+    }
+
+    #[test]
+    fn a_compact_log_line_is_a_crash_line_when_its_type_is_error_or_fault() {
+        let line =
+            |ty: &str| format!("2026-12-11 11:14:16.859 {ty}  runningboardd[80111:9a7db5] x");
+        assert!(is_crash_line(&line("E")) && is_crash_line(&line("F")));
+        assert!(!is_crash_line(&line("Df")) && !is_crash_line(&line("I")));
+        assert!(!is_crash_line(
+            "Timestamp               Ty Process[PID:TID]"
+        ));
     }
 
     use super::*;
